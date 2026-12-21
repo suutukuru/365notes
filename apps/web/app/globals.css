@@ -305,3 +305,802 @@ textarea.field__input {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   本文の組版（読書・執筆で共有）
+   -------------------------------------------------------------------------- */
+
+.prose {
+  font-size: var(--read-size);
+  line-height: var(--read-leading);
+  letter-spacing: var(--read-tracking);
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  line-break: strict; /* 禁則：句読点・小書き仮名を行頭に置かない */
+  font-kerning: none;
+  font-feature-settings: "palt" 0;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+}
+.prose--vertical {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: calc(var(--read-size) + 1px);
+  line-height: 2;
+  letter-spacing: 0.08em;
+}
+
+/* --------------------------------------------------------------------------
+   読書
+   -------------------------------------------------------------------------- */
+
+.reader {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: text;
+}
+.reader__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1.3rem 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+  letter-spacing: 0.16em;
+}
+.reader__stage {
+  position: relative;
+  margin: 1.4rem 1.6rem 0.4rem;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: default;
+}
+.reader--vertical .reader__stage {
+  margin: 1.6rem 1.3rem 0.6rem;
+}
+.reader__measurer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+.reader__page {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.reader--horizontal .reader__page {
+  place-items: start center;
+}
+.reader__sheet {
+  display: flex;
+  flex-direction: column;
+}
+.reader--vertical .reader__sheet {
+  flex-direction: row-reverse; /* 見出しは右、本文は左へ */
+}
+.reader__heading {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3rem;
+  overflow: hidden;
+}
+.reader--vertical .reader__heading {
+  writing-mode: vertical-rl;
+  justify-content: flex-start;
+  align-items: center;
+  flex-direction: row;
+  padding-left: 1rem;
+}
+.reader__foot {
+  display: flex;
+  justify-content: center;
+  padding: 0.4rem 0 calc(1rem + env(safe-area-inset-bottom));
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--ink-soft);
+}
+.reader__colophon {
+  width: 100%;
+  max-width: 26rem;
+  padding: 0 0.5rem;
+}
+
+.turn-next,
+.turn-prev {
+  animation: turnIn var(--turn-ms, 320ms) var(--ease) both;
+}
+.reader--horizontal .turn-next { --from: 14px; }
+.reader--horizontal .turn-prev { --from: -14px; }
+.reader--vertical .turn-next { --from: -14px; } /* 縦書きは左へ進む */
+.reader--vertical .turn-prev { --from: 14px; }
+@keyframes turnIn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+
+/* 見出し：日付 */
+.dateline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.dateline__main {
+  font-size: 1.3rem;
+  letter-spacing: 0.14em;
+  font-weight: 500;
+}
+.dateline__sub {
+  font-size: 12px;
+  color: var(--ink-soft);
+  letter-spacing: 0.16em;
+}
+.reader--vertical .dateline {
+  flex-direction: row;
+  writing-mode: vertical-rl;
+  gap: 0.6rem;
+}
+.reader--vertical .dateline__main {
+  font-size: 1.35rem;
+}
+.late-mark {
+  color: var(--shu-ink);
+}
+
+/* 奥付 */
+.colophon {
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule-strong);
+  padding: 1.6rem 0.2rem;
+}
+.colophon__row {
+  display: grid;
+  grid-template-columns: 5.5em 1fr;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  font-size: 13.5px;
+}
+.colophon__row dt {
+  color: var(--ink-soft);
+  letter-spacing: 0.3em;
+}
+.colophon__row dd {
+  margin: 0;
+}
+.colophon__nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.6rem;
+  font-size: 13.5px;
+  gap: 1rem;
+}
+.colophon__links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin-top: 2rem;
+  align-items: flex-start;
+}
+
+/* --------------------------------------------------------------------------
+   執筆
+   万年筆で日記帳に書く：罫線は行送りと完全に一致させ、文字が罫の上に座る。
+   -------------------------------------------------------------------------- */
+
+.editor {
+  --ed-size: 17px;
+  --ed-lh: 34px;
+  /* iOS はキーボード表示時にページごとずらすため、見えている範囲に固定する */
+  position: fixed;
+  left: 0;
+  top: var(--vvtop, 0px);
+  width: 100%;
+  height: var(--vvh);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+}
+.editor--vertical {
+  --ed-size: 18px;
+  --ed-lh: 36px;
+}
+
+.editor__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.8rem 1.2rem;
+  transition: opacity 0.6s var(--ease);
+}
+.editor__bar--top {
+  padding-top: calc(0.8rem + env(safe-area-inset-top));
+}
+.editor__bar--bottom {
+  padding-bottom: calc(0.8rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+}
+.is-typing .editor__bar {
+  opacity: 0.18;
+}
+.is-typing .editor__bar:hover,
+.is-typing .editor__bar:focus-within {
+  opacity: 1;
+}
+
+.editor__back {
+  font-size: 18px;
+  color: var(--ink-soft);
+  padding: 0.2rem 0.4rem 0.2rem 0;
+}
+.editor__date {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+}
+.editor__late {
+  font-size: 11.5px;
+  color: var(--shu-ink);
+  letter-spacing: 0.1em;
+}
+
+.editor__paper {
+  position: relative;
+  min-height: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 40rem;
+  padding: 0.4rem 1.4rem;
+}
+.editor--vertical .editor__paper {
+  max-width: none;
+  padding: 1rem 1.2rem;
+  display: grid;
+  align-items: center;
+}
+
+.editor__textarea {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  resize: none;
+  background-color: transparent;
+  font-family: inherit; /* textarea は書体を継承しない */
+  font-size: max(16px, var(--ed-size)); /* 16px 未満だと iOS が拡大する */
+  line-height: var(--ed-lh);
+  caret-color: var(--shu);
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  /* 横罫：行の下端に細い線 */
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--ed-lh) - 1px),
+    var(--rule) calc(var(--ed-lh) - 1px)
+  );
+  background-size: 100% var(--ed-lh);
+  background-attachment: local;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.editor__textarea.prose--vertical {
+  /* 縦罫：行の左端に細い線。行は右から左へ進む */
+  background-image: linear-gradient(
+    to left,
+    transparent calc(var(--ed-lh) - 1px),
+    var(--rule) calc(var(--ed-lh) - 1px)
+  );
+  background-size: var(--ed-lh) 100%;
+  background-position: right top;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* 縦書き入力はやや狭い字間の方が書きやすい */
+  letter-spacing: 0.06em;
+  height: min(34em, 100%);
+}
+.editor__textarea::placeholder {
+  color: var(--ink-faint);
+  opacity: 1;
+}
+.editor__message {
+  color: var(--ink-soft);
+  text-align: center;
+  margin-top: 30vh;
+  letter-spacing: 0.2em;
+}
+
+.editor__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.editor__count {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.editor__status {
+  font-size: 11px;
+  color: var(--ink-faint);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.editor__status.is-pending::before {
+  content: "";
+  display: inline-block;
+  width: 0.35em;
+  height: 0.35em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  vertical-align: middle;
+  animation: breathe 1.6s var(--ease) infinite;
+}
+.editor__actions {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.visibility {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 13.5px;
+  letter-spacing: 0.18em;
+  color: var(--ink-soft);
+}
+.visibility__dot {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  border: 1.5px solid var(--shu);
+  transition: background 0.2s var(--ease);
+}
+.visibility.is-public {
+  color: var(--ink);
+}
+.visibility.is-public .visibility__dot {
+  background: var(--shu);
+}
+
+.editor__stamp {
+  position: absolute;
+  right: 1.4rem;
+  bottom: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.editor--vertical .editor__stamp {
+  right: auto;
+  left: 1.2rem;
+}
+.editor__stamp .hanko {
+  animation: stamp 0.45s var(--ease) both;
+}
+@keyframes stamp {
+  from {
+    transform: rotate(-4deg) scale(1.5);
+    opacity: 0;
+  }
+  60% {
+    transform: rotate(-4deg) scale(0.95);
+    opacity: 0.95;
+  }
+}
+
+/* 下から現れる紙片（ダイアログ） */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  background: rgba(43, 39, 34, 0.18);
+  z-index: 10;
+}
+.sheet {
+  background: var(--paper);
+  border-top: 1px solid var(--rule-strong);
+  padding: 1.6rem 1.5rem calc(1.6rem + env(safe-area-inset-bottom));
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+.sheet__title {
+  margin: 0 0 0.4rem;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+}
+.sheet__compare {
+  display: grid;
+  gap: 1.4rem;
+  margin-top: 1.2rem;
+}
+.sheet__label {
+  margin: 0 0 0.4rem;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  color: var(--ink-soft);
+}
+.sheet__excerpt {
+  margin: 0 0 0.6rem;
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  border-left: 2px solid var(--rule-strong);
+  padding-left: 0.8rem;
+}
+
+/* --------------------------------------------------------------------------
+   暦
+   -------------------------------------------------------------------------- */
+
+.cal__strip {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 0.25rem;
+  margin-bottom: 1.6rem;
+}
+.cal__strip-month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0;
+  font-size: 11px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.cal__strip-month[aria-current="true"] {
+  color: var(--ink);
+}
+.cal__strip-bar {
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(to right, var(--shu) calc(var(--fill) * 100%), var(--rule) 0);
+  opacity: 0.85;
+}
+
+.cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.cal__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+  margin: 0;
+  font-weight: 500;
+}
+.cal__title-month {
+  font-size: 1.5rem;
+  letter-spacing: 0.16em;
+}
+.cal__title-old {
+  font-size: 12px;
+  color: var(--ink-soft);
+  letter-spacing: 0.3em;
+}
+.cal__arrow {
+  width: 2.6rem;
+  height: 2.6rem;
+  font-size: 1.4rem;
+  color: var(--ink-soft);
+}
+.cal__arrow[disabled] {
+  opacity: 0.2;
+}
+
+.cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-top: 1px solid var(--rule-strong);
+  touch-action: pan-y;
+}
+.cal__week {
+  padding: 0.5rem 0;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--rule);
+}
+.cal__week.is-sun {
+  color: var(--shu-ink);
+}
+.cal__cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  aspect-ratio: 1 / 1.15;
+  padding-top: 0.55rem;
+  border-bottom: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+.cal__num {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.cal__cell.is-future .cal__num {
+  color: var(--ink-faint);
+}
+.cal__cell.is-today .cal__num {
+  border-bottom: 1px solid var(--ink);
+  line-height: 1.3;
+}
+.cal__mark {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+.has-public .cal__mark {
+  background: var(--shu);
+  box-shadow: 0 0 0 2px var(--shu-wash);
+}
+.has-private .cal__mark {
+  border: 1.5px solid var(--shu);
+}
+.has-draft .cal__mark {
+  width: 0.3rem;
+  height: 0.3rem;
+  background: var(--ink-faint);
+  margin-top: 0.2rem;
+}
+a.cal__cell:active {
+  background: var(--shu-wash);
+}
+.cal__legend {
+  display: flex;
+  gap: 1.2rem;
+  justify-content: center;
+  margin-top: 1rem;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  letter-spacing: 0.12em;
+}
+.cal__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.cal__legend i {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+/* --------------------------------------------------------------------------
+   書斎（ホーム）・本棚
+   -------------------------------------------------------------------------- */
+
+.today {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1.6rem;
+  align-items: start;
+  margin-top: 2rem;
+}
+.today__date {
+  writing-mode: vertical-rl;
+  font-size: 1.9rem;
+  letter-spacing: 0.2em;
+  line-height: 1.2;
+  font-weight: 500;
+}
+.today__date small {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.3em;
+  margin-top: 0.8rem;
+}
+.today__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  padding-top: 0.4rem;
+}
+.today__lead {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 2;
+}
+.today__excerpt {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 2;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.shelf {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-end;
+  overflow-x: auto;
+  padding: 0.4rem 0 1rem;
+  border-bottom: 2px solid var(--ink);
+  scrollbar-width: none;
+}
+.spine {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 3rem;
+  height: 10.5rem;
+  padding: 0.9rem 0 0.7rem;
+  background: var(--paper-deep);
+  border: 1px solid var(--rule-strong);
+  border-bottom: 0;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.25em;
+  font-size: 14px;
+  transition: transform 0.25s var(--ease);
+}
+.spine:hover {
+  transform: translateY(-4px);
+}
+.spine__count {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  letter-spacing: 0.1em;
+}
+.spine--current {
+  background: #e7dcc6;
+  height: 11.5rem;
+}
+.spine--current::before {
+  content: "";
+  position: absolute;
+}
+.spine__band {
+  width: 100%;
+  height: 0.35rem;
+  background: var(--shu);
+  opacity: 0.8;
+}
+
+.encounters {
+  display: grid;
+  gap: 0;
+}
+.encounter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 1rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.encounter__title {
+  font-size: 15px;
+  letter-spacing: 0.14em;
+}
+.encounter__desc {
+  grid-column: 1;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.8;
+}
+.encounter__arrow {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  color: var(--ink-faint);
+}
+
+/* 抜粋の一覧（同じ日） */
+.excerpts {
+  display: grid;
+}
+.excerpt {
+  display: block;
+  padding: 1.4rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.excerpt__text {
+  margin: 0 0 0.7rem;
+  font-size: 14.5px;
+  line-height: 2;
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.excerpt__by {
+  font-size: 12px;
+  color: var(--ink-soft);
+  letter-spacing: 0.12em;
+}
+.excerpt__dir {
+  margin-left: 0.8em;
+  color: var(--ink-faint);
+}
+
+.hero {
+  margin: 18vh 0 3rem;
+  text-align: center;
+}
+.hero__title {
+  font-size: 1.15rem;
+  font-weight: 500;
+  letter-spacing: 0.35em;
+  line-height: 2.4;
+  margin: 0 0 2rem;
+}
+.hero__lead {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  line-height: 2.2;
+  letter-spacing: 0.12em;
+  margin: 0 0 2.6rem;
+}
+
+.profile-head {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.profile-head__name {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+}
+.profile-head__handle {
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  letter-spacing: 0.08em;
+}
+.profile-head__bio {
+  margin: 0.8rem 0 0;
+  font-size: 14px;
+  line-height: 2;
+  white-space: pre-wrap;
+  color: var(--ink-soft);
+}
+.empty-note {
+  text-align: center;
+  color: var(--ink-faint);
+  padding: 3rem 0;
+  letter-spacing: 0.2em;
+  font-size: 13px;
+}
