@@ -4,6 +4,8 @@
 export const CONFIG = {
   /** #1 文字数上限：暫定の安全弁 */
   maxEntryChars: 20_000,
+  /** 結合文字の連続などで文字数上限をすり抜けられないよう、UTF-16 の長さにも上限を置く */
+  maxEntryCodeUnits: 80_000,
   /** 同じ日の文章：1回に返す件数 */
   sameDayLimit: 30,
   /** 同じ日の文章：抜粋の文字数 */

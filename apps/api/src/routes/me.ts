@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
 import { isValidDate, isValidTimeZone, isValidYear, localDate, yearOf } from "../lib/dates";
+
+/** 世界で最も早く日付が変わるタイムゾーン。これより先の日付は誰にとっても未来 */
+const EARLIEST_TZ = "Etc/GMT-14";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId, randomUnit } from "../lib/ids";
 import { countChars, normalizeContent } from "../lib/text";
@@ -256,14 +259,14 @@ meRoutes.get("/entries/:date", async (c) => {
   });
 });
 
-/** 書き手の「今日」より先の日付には書けない */
-function resolveTimeZone(body: Record<string, unknown>, fallback: string): string | null {
-  if (body.timezone === undefined) return fallback;
-  return typeof body.timezone === "string" && isValidTimeZone(body.timezone) ? body.timezone : null;
+/** 未来の日付には書けない（旅行中などを考え、最も早いタイムゾーンを基準にする） */
+function isFuture(date: string): boolean {
+  return date > localDate(new Date(), EARLIEST_TZ);
 }
 
 function validateContent(raw: unknown): { content: string; chars: number } | string {
   if (typeof raw !== "string") return "invalid_content";
+  if (raw.length > CONFIG.maxEntryCodeUnits) return "too_long";
   const content = normalizeContent(raw);
   const chars = countChars(content);
   if (chars > CONFIG.maxEntryChars) return "too_long";
@@ -280,10 +283,7 @@ meRoutes.put("/drafts/:date", async (c) => {
   const body = await readJson(c);
   if (!body) return badRequest(c, "invalid_body");
   const userId = uid(c);
-  const profile = (await getProfile(c.env.DB, userId))!;
-  const tz = resolveTimeZone(body, profile.timezone);
-  if (!tz) return badRequest(c, "invalid_timezone");
-  if (date > localDate(new Date(), tz)) return badRequest(c, "future_date");
+  if (isFuture(date)) return badRequest(c, "future_date");
 
   const v = validateContent(body.content);
   if (typeof v === "string") return badRequest(c, v);
@@ -342,12 +342,11 @@ meRoutes.put("/entries/:date", async (c) => {
   const userId = uid(c);
   const db = c.env.DB;
   const profile = (await getProfile(db, userId))!;
-  const tz = resolveTimeZone(body, profile.timezone);
-  if (!tz) return badRequest(c, "invalid_timezone");
-
+  // 記録日はプロフィールのタイムゾーンで確定する（リクエストで操作させない）
+  const tz = profile.timezone;
   const nowDate = new Date();
   const today = localDate(nowDate, tz);
-  if (date > today) return badRequest(c, "future_date");
+  if (isFuture(date)) return badRequest(c, "future_date");
 
   const v = validateContent(body.content);
   if (typeof v === "string") return badRequest(c, v);
@@ -356,10 +355,25 @@ meRoutes.put("/entries/:date", async (c) => {
   if (!isDirection(dir)) return badRequest(c, "invalid_direction");
   const baseRev = body.base_revision;
   if (!isRevision(baseRev)) return badRequest(c, "invalid_revision");
+  const baseDraftRev = body.base_draft_revision ?? 0;
+  if (!isRevision(baseDraftRev)) return badRequest(c, "invalid_revision");
+  // 公開設定は新規作成時のみ受け付ける。既存投稿の切り替えは PATCH /visibility に限定し、
+  // 古い端末からの保存が「とじた」投稿を再びひらいてしまうことを防ぐ
   const vis = body.visibility;
   if (vis !== undefined && !isVisibility(vis)) return badRequest(c, "invalid_visibility");
+  if (vis !== undefined && baseRev !== 0) return badRequest(c, "visibility_on_update");
 
   const now = nowDate.toISOString();
+  const newRev = baseRev + 1;
+  // 綴じた下書きだけを消す。別端末で更に書き進められた下書き（draft_revision が違う）は残す。
+  // 本文の更新に成功したときだけ消えるよう、同じ batch 内で結果を確かめる
+  const deleteDraft = db
+    .prepare(
+      `DELETE FROM entry_drafts
+        WHERE user_id = ? AND entry_date = ? AND draft_revision = ?
+          AND EXISTS (SELECT 1 FROM entries WHERE user_id = ? AND entry_date = ? AND revision = ? AND updated_at = ?)`,
+    )
+    .bind(userId, date, baseDraftRev, userId, date, newRev, now);
   let changed: number;
 
   if (baseRev === 0) {
@@ -378,21 +392,19 @@ meRoutes.put("/entries/:date", async (c) => {
         now, today, tz, now, visibility === "public" ? now : null,
         userId, yearOf(date),
       ),
+      deleteDraft,
     ]);
     changed = results[1]!.meta.changes;
   } else {
-    const r = await db
-      .prepare(
+    const [r] = await db.batch([
+      db.prepare(
         `UPDATE entries
-            SET content = ?, char_count = ?, writing_direction = ?,
-                visibility = COALESCE(?, visibility),
-                published_at = CASE WHEN ? = 'public' AND visibility <> 'public' THEN ? ELSE published_at END,
-                revision = revision + 1, updated_at = ?
+            SET content = ?, char_count = ?, writing_direction = ?, revision = ?, updated_at = ?
           WHERE user_id = ? AND entry_date = ? AND revision = ?`,
-      )
-      .bind(v.content, v.chars, dir, vis ?? null, vis ?? null, now, now, userId, date, baseRev)
-      .run();
-    changed = r.meta.changes;
+      ).bind(v.content, v.chars, dir, newRev, now, userId, date, baseRev),
+      deleteDraft,
+    ]);
+    changed = r!.meta.changes;
   }
 
   if (changed === 0) {
@@ -400,9 +412,8 @@ meRoutes.put("/entries/:date", async (c) => {
     return c.json({ error: "conflict", entry: entry && entryView(entry), draft: draft && draftView(draft) }, 409);
   }
 
-  await db.prepare(`DELETE FROM entry_drafts WHERE user_id = ? AND entry_date = ?`).bind(userId, date).run();
-  const entry = (await loadOwnEntry(db, userId, date))!;
-  return c.json({ entry: entryView(entry) });
+  const [entry, draft] = await Promise.all([loadOwnEntry(db, userId, date), loadOwnDraft(db, userId, date)]);
+  return c.json({ entry: entryView(entry!), draft: draft && draftView(draft) });
 });
 
 /** ひらく／とじる */

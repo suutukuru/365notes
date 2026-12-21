@@ -74,7 +74,7 @@ describe("綴じる・下書き", () => {
     const mine = await (await u.req("GET", "/api/me/entries/2026-02-01")).json<any>();
     expect(mine.draft.content).toBe("推敲中の書きかけ");
     // 綴じると下書きは消え、本文に反映される
-    await commit(u, "2026-02-01", "推敲した文", { base_revision: 1 });
+    await commit(u, "2026-02-01", "推敲した文", { base_revision: 1, base_draft_revision: 1 });
     const after = await (await u.req("GET", "/api/me/entries/2026-02-01")).json<any>();
     expect(after.draft).toBeNull();
     expect(after.entry.content).toBe("推敲した文");

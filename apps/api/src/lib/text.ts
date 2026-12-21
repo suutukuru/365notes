@@ -8,7 +8,7 @@ export function countChars(s: string): number {
 
 /** 改行コードの統一と末尾の空白除去 */
 export function normalizeContent(s: string): string {
-  return s.replace(/\r\n?/g, "\n").replace(/\s+$/u, "");
+  return s.replace(/\r\n?/g, "\n").trimEnd();
 }
 
 export function excerpt(s: string, n: number): string {
