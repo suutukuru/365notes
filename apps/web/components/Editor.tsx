@@ -68,11 +68,20 @@ export function Editor({
   date,
   today,
   defaultDirection,
+  backHref,
+  backLabel,
+  autoFocus = false,
 }: {
   userId: string;
   date: string;
   today: string;
   defaultDirection: Direction;
+  /** 左上の行き先。省略時は、綴じた日なら本として読む画面、まだなら暦 */
+  backHref?: string;
+  /** 矢印の代わりに出す言葉（ひらいてすぐの画面など、戻る先がないとき） */
+  backLabel?: string;
+  /** 読み込めたら、すぐ書けるようにカーソルを置く */
+  autoFocus?: boolean;
 }) {
   const [text, setText] = useState("");
   const [direction, setDirection] = useState<Direction>(defaultDirection);
@@ -87,6 +96,17 @@ export function Editor({
   const [notice, setNotice] = useState<string | null>(null);
 
   const taRef = useRef<HTMLTextAreaElement>(null);
+
+  // ひらいてすぐ書けるように：読み込めたら一度だけ、文の終わりにカーソルを置く
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!autoFocus || focused.current || state === "loading") return;
+    focused.current = true;
+    const ta = taRef.current;
+    if (!ta) return;
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }, [autoFocus, state]);
   /** 非同期処理から常に最新を読むための値 */
   const s = useRef({
     text: "",
@@ -565,8 +585,12 @@ export function Editor({
   return (
     <div className={`editor ${vertical ? "editor--vertical" : ""} ${typing ? "is-typing" : ""}`}>
       <header className="editor__bar editor__bar--top">
-        <Link href={entry ? `/read/${date}` : "/"} className="editor__back" aria-label="戻る">
-          ←
+        <Link
+          href={backHref ?? (entry ? `/read/${date}` : `/book/${date.slice(0, 4)}`)}
+          className="editor__back"
+          aria-label={backLabel ?? "戻る"}
+        >
+          {backLabel ?? "←"}
         </Link>
         <div className="editor__date">
           <span>{fullDate(date)}</span>

@@ -74,7 +74,7 @@ function App() {
   return (
     // 保存場所から新しいデータを読み直したときは、画面ごと作り直す
     <SessionProvider key={gen}>
-      {(page === "home" || page === "me") && <Notice />}
+      {page === "me" && <Notice />}
       <Page key={path} />
     </SessionProvider>
   );
