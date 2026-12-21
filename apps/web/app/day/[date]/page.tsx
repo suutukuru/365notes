@@ -49,7 +49,7 @@ export default function SameDayPage() {
           <div className="loading">ひらいています</div>
         ) : entries.length === 0 ? (
           <p className="empty-note">
-            この日にひらかれた文章は、まだありません。
+            この日に公開された文章は、まだありません。
             <br />
             <Link href="/random" className="text-btn">
               偶然の一頁をひらく ›

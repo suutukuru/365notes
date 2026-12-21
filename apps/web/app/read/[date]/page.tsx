@@ -41,16 +41,16 @@ function OwnReader({ date, handle, name }: { date: string; handle: string; name:
       topBar={
         <>
           <Link href={`/book/${year}`}>‹ 暦</Link>
-          <span className="small">
-            <span className={`visibility ${e.visibility === "public" ? "is-public" : ""}`}>
-              <span className="visibility__dot" />
-              {e.visibility === "public" ? "ひらいている" : "とじている"}
+          <span>
+            <span className={`reader-vis ${e.visibility === "public" ? "is-public" : ""}`}>
+              <i />
+              {e.visibility === "public" ? "公開中" : "非公開"}
             </span>
           </span>
           <Link href={`/write/${date}`}>書き直す</Link>
         </>
       }
-      heading={<EntryHeading date={date} direction={e.writing_direction} recordedDate={e.late ? e.recorded_date : null} author={{ handle, display_name: name }} />}
+      heading={<EntryHeading date={date} direction={e.writing_direction} recordedDate={e.late ? e.recorded_date : null} />}
       colophon={
         <Colophon
           date={date}

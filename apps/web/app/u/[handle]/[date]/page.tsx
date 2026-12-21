@@ -14,6 +14,6 @@ export default function UserEntryPage() {
     api("GET", `/api/users/${encodeURIComponent(h)}/entries/${date}`).then(setData).catch(() => setData("none"));
   }, [h, date]);
   if (data === null) return <div className="loading">ひらいています</div>;
-  if (data === "none") return <p className="empty-note">この頁はひらかれていません</p>;
+  if (data === "none") return <p className="empty-note">この頁は見つかりませんでした</p>;
   return <PublicReader key={date} entry={data.entry} prev={data.prev} next={data.next} backHref={`/@${h}/year/${date.slice(0, 4)}`} backLabel="暦" />;
 }

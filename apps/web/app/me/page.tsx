@@ -56,7 +56,7 @@ export default function MePage() {
             表紙を書き直す
           </button>
           <Link className="btn btn--ghost" href={`/@${profile.handle}`}>
-            ひらいた本を見る
+            公開ページを見る
           </Link>
         </div>
 

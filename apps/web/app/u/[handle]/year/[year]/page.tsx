@@ -37,7 +37,7 @@ export default function UserYearPage() {
         </Link>
         <div className="cal-head">
           <h1 className="cal-head__title">
-            {year}年<small>ひらいた日 {days?.length ?? 0}</small>
+            {year}年<small>公開 {days?.length ?? 0}日</small>
           </h1>
         </div>
         <Calendar

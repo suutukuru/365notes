@@ -82,7 +82,7 @@ function Study({ timezone }: { timezone: string }) {
           ) : written ? (
             <>
               <span className="today-card__label">
-                {todayEntry.entry ? (todayEntry.entry.visibility === "public" ? "今日の頁・ひらいています" : "今日の頁・とじています") : "今日の頁・書きかけ"}
+                {todayEntry.entry ? (todayEntry.entry.visibility === "public" ? "今日の頁・公開中" : "今日の頁・非公開") : "今日の頁・書きかけ"}
               </span>
               <p className="today-card__excerpt">{written}</p>
               <div className="today-card__actions">
@@ -121,7 +121,7 @@ function Study({ timezone }: { timezone: string }) {
             </div>
             <div>
               <strong>{thisBook?.public_entries ?? 0}</strong>
-              <span>ひらいた日</span>
+              <span>公開した日</span>
             </div>
             <div>
               <strong>{(thisBook?.chars ?? 0).toLocaleString()}</strong>
@@ -132,7 +132,7 @@ function Study({ timezone }: { timezone: string }) {
             {(months ?? Array(12).fill(0)).map((c: number, i: number) => (
               <div key={i} className={`yearbar__m ${i + 1 === m ? "is-current" : ""}`}>
                 <div className="yearbar__bar">
-                  <span style={{ height: `${(c / Math.max(maxMonth, daysInMonthMax * 0.5)) * 100}%` }} />
+                  <span style={{ height: c ? `max(3px, ${(c / Math.max(maxMonth, daysInMonthMax * 0.5)) * 100}%)` : 0 }} />
                 </div>
                 {i + 1}
               </div>
@@ -176,7 +176,6 @@ function Welcome() {
     <Shell>
       <main className="page fade-in">
         <div className="hero">
-          <div className="hero__mark">綴</div>
           <p className="hero__title">
             自分の一年を、一冊の本に。
             <br />
@@ -185,7 +184,7 @@ function Welcome() {
           <p className="hero__lead">
             一日にひとつ、文章を綴る。
             <br />
-            ひらいた日だけが、誰かに読まれる。
+            公開した日だけが、誰かに読まれる。
           </p>
           <Link href="/login" className="btn btn--primary">
             はじめる

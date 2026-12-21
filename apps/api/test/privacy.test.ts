@@ -38,6 +38,10 @@ describe("非公開投稿は他人から一切見えない", () => {
       const cal25 = await (await viewer.req("GET", `/api/users/${author.handle}/calendar/2025`)).json<any>();
       expect(cal25.days).toEqual([]);
 
+      // 最近の投稿：公開だけ、新しい順
+      const recent = await (await viewer.req("GET", `/api/users/${author.handle}/recent`)).json<any>();
+      expect(recent.entries.map((e: any) => e.date)).toEqual(["2026-03-03", "2026-03-01"]);
+
       // 前後：非公開の 3/2 を飛ばして辿る
       const e1 = await (await viewer.req("GET", `/api/users/${author.handle}/entries/2026-03-01`)).json<any>();
       expect(e1.prev).toBeNull(); // 2025-05-05（非公開）は前に出ない

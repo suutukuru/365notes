@@ -20,7 +20,7 @@ export default function RandomPage() {
   if (entry === "none") {
     return (
       <Shell>
-        <p className="empty-note">まだ、ひらかれた頁がありません</p>
+        <p className="empty-note">まだ、公開された頁がありません</p>
       </Shell>
     );
   }

@@ -48,7 +48,6 @@ export default function LoginPage() {
     <Shell>
       <main className="page fade-in">
         <div className="hero" style={{ margin: "6vh 0 1.8rem" }}>
-          <div className="hero__mark">綴</div>
           <p className="hero__title">{mode === "in" ? "おかえりなさい" : "一冊目を、はじめる"}</p>
         </div>
         <form onSubmit={submit} noValidate className="panel" style={{ padding: "1.4rem 1.2rem 1.2rem" }}>

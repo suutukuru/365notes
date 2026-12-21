@@ -23,7 +23,13 @@ export function EntryHeading({
         {v ? `${kanjiYear(y)}年` : `${y}年`}・{weekday(date)}曜
         {recordedDate && <span className="late-mark">　{v ? kanjiMonthDay(recordedDate) : monthDay(recordedDate)} 記録</span>}
       </span>
-      {author && <span className="dateline__sub">{author.display_name}</span>}
+      {author && (
+        <span className="dateline__sub">
+          <Link href={`/@${author.handle}`} className="dateline__author">
+            {author.display_name}
+          </Link>
+        </span>
+      )}
     </div>
   );
 }

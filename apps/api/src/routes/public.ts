@@ -70,6 +70,26 @@ publicRoutes.get("/users/:handle", async (c) => {
   });
 });
 
+/** 最近公開された投稿（対象日の新しい順・抜粋）。公開集合からのみ導く */
+publicRoutes.get("/users/:handle/recent", async (c) => {
+  const u = await findUser(c.env.DB, c.req.param("handle"));
+  if (!u) return notFound(c);
+  const { results } = await c.env.DB.prepare(
+    `SELECT ${PUBLIC_ENTRY_COLUMNS}
+       FROM entries e JOIN profiles p ON p.user_id = e.user_id
+      WHERE e.user_id = ? AND e.visibility = 'public'
+      ORDER BY e.entry_date DESC LIMIT ?`,
+  )
+    .bind(u.user_id, CONFIG.recentLimit)
+    .all<PublicEntryRow>();
+  return c.json({
+    entries: results.map((r) => {
+      const v = publicEntryView(r);
+      return { ...v, content: excerpt(v.content, CONFIG.excerptChars) };
+    }),
+  });
+});
+
 /** 公開投稿のある日付だけのカレンダー */
 publicRoutes.get("/users/:handle/calendar/:year", async (c) => {
   const year = Number(c.req.param("year"));

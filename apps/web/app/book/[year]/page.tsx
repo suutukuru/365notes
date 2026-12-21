@@ -42,12 +42,22 @@ function MyYear({ year, timezone }: { year: number; timezone: string }) {
   return (
     <main className="page fade-in">
       <div className="cal-head">
-        <h1 className="cal-head__title">
-          {year}年の本
-          <small>
-            {count}日・ひらいた日 {opened}
-          </small>
-        </h1>
+        <div className="cal-head__title-wrap">
+          <Link href={`/book/${year - 1}`} className="cal__arrow" aria-label="前の年">
+            ‹
+          </Link>
+          <h1 className="cal-head__title">{year}年の本</h1>
+          {year < thisYear ? (
+            <Link href={`/book/${year + 1}`} className="cal__arrow" aria-label="次の年">
+              ›
+            </Link>
+          ) : (
+            <span className="cal__arrow" aria-hidden />
+          )}
+        </div>
+        <p className="cal-head__sub">
+          {count}日綴った・公開 {opened}日
+        </p>
         <div className="segmented" role="group" aria-label="表示">
           <button type="button" aria-pressed={view === "month"} onClick={() => setView("month")}>
             月
@@ -79,17 +89,6 @@ function MyYear({ year, timezone }: { year: number; timezone: string }) {
         />
       )}
       <CalendarLegend own />
-
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: "1.6rem" }}>
-        <Link href={`/book/${year - 1}`} className="text-btn">
-          ‹ {year - 1}年
-        </Link>
-        {year < thisYear && (
-          <Link href={`/book/${year + 1}`} className="text-btn">
-            {year + 1}年 ›
-          </Link>
-        )}
-      </div>
     </main>
   );
 }

@@ -28,7 +28,7 @@ export function PublicReader({
       topBar={
         <>
           <Link href={backHref}>‹ {backLabel}</Link>
-          <Link href={`/@${h}`}>{entry.author.display_name}</Link>
+          <span />
         </>
       }
       heading={<EntryHeading date={entry.date} direction={entry.writing_direction} recordedDate={entry.recorded_date} author={entry.author} />}

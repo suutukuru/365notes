@@ -8,8 +8,8 @@ export type DayMark = "public" | "private" | "draft";
 
 /**
  * 月ごとの暦。記録のある日に朱のしるしを付ける。
- *   ひらいた日＝朱の丸（判子） / とじた日＝朱の輪 / 書きかけ＝小さな点
- *   （他人の暦では、ひらいた日だけが渡される）
+ *   公開＝朱の丸（判子） / 非公開＝淡い墨の丸 / 書きかけ＝小さな点
+ *   （他人の暦では、公開の日だけが渡される）
  */
 export function Calendar({
   year,
@@ -43,7 +43,7 @@ export function Calendar({
         <h2 className="cal__title">
           <span className="cal__title-month">{month}月</span>
           <span className="cal__title-old">{MONTH_NAMES[month - 1]}</span>
-          <span className="faint small">{written}日</span>
+          <span className="faint small">{written ? `${written}日綴った` : ""}</span>
         </h2>
         <div className="cal__arrows">
           <button type="button" className="cal__arrow" onClick={() => onMonthChange(month - 1)} disabled={month <= 1} aria-label="前の月">
@@ -86,7 +86,7 @@ export function Calendar({
               <span className="cal__num">{d}</span>
             </>
           );
-          const label = `${month}月${d}日${mark === "public" ? "（ひらいた日）" : mark === "private" ? "（とじた日）" : mark === "draft" ? "（書きかけ）" : ""}`;
+          const label = `${month}月${d}日${mark === "public" ? "（公開）" : mark === "private" ? "（非公開）" : mark === "draft" ? "（書きかけ）" : ""}`;
           return href ? (
             <Link key={date} href={href} className={cls} aria-label={label} role="gridcell">
               {inner}
@@ -149,13 +149,13 @@ export function CalendarLegend({ own }: { own: boolean }) {
     <div className="cal__legend">
       <span>
         <i style={{ background: "var(--shu)" }} />
-        ひらいた日
+        公開
       </span>
       {own && (
         <>
           <span>
-            <i style={{ border: "1.5px solid var(--shu)" }} />
-            とじた日
+            <i style={{ background: "var(--paper-deep)", boxShadow: "inset 0 0 0 1px var(--rule-strong)" }} />
+            非公開
           </span>
           <span>
             <i style={{ background: "var(--ink-faint)", width: "0.35rem", height: "0.35rem" }} />

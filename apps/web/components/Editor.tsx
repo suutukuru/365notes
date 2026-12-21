@@ -526,7 +526,7 @@ export function Editor({
       try {
         const r = await api<{ entry: OwnEntry }>("PATCH", `/api/me/entries/${date}/visibility`, { visibility: next });
         setEntryBoth(r.entry);
-        if (next === "public" && s.current.dirty) setNotice("綴じてある本文がひらかれました");
+        if (next === "public" && s.current.dirty) setNotice("綴じてある本文が公開されました");
       } catch {
         setNotice("切り替えられませんでした");
       }
@@ -638,7 +638,7 @@ export function Editor({
             title={visibility === "public" ? "誰でも読めます" : "あなただけが読めます"}
           >
             <span className="visibility__dot" aria-hidden />
-            {visibility === "public" ? "ひらく" : "とじる"}
+            {visibility === "public" ? "公開" : "非公開"}
           </button>
           <button type="button" className="btn btn--shu" onClick={commit} disabled={!canCommit}>
             綴じる

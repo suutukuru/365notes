@@ -8,6 +8,8 @@ export const CONFIG = {
   maxEntryCodeUnits: 80_000,
   /** 同じ日の文章：1回に返す件数 */
   sameDayLimit: 30,
+  /** 他の人のページ：最近の公開投稿の件数 */
+  recentLimit: 3,
   /** 同じ日の文章：抜粋の文字数 */
   excerptChars: 140,
   /** 年の範囲（入力の妥当性チェック用） */
