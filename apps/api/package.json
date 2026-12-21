@@ -1,0 +1,22 @@
+{
+  "name": "@365notes/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.31",
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.1",
+    "typescript": "~5.9.3",
+    "vitest": "~4.1.0",
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261217.1"
+  }
+}
