@@ -35,7 +35,6 @@ export default function UserYearPage() {
         <Link href={`/@${h}`} className="back-link">
           ‹ @{h}
         </Link>
-        <span className="eyebrow page-eyebrow">CALENDAR</span>
         <div className="cal-head">
           <h1 className="cal-head__title">
             {year}年<small>公開 {days?.length ?? 0}日</small>

@@ -148,7 +148,7 @@ export function CalendarLegend({ own }: { own: boolean }) {
   return (
     <div className="cal__legend">
       <span>
-        <i style={{ background: "var(--accent)" }} />
+        <i style={{ background: "var(--shu)" }} />
         公開
       </span>
       {own && (
