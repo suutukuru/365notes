@@ -26,7 +26,7 @@ function OwnReader({ date, handle, name }: { date: string; handle: string; name:
       <main className="page">
         <p className="empty-note">この日は、まだ白紙です</p>
         <p style={{ textAlign: "center" }}>
-          <Link href={`/write/${date}`} className="seal-btn">
+          <Link href={`/write/${date}`} className="btn btn--shu">
             綴る
           </Link>
         </p>
@@ -59,7 +59,7 @@ function OwnReader({ date, handle, name }: { date: string; handle: string; name:
           prevHref={data.prev && `/read/${data.prev}`}
           nextHref={data.next && `/read/${data.next}`}
           extra={
-            <Link href={`/write/${date}`} className="text-btn">
+            <Link href={`/write/${date}`} className="btn btn--primary">
               書き直す
             </Link>
           }

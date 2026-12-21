@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Masthead } from "@/components/Masthead";
+import { Shell } from "@/components/Masthead";
 import { PublicReader } from "@/components/PublicReader";
 import { api, type PublicEntry } from "@/lib/api";
 
@@ -20,10 +19,9 @@ export default function RandomPage() {
   if (entry === null) return <div className="loading">頁をさがしています</div>;
   if (entry === "none") {
     return (
-      <>
-        <Masthead />
+      <Shell>
         <p className="empty-note">まだ、ひらかれた頁がありません</p>
-      </>
+      </Shell>
     );
   }
   return (
@@ -32,10 +30,10 @@ export default function RandomPage() {
       entry={entry}
       prev={null}
       next={null}
-      backHref="/"
-      backLabel="書斎"
+      backHref="/discover"
+      backLabel="読む"
       extra={
-        <button type="button" className="text-btn" onClick={draw}>
+        <button type="button" className="btn btn--primary" onClick={draw}>
           もう一頁、偶然に
         </button>
       }

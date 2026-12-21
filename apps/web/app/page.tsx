@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Masthead } from "@/components/Masthead";
-import { Shelf, type ShelfBook } from "@/components/Shelf";
+import { Shell } from "@/components/Masthead";
+import { Shelf } from "@/components/Shelf";
 import { api, type OwnDraft, type OwnEntry, type PublicEntry } from "@/lib/api";
-import { kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
+import { monthDay, MONTH_NAMES, parts, todayIn, weekday } from "@/lib/dates";
 import { useSession } from "@/lib/session";
+
+interface Book {
+  year: number;
+  entries: number;
+  public_entries: number;
+  chars: number;
+}
 
 export default function Home() {
   const { status, profile } = useSession();
@@ -14,98 +21,149 @@ export default function Home() {
   if (status === "anonymous") return <Welcome />;
   if (!profile) {
     return (
-      <>
-        <Masthead />
+      <Shell>
         <main className="page">
           <div className="hero">
+            <div className="hero__mark">綴</div>
             <p className="hero__title">まず、本の表紙を。</p>
-            <Link href="/me" className="seal-btn">
+            <Link href="/me" className="btn btn--primary">
               表紙をつくる
             </Link>
           </div>
         </main>
-      </>
+      </Shell>
     );
   }
   return <Study timezone={profile.timezone} />;
 }
 
-/** 書斎：今日・本棚・出会い */
+/** 書斎：今日・今年の本・本棚・出会い */
 function Study({ timezone }: { timezone: string }) {
   const today = todayIn(timezone);
+  const { y, m } = parts(today);
   const [todayEntry, setTodayEntry] = useState<{ entry: OwnEntry | null; draft: OwnDraft | null } | null>(null);
-  const [books, setBooks] = useState<ShelfBook[] | null>(null);
+  const [books, setBooks] = useState<Book[] | null>(null);
+  const [months, setMonths] = useState<number[] | null>(null);
 
   useEffect(() => {
     api("GET", `/api/me/entries/${today}`).then(setTodayEntry).catch(() => setTodayEntry({ entry: null, draft: null }));
-    api<{ books: ShelfBook[] }>("GET", "/api/me/books").then((r) => setBooks(r.books)).catch(() => setBooks([]));
-  }, [today]);
+    api<{ books: Book[] }>("GET", "/api/me/books").then((r) => setBooks(r.books)).catch(() => setBooks([]));
+    api<{ days: { date: string }[] }>("GET", `/api/me/calendar/${y}`)
+      .then((r) => {
+        const c = Array.from({ length: 12 }, () => 0);
+        for (const d of r.days) c[Number(d.date.slice(5, 7)) - 1]!++;
+        setMonths(c);
+      })
+      .catch(() => setMonths(Array(12).fill(0)));
+  }, [today, y]);
 
-  const year = Number(today.slice(0, 4));
-  const shelf = books && !books.some((b) => b.year === year) ? [{ year, entries: 0 }, ...books] : books;
+  const thisBook = books?.find((b) => b.year === y);
+  const shelf = books && !thisBook ? [{ year: y, entries: 0 }, ...books] : books;
   const written = todayEntry?.entry?.content ?? todayEntry?.draft?.content ?? "";
+  const maxMonth = Math.max(...(months ?? [0]), 1);
+  const daysInMonthMax = 31;
 
   return (
-    <>
-      <Masthead />
+    <Shell>
       <main className="page fade-in">
-        <section className="today">
-          <div className="today__date">
-            {kanjiMonthDay(today)}
-            <small>{weekday(today)}曜</small>
-          </div>
-          <div className="today__body">
-            {todayEntry === null ? (
-              <p className="today__lead">&nbsp;</p>
-            ) : written ? (
-              <>
-                <p className="today__excerpt">{written}</p>
-                <div style={{ display: "flex", gap: "1.4rem" }}>
-                  <Link href={`/write/${today}`} className="text-btn">
-                    続きを綴る
-                  </Link>
-                  {todayEntry.entry && (
-                    <Link href={`/read/${today}`} className="text-btn">
-                      読む
-                    </Link>
-                  )}
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="today__lead">
-                  今日のことを、
-                  <br />
-                  一頁ぶん。
-                </p>
-                <div>
-                  <Link href={`/write/${today}`} className="seal-btn">
-                    綴る
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
+        <section className="greeting">
+          <h1 className="greeting__date">
+            {monthDay(today)}
+            <small>{weekday(today)}曜日</small>
+          </h1>
+          <p className="greeting__sub">
+            {y}年 {MONTH_NAMES[m - 1]}
+          </p>
         </section>
 
-        <h2 className="rubric">本棚</h2>
-        {shelf && <Shelf books={shelf} hrefFor={(y) => `/book/${y}`} currentYear={year} />}
+        <section className="panel today-card">
+          {todayEntry === null ? (
+            <div style={{ height: "6.5rem" }} />
+          ) : written ? (
+            <>
+              <span className="today-card__label">
+                {todayEntry.entry ? (todayEntry.entry.visibility === "public" ? "今日の頁・ひらいています" : "今日の頁・とじています") : "今日の頁・書きかけ"}
+              </span>
+              <p className="today-card__excerpt">{written}</p>
+              <div className="today-card__actions">
+                <Link href={`/write/${today}`} className="btn btn--primary">
+                  続きを書く
+                </Link>
+                {todayEntry.entry && (
+                  <Link href={`/read/${today}`} className="btn btn--ghost">
+                    本として読む
+                  </Link>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="today-card__label">今日の頁</span>
+              <p className="today-card__prompt">今日は、どんな一日でしたか。</p>
+              <div className="today-card__actions">
+                <Link href={`/write/${today}`} className="btn btn--shu">
+                  今日を綴る
+                </Link>
+              </div>
+            </>
+          )}
+        </section>
 
-        <h2 className="rubric">誰かの一年</h2>
+        <h2 className="section-title">
+          {y}年の本
+          <Link href={`/book/${y}`}>暦をひらく ›</Link>
+        </h2>
+        <Link href={`/book/${y}`} className="panel" style={{ display: "block" }}>
+          <div className="stats">
+            <div>
+              <strong>{thisBook?.entries ?? 0}</strong>
+              <span>綴った日</span>
+            </div>
+            <div>
+              <strong>{thisBook?.public_entries ?? 0}</strong>
+              <span>ひらいた日</span>
+            </div>
+            <div>
+              <strong>{(thisBook?.chars ?? 0).toLocaleString()}</strong>
+              <span>字</span>
+            </div>
+          </div>
+          <div className="yearbar" aria-label="月ごとの記録">
+            {(months ?? Array(12).fill(0)).map((c: number, i: number) => (
+              <div key={i} className={`yearbar__m ${i + 1 === m ? "is-current" : ""}`}>
+                <div className="yearbar__bar">
+                  <span style={{ height: `${(c / Math.max(maxMonth, daysInMonthMax * 0.5)) * 100}%` }} />
+                </div>
+                {i + 1}
+              </div>
+            ))}
+          </div>
+        </Link>
+
+        <h2 className="section-title">本棚</h2>
+        {shelf && <Shelf books={shelf} hrefFor={(yy) => `/book/${yy}`} />}
+
+        <h2 className="section-title">誰かの一年</h2>
         <div className="encounters">
           <Link href={`/day/${today}`} className="encounter">
-            <span className="encounter__title">同じ日の文章</span>
-            <span className="encounter__desc">{monthDay(today)}を、ほかの誰かはどう過ごしたか。</span>
+            <span className="encounter__icon">同</span>
+            <span className="encounter__body">
+              <span className="encounter__title">同じ日の文章</span>
+              <span className="encounter__desc">{monthDay(today)}を、ほかの誰かはどう過ごしたか</span>
+            </span>
             <span className="encounter__arrow">›</span>
           </Link>
           <Link href="/random" className="encounter">
-            <span className="encounter__title">偶然の一頁</span>
-            <span className="encounter__desc">知らない誰かの、ある一日をひらく。</span>
+            <span className="encounter__icon">偶</span>
+            <span className="encounter__body">
+              <span className="encounter__title">偶然の一頁</span>
+              <span className="encounter__desc">知らない誰かの、ある一日をひらく</span>
+            </span>
             <span className="encounter__arrow">›</span>
           </Link>
         </div>
       </main>
-    </>
+    </Shell>
   );
 }
 
@@ -115,36 +173,37 @@ function Welcome() {
     api<{ entry: PublicEntry | null }>("GET", "/api/random").then((r) => setSample(r.entry)).catch(() => {});
   }, []);
   return (
-    <>
-      <Masthead />
+    <Shell>
       <main className="page fade-in">
         <div className="hero">
+          <div className="hero__mark">綴</div>
           <p className="hero__title">
             自分の一年を、一冊の本に。
             <br />
-            そして、誰かの一年を読む。
+            誰かの一年を、読む。
           </p>
           <p className="hero__lead">
             一日にひとつ、文章を綴る。
             <br />
             ひらいた日だけが、誰かに読まれる。
           </p>
-          <Link href="/login" className="seal-btn">
+          <Link href="/login" className="btn btn--primary">
             はじめる
           </Link>
         </div>
         {sample && (
           <>
-            <h2 className="rubric">ある日の一節</h2>
+            <h2 className="section-title">ある日の一節</h2>
             <Link href={`/@${sample.author.handle}/${sample.date}`} className="excerpt">
               <p className="excerpt__text">{sample.content.replace(/\n{2,}/g, "\n")}</p>
               <span className="excerpt__by">
-                {monthDay(sample.date)}・{sample.author.display_name}
+                <span className="avatar">{Array.from(sample.author.display_name)[0]}</span>
+                {sample.author.display_name}・{monthDay(sample.date)}
               </span>
             </Link>
           </>
         )}
       </main>
-    </>
+    </Shell>
   );
 }

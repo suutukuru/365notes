@@ -572,7 +572,7 @@ export function Editor({
           <span>{fullDate(date)}</span>
           {late && (
             <span className="editor__late">
-              {entry ? (entry.late ? `${monthDay(entry.recorded_date)} 記録` : "") : `${monthDay(today)} の記録になります`}
+              {entry ? (entry.late ? `${monthDay(entry.recorded_date)} 記録` : "") : `${monthDay(today)}の記録になります`}
             </span>
           )}
         </div>
@@ -640,7 +640,7 @@ export function Editor({
             <span className="visibility__dot" aria-hidden />
             {visibility === "public" ? "ひらく" : "とじる"}
           </button>
-          <button type="button" className="seal-btn" onClick={commit} disabled={!canCommit}>
+          <button type="button" className="btn btn--shu" onClick={commit} disabled={!canCommit}>
             綴じる
           </button>
         </div>

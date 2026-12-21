@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Masthead } from "@/components/Masthead";
+import { Shell } from "@/components/Masthead";
 import { Shelf, type ShelfBook } from "@/components/Shelf";
 import { api, ApiError, browserTimeZone } from "@/lib/api";
 import type { Direction } from "@/lib/config";
@@ -27,8 +27,7 @@ export default function MePage() {
 
   if (!profile || editing) {
     return (
-      <>
-        <Masthead />
+      <Shell>
         <main className="page fade-in">
           <ProfileForm
             initial={profile}
@@ -39,45 +38,45 @@ export default function MePage() {
             }}
           />
         </main>
-      </>
+      </Shell>
     );
   }
 
   return (
-    <>
-      <Masthead />
+    <Shell>
       <main className="page fade-in">
         <div className="profile-head">
+          <span className="avatar">{Array.from(profile.display_name)[0]}</span>
           <h1 className="profile-head__name">{profile.display_name}</h1>
           <span className="profile-head__handle">@{profile.handle}</span>
           {profile.bio && <p className="profile-head__bio">{profile.bio}</p>}
         </div>
-        <div style={{ display: "flex", gap: "1.4rem", marginTop: "1.4rem" }}>
-          <button className="text-btn small" onClick={() => setEditing(true)}>
-            書き直す
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginTop: "1.2rem" }}>
+          <button className="btn btn--ghost" onClick={() => setEditing(true)}>
+            表紙を書き直す
           </button>
-          <Link className="text-btn small" href={`/@${profile.handle}`}>
+          <Link className="btn btn--ghost" href={`/@${profile.handle}`}>
             ひらいた本を見る
           </Link>
         </div>
 
-        <h2 className="rubric">本棚</h2>
+        <h2 className="section-title">本棚</h2>
         {books && <Shelf books={books} hrefFor={(y) => `/book/${y}`} />}
 
-        <h2 className="rubric">設定</h2>
-        <dl className="colophon" style={{ borderBottom: 0 }}>
-          <div className="colophon__row">
-            <dt>書き始め</dt>
+        <h2 className="section-title">設定</h2>
+        <dl className="panel settings">
+          <div className="settings__row">
+            <dt>はじめの文字の向き</dt>
             <dd>{profile.default_direction === "vertical" ? "縦書き" : "横書き"}</dd>
           </div>
-          <div className="colophon__row">
+          <div className="settings__row">
             <dt>時間帯</dt>
             <dd>{profile.timezone}</dd>
           </div>
         </dl>
         <button
-          className="text-btn small"
-          style={{ marginTop: "2.4rem" }}
+          className="text-btn"
+          style={{ marginTop: "1.6rem" }}
           onClick={async () => {
             await signOut();
             router.replace("/");
@@ -86,7 +85,7 @@ export default function MePage() {
           この端末から離れる
         </button>
       </main>
-    </>
+    </Shell>
   );
 }
 
@@ -129,10 +128,11 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
   };
 
   return (
-    <form onSubmit={submit} style={{ marginTop: "2.4rem" }}>
-      <h1 className="rubric" style={{ marginTop: 0 }}>
-        {isNew ? "本の表紙をつくる" : "表紙を書き直す"}
-      </h1>
+    <form onSubmit={submit} style={{ marginTop: "0.8rem" }}>
+      <section className="greeting">
+        <h1 className="greeting__date">{isNew ? "本の表紙をつくる" : "表紙を書き直す"}</h1>
+        {isNew && <p className="greeting__sub">あなたの本の、名前と住所です。</p>}
+      </section>
       {isNew && (
         <label className="field">
           <span className="field__label">ユーザーID</span>
@@ -171,7 +171,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
       </div>
       {error && <p className="error">{error}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "2rem" }}>
-        <button type="submit" className="seal-btn" disabled={busy || !name.trim() || (isNew && handle.length < 3)}>
+        <button type="submit" className="btn btn--primary btn--block" disabled={busy || !name.trim() || (isNew && handle.length < 3)}>
           {isNew ? "はじめる" : "保存"}
         </button>
       </div>

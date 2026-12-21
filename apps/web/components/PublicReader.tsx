@@ -42,7 +42,7 @@ export function PublicReader({
           nextHref={next && `/@${h}/${next}`}
           extra={
             <>
-              <Link href={`/@${h}/year/${entry.date.slice(0, 4)}`} className="text-btn">
+              <Link href={`/@${h}/year/${entry.date.slice(0, 4)}`} className="btn btn--ghost">
                 {entry.author.display_name}の{entry.date.slice(0, 4)}年をひらく
               </Link>
               {extra}

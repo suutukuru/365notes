@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Masthead } from "@/components/Masthead";
+import { Shell } from "@/components/Masthead";
 import { Shelf, type ShelfBook } from "@/components/Shelf";
 import { api } from "@/lib/api";
 
@@ -17,8 +17,7 @@ export default function UserPage() {
   }, [h]);
 
   return (
-    <>
-      <Masthead />
+    <Shell>
       <main className="page fade-in">
         {data === null ? (
           <div className="loading">ひらいています</div>
@@ -27,24 +26,25 @@ export default function UserPage() {
         ) : (
           <>
             <div className="profile-head">
+              <span className="avatar">{Array.from(data.user.display_name)[0]}</span>
               <h1 className="profile-head__name">{data.user.display_name}</h1>
               <span className="profile-head__handle">@{data.user.handle}</span>
               {data.user.bio && <p className="profile-head__bio">{data.user.bio}</p>}
             </div>
-            <h2 className="rubric">本棚</h2>
+            <h2 className="section-title">本棚<small>ひらいた日のある年</small></h2>
             {data.books.length ? (
               <Shelf books={data.books} hrefFor={(y) => `/@${data.user.handle}/year/${y}`} />
             ) : (
               <p className="empty-note">ひらかれた日は、まだありません</p>
             )}
             <p style={{ marginTop: "2rem" }}>
-              <Link href="/random" className="text-btn small">
-                ほかの誰かの一頁へ
+              <Link href="/random" className="text-btn">
+                ほかの誰かの一頁へ ›
               </Link>
             </p>
           </>
         )}
       </main>
-    </>
+    </Shell>
   );
 }

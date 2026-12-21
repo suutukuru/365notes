@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, type DayMark } from "@/components/Calendar";
-import { Masthead } from "@/components/Masthead";
+import { Calendar, CalendarLegend, type DayMark } from "@/components/Calendar";
+import { Shell } from "@/components/Masthead";
 import { api } from "@/lib/api";
-import { kanjiYear, todayIn } from "@/lib/dates";
+import { todayIn } from "@/lib/dates";
 
 /** 他の人の暦（公開投稿の日だけ） */
 export default function UserYearPage() {
@@ -30,15 +30,15 @@ export default function UserYearPage() {
   const marks = useMemo(() => new Map<string, DayMark>((days ?? []).map((d) => [d, "public"])), [days]);
 
   return (
-    <>
-      <Masthead />
+    <Shell>
       <main className="page fade-in">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "1.6rem 0 1.4rem" }}>
-          <Link href={`/@${h}`} className="faint small">
-            ‹ @{h}
-          </Link>
-          <h1 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 500, letterSpacing: "0.3em" }}>{kanjiYear(year)}年</h1>
-          <span className="muted small">{days?.length ?? 0}日</span>
+        <Link href={`/@${h}`} className="back-link">
+          ‹ @{h}
+        </Link>
+        <div className="cal-head">
+          <h1 className="cal-head__title">
+            {year}年<small>ひらいた日 {days?.length ?? 0}</small>
+          </h1>
         </div>
         <Calendar
           year={year}
@@ -48,7 +48,8 @@ export default function UserYearPage() {
           today={today}
           hrefFor={(date, mark) => (mark ? `/@${h}/${date}` : null)}
         />
+        <CalendarLegend own={false} />
       </main>
-    </>
+    </Shell>
   );
 }

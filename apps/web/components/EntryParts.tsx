@@ -49,6 +49,7 @@ export function Colophon({
   return (
     <div>
       <dl className="colophon">
+        <p className="colophon__title">奥付</p>
         <div className="colophon__row">
           <dt>日付</dt>
           <dd>{fullDate(date)}</dd>
@@ -63,7 +64,7 @@ export function Colophon({
           <div className="colophon__row">
             <dt>書き手</dt>
             <dd>
-              <Link href={`/@${author.handle}`} className="text-btn">
+              <Link href={`/@${author.handle}`} style={{ borderBottom: "1px solid var(--rule-strong)" }}>
                 {author.display_name}
               </Link>
             </dd>
@@ -76,14 +77,14 @@ export function Colophon({
       </dl>
       <div className="colophon__nav">
         {prevHref ? (
-          <Link href={prevHref} className="text-btn">
+          <Link href={prevHref} className="btn btn--ghost">
             ‹ 前の日
           </Link>
         ) : (
           <span />
         )}
         {nextHref ? (
-          <Link href={nextHref} className="text-btn">
+          <Link href={nextHref} className="btn btn--ghost">
             次の日 ›
           </Link>
         ) : (
@@ -91,7 +92,7 @@ export function Colophon({
         )}
       </div>
       <div className="colophon__links">
-        <Link href={`/day/${date}`} className="text-btn">
+        <Link href={`/day/${date}`} className="btn btn--ghost">
           同じ日の、誰かの文章
         </Link>
         {extra}

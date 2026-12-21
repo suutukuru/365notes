@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Masthead } from "@/components/Masthead";
+import { Shell } from "@/components/Masthead";
 import { api, ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -34,9 +34,9 @@ export default function LoginPage() {
         /USER_ALREADY_EXISTS/.test(code)
           ? "このメールアドレスはすでに使われています"
           : /PASSWORD_TOO_SHORT/.test(code)
-            ? "合言葉は8文字以上にしてください"
+            ? "パスワードは8文字以上にしてください"
             : mode === "in"
-              ? "メールアドレスか合言葉が違います"
+              ? "メールアドレスかパスワードが違います"
               : "はじめられませんでした",
       );
     } finally {
@@ -45,19 +45,19 @@ export default function LoginPage() {
   };
 
   return (
-    <>
-      <Masthead />
+    <Shell>
       <main className="page fade-in">
-        <div className="hero" style={{ margin: "10vh 0 2.4rem" }}>
-          <p className="hero__title">{mode === "in" ? "ふたたび、ひらく" : "一冊目を、はじめる"}</p>
+        <div className="hero" style={{ margin: "6vh 0 1.8rem" }}>
+          <div className="hero__mark">綴</div>
+          <p className="hero__title">{mode === "in" ? "おかえりなさい" : "一冊目を、はじめる"}</p>
         </div>
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={submit} noValidate className="panel" style={{ padding: "1.4rem 1.2rem 1.2rem" }}>
           <label className="field">
             <span className="field__label">メールアドレス</span>
             <input className="field__input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <label className="field">
-            <span className="field__label">合言葉</span>
+            <span className="field__label">パスワード</span>
             <input
               className="field__input"
               type="password"
@@ -70,19 +70,19 @@ export default function LoginPage() {
             {mode === "up" && <span className="field__hint">8文字以上</span>}
           </label>
           {error && <p className="error">{error}</p>}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "2rem" }}>
-            <button type="button" className="text-btn small" onClick={() => setMode(mode === "in" ? "up" : "in")}>
-              {mode === "in" ? "はじめての方" : "すでに本をお持ちの方"}
-            </button>
-            <button type="submit" className="seal-btn" disabled={busy || !email || password.length < 8}>
-              {mode === "in" ? "ひらく" : "はじめる"}
-            </button>
-          </div>
+          <button type="submit" className="btn btn--primary btn--block" style={{ marginTop: "0.6rem" }} disabled={busy || !email || password.length < 8}>
+            {mode === "in" ? "ログイン" : "登録してはじめる"}
+          </button>
         </form>
-        <p className="faint small" style={{ marginTop: "3rem", lineHeight: 2 }}>
+        <p style={{ textAlign: "center", marginTop: "1.2rem" }}>
+          <button type="button" className="text-btn" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+            {mode === "in" ? "はじめての方はこちら ›" : "すでに本をお持ちの方 ›"}
+          </button>
+        </p>
+        <p className="faint small" style={{ marginTop: "1.6rem", lineHeight: 2, textAlign: "center" }}>
           実名は必要ありません。書いた文章は、ひらかない限りあなただけのものです。
         </p>
       </main>
-    </>
+    </Shell>
   );
 }
