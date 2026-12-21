@@ -41,6 +41,7 @@ function MyYear({ year, timezone }: { year: number; timezone: string }) {
 
   return (
     <main className="page fade-in">
+      <span className="eyebrow page-eyebrow">MY BOOK</span>
       <div className="cal-head">
         <div className="cal-head__title-wrap">
           <Link href={`/book/${year - 1}`} className="cal__arrow" aria-label="前の年">

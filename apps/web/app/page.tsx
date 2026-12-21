@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Masthead";
+import { SectionTitle } from "@/components/SectionTitle";
 import { Shelf } from "@/components/Shelf";
 import { api, type OwnDraft, type OwnEntry, type PublicEntry } from "@/lib/api";
 import { monthDay, MONTH_NAMES, parts, todayIn, weekday } from "@/lib/dates";
@@ -67,6 +68,7 @@ function Study({ timezone }: { timezone: string }) {
     <Shell>
       <main className="page fade-in">
         <section className="greeting">
+          <span className="eyebrow">TODAY</span>
           <h1 className="greeting__date">
             {monthDay(today)}
             <small>{weekday(today)}曜日</small>
@@ -109,10 +111,9 @@ function Study({ timezone }: { timezone: string }) {
           )}
         </section>
 
-        <h2 className="section-title">
+        <SectionTitle en="THIS YEAR" aside={<Link href={`/book/${y}`}>暦をひらく ›</Link>}>
           {y}年の本
-          <Link href={`/book/${y}`}>暦をひらく ›</Link>
-        </h2>
+        </SectionTitle>
         <Link href={`/book/${y}`} className="panel" style={{ display: "block" }}>
           <div className="stats">
             <div>
@@ -140,10 +141,10 @@ function Study({ timezone }: { timezone: string }) {
           </div>
         </Link>
 
-        <h2 className="section-title">本棚</h2>
+        <SectionTitle en="BOOKSHELF">本棚</SectionTitle>
         {shelf && <Shelf books={shelf} hrefFor={(yy) => `/book/${yy}`} />}
 
-        <h2 className="section-title">誰かの一年</h2>
+        <SectionTitle en="SOMEONE'S YEAR">誰かの一年</SectionTitle>
         <div className="encounters">
           <Link href={`/day/${today}`} className="encounter">
             <span className="encounter__icon">同</span>
@@ -192,7 +193,7 @@ function Welcome() {
         </div>
         {sample && (
           <>
-            <h2 className="section-title">ある日の一節</h2>
+            <SectionTitle en="A PASSAGE">ある日の一節</SectionTitle>
             <Link href={`/@${sample.author.handle}/${sample.date}`} className="excerpt">
               <p className="excerpt__text">{sample.content.replace(/\n{2,}/g, "\n")}</p>
               <span className="excerpt__by">

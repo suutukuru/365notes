@@ -1,20 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Shippori_Mincho, Zen_Kaku_Gothic_New } from "next/font/google";
+import { Klee_One, Shippori_Mincho } from "next/font/google";
 import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
 const mincho = Shippori_Mincho({
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-mincho",
   display: "swap",
   preload: false,
 });
 
-const gothic = Zen_Kaku_Gothic_New({
-  weight: ["400", "500", "700"],
+// 画面の文字：手書き風（ほんどこの標準に合わせる）
+const klee = Klee_One({
+  weight: ["400", "600"],
   subsets: ["latin"],
-  variable: "--font-gothic",
+  variable: "--font-klee",
   display: "swap",
   preload: false,
 });
@@ -29,13 +30,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f5f1e8",
+  themeColor: "#f6f7fb",
   interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ja" className={`${mincho.variable} ${gothic.variable}`}>
+    <html lang="ja" className={`${mincho.variable} ${klee.variable}`}>
       <body>
         <SessionProvider>{children}</SessionProvider>
       </body>

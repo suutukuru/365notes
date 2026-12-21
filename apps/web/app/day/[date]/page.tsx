@@ -32,6 +32,7 @@ export default function SameDayPage() {
               ‹
             </Link>
             <div style={{ textAlign: "center" }}>
+              <span className="eyebrow">ON THIS DAY</span>
               <h1 className="cal-head__title">
                 {monthDay(date)}
                 <small>{weekday(date)}</small>

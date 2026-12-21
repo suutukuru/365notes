@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Masthead";
+import { SectionTitle } from "@/components/SectionTitle";
 import { Shelf, type ShelfBook } from "@/components/Shelf";
 import { api, ApiError, browserTimeZone } from "@/lib/api";
 import type { Direction } from "@/lib/config";
@@ -60,10 +61,10 @@ export default function MePage() {
           </Link>
         </div>
 
-        <h2 className="section-title">本棚</h2>
+        <SectionTitle en="BOOKSHELF">本棚</SectionTitle>
         {books && <Shelf books={books} hrefFor={(y) => `/book/${y}`} />}
 
-        <h2 className="section-title">設定</h2>
+        <SectionTitle en="SETTINGS">設定</SectionTitle>
         <dl className="panel settings">
           <div className="settings__row">
             <dt>はじめの文字の向き</dt>

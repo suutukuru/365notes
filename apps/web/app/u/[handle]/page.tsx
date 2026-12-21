@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Masthead";
+import { SectionTitle } from "@/components/SectionTitle";
 import { Shelf, type ShelfBook } from "@/components/Shelf";
 import { api, type PublicEntry } from "@/lib/api";
 import { monthDay } from "@/lib/dates";
@@ -36,7 +37,7 @@ export default function UserPage() {
               <span className="profile-head__handle">@{data.user.handle}</span>
               {data.user.bio && <p className="profile-head__bio">{data.user.bio}</p>}
             </div>
-            <h2 className="section-title">本棚<small>公開した日のある年</small></h2>
+            <SectionTitle en="BOOKSHELF" aside={<small>公開した日のある年</small>}>本棚</SectionTitle>
             {data.books.length ? (
               <Shelf books={data.books} hrefFor={(y) => `/@${data.user.handle}/year/${y}`} />
             ) : (
@@ -44,7 +45,7 @@ export default function UserPage() {
             )}
             {recent.length > 0 && (
               <>
-                <h2 className="section-title">最近の頁</h2>
+                <SectionTitle en="RECENT PAGES">最近の頁</SectionTitle>
                 <div className="excerpts">
                   {recent.map((e) => (
                     <Link key={e.date} href={`/@${e.author.handle}/${e.date}`} className="excerpt">
