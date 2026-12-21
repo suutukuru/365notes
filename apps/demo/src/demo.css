@@ -1,0 +1,34 @@
+/* お試し版だけの見た目（本物の globals.css の上に足す） */
+:root {
+  --font-mincho: "Shippori Mincho";
+  --font-gothic: "Zen Kaku Gothic New";
+}
+.demo-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: calc(0.6rem + env(safe-area-inset-top)) 1.25rem 0.6rem;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  border-bottom: 1px dashed var(--rule-strong);
+}
+.demo-note button {
+  color: var(--shu-ink);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 2rem;
+}
+.demo-note__ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.8rem;
+}
+.demo-note + .masthead {
+  padding-top: 0.6rem;
+}

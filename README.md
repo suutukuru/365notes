@@ -28,3 +28,16 @@ npm test   # Workers 実ランタイム上で API の認可・競合・入力検
 
 非公開投稿が他人に見えないこと（本文・存在・件数・前後・年一覧・同じ日・ランダム）を
 `apps/api/test/privacy.test.ts` で網羅しています。
+
+## お試し版（apps/demo）
+
+本物の画面（apps/web）と本物の API のルート（apps/api/src/routes）を、ブラウザの中の SQLite（sql.js）の上で動かす一枚のページです。
+サーバーなしで触れるので、Claude のアーティファクトとして置いています。
+
+```bash
+npm run build:demo   # apps/demo/dist/ に index.html・app.js・app.css ができる
+```
+
+- ログインは仮のもの（どんな入力でも「あなた」として入る）
+- ほかの人の頁は見本（apps/demo/src/seed.ts）。非公開の見本も混ぜてあり、どの画面にも出ないことを確かめられる
+- 自分の頁・下書きはこの端末（使えればアーティファクトの保存場所）にだけ残る
