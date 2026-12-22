@@ -15,12 +15,32 @@ export default function MePage() {
   const { status, userId, profile, refresh, signOut } = useSession();
   const [unsent, setUnsent] = useState(0);
   const [stuck, setStuck] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (status === "anonymous") router.replace("/login");
   }, [status, router]);
+
+  const closeLeave = () => {
+    setLeaving(false);
+    setStuck(false);
+    setUnsent(0);
+  };
+  const leave = async () => {
+    // ログアウトすると端末の退避は消える。まだ送れていない文があれば、先に送り、だめなら確かめる
+    if (!unsent && userId) {
+      const left = await sendLeftovers(userId);
+      if (left > 0) return setUnsent(left);
+    }
+    try {
+      await signOut();
+      router.replace("/");
+    } catch {
+      setStuck(true);
+    }
+  };
 
   if (status !== "authenticated") return <div className="loading">ひらいています</div>;
 
@@ -77,27 +97,37 @@ export default function MePage() {
           </div>
         </dl>
         {userId && <Backup userId={userId} />}
-        <button
-          className="text-btn"
-          style={{ marginTop: "1.6rem" }}
-          onClick={async () => {
-            // 離れると端末の退避は消える。まだ送れていない文があれば、先に送り、だめなら確かめる
-            if (!unsent && userId) {
-              const left = await sendLeftovers(userId);
-              if (left > 0) return setUnsent(left);
-            }
-            try {
-              await signOut();
-              router.replace("/");
-            } catch {
-              setStuck(true);
-            }
-          }}
-        >
-          {unsent ? "それでも離れる（送れていない文は消えます）" : "この端末から離れる"}
+        <button className="text-btn" style={{ marginTop: "1.6rem" }} onClick={() => setLeaving(true)}>
+          ログアウト
         </button>
-        {stuck && <p className="error">いまはつながっていないので、離れられません。つながっているところで、もう一度押してください。</p>}
-        {unsent > 0 && <p className="error">まだ保存できていない頁が{unsent}日ぶん、この端末に残っています。通信できるところで開き直すと保存されます。</p>}
+        {leaving && (
+          <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="leave-title" onClick={closeLeave}>
+            <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
+              <h2 id="leave-title" className="sheet__title">
+                ログアウトしますか
+              </h2>
+              <p className="muted small">保存した作品は消えません。もう一度ログインすると、続きから書けます。</p>
+              {stuck && (
+                <p className="error" role="alert">
+                  いまはつながっていないので、ログアウトできません。つながっているところで、もう一度押してください。
+                </p>
+              )}
+              {unsent > 0 && (
+                <p className="error" role="alert">
+                  まだ保存できていない頁が{unsent}日ぶん、この端末に残っています。このままログアウトすると、その文は消えます。通信できるところで開き直すと保存されます。
+                </p>
+              )}
+              <div className="sheet__actions">
+                <button type="button" className={`btn ${unsent ? "btn--shu" : "btn--primary"}`} onClick={leave}>
+                  {unsent ? "それでもログアウトする" : "ログアウトする"}
+                </button>
+                <button type="button" className="btn btn--ghost" onClick={closeLeave}>
+                  やめる
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </Shell>
   );

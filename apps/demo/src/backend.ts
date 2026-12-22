@@ -35,6 +35,7 @@ type SavedV1 = { v: 1; savedAt: number; signedIn: boolean; profile: Row | null; 
 
 let SQL: SqlJsStatic;
 let db: Database;
+/** 開き直せば、いつも「あなた」として入っている（ログアウトしたまま戻れなくならないように、保存からは戻さない） */
 let signedIn = true;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<(s: Saved) => void>();
@@ -98,7 +99,6 @@ export function restore(s: Saved) {
     db.exec("ROLLBACK");
     throw e;
   }
-  signedIn = s.signedIn;
 }
 
 export function loadLocal(): Saved | null {
@@ -160,6 +160,7 @@ export function resetAll() {
   }
   restore({ v: 2, savedAt: Date.now(), signedIn: true, profile: null, works: [], parts: [], part_tombstones: [], cheers: [] });
   seedMe();
+  signedIn = true;
   flush();
 }
 

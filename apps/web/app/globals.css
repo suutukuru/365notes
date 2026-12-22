@@ -396,7 +396,8 @@ textarea.field__input {
 }
 
 .fade-in {
-  animation: fadeIn 0.4s var(--ease) both;
+  /* 終わったあとも効かせ続けると、中に出す紙が下のタブの裏に隠れる */
+  animation: fadeIn 0.4s var(--ease) backwards;
 }
 @keyframes fadeIn {
   from {

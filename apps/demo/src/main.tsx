@@ -22,9 +22,9 @@ import WorkPage from "../../web/app/w/[id]/page";
 import NewWorkPage from "../../web/app/works/new/page";
 import WorksPage from "../../web/app/works/page";
 import { setSaver } from "../../web/lib/files";
-import { SessionProvider } from "../../web/lib/session";
+import { SessionProvider, useSession } from "../../web/lib/session";
 import { boot, flush, installFetch, loadLocal, onSaved, parseSaved, resetAll, restore, type Saved } from "./backend";
-import { match, usePath } from "./shim/router";
+import { match, navigate, usePath } from "./shim/router";
 
 const PAGES: Record<string, () => React.ReactNode> = {
   home: Home,
@@ -69,6 +69,27 @@ function Notice() {
   );
 }
 
+/** ログアウトしたあと：本物のログインはないので、一押しで戻れるようにする */
+function Return() {
+  const { status, refresh } = useSession();
+  if (status !== "anonymous") return null;
+  return (
+    <div className="demo-note demo-note--out">
+      <span>お試し版でログアウトした状態です。書いた作品は残っています。メールアドレスもパスワードも要りません。</span>
+      <button
+        type="button"
+        onClick={async () => {
+          await fetch("/api/auth/sign-in/email", { method: "POST" });
+          await refresh();
+          navigate("/");
+        }}
+      >
+        ログイン中に戻る
+      </button>
+    </div>
+  );
+}
+
 function App() {
   const path = usePath();
   const [gen, setGen] = useState(0);
@@ -80,6 +101,7 @@ function App() {
   return (
     // 保存場所から新しいデータを読み直したときは、画面ごと作り直す
     <SessionProvider key={gen}>
+      <Return />
       {page === "me" && <Notice />}
       <Page key={path} />
     </SessionProvider>

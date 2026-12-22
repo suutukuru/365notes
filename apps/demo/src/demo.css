@@ -35,3 +35,11 @@
 .demo-note + .masthead {
   padding-top: 0.6rem;
 }
+.demo-note--out button {
+  padding: 0.45rem 1.2rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper-sheet);
+  font-size: 13.5px;
+  text-decoration: none;
+}
