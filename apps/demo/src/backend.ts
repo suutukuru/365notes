@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import initSqlJs, { type Database } from "sql.js/dist/sql-wasm-browser.js";
 import wasm from "sql.js/dist/sql-wasm-browser.wasm";
 import schema from "../../api/migrations/0001_init.sql";
+import tombstones from "../../api/migrations/0002_entry_tombstones.sql";
 import type { AppEnv } from "../../api/src/env";
 import { meRoutes } from "../../api/src/routes/me";
 import { publicRoutes } from "../../api/src/routes/public";
@@ -181,6 +182,7 @@ export async function boot() {
   const SQL = await initSqlJs({ wasmBinary: wasm as unknown as ArrayBuffer });
   db = new SQL.Database();
   db.exec(schema);
+  db.exec(tombstones);
   seedOthers();
   seedMe();
   const local = loadLocal();

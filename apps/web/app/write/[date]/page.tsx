@@ -1,24 +1,10 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { Editor } from "@/components/Editor";
-import { Gate } from "@/components/Gate";
-import { isValidDate, todayIn } from "@/lib/dates";
+import { RedirectTo } from "@/lib/Redirect";
 
-export default function WritePage() {
+/** 書く画面と読む画面は本の頁（/d/日付）にまとめた。以前の道はそこへ送る */
+export default function Page() {
   const { date } = useParams<{ date: string }>();
-  if (!isValidDate(date)) return <p className="empty-note">その日はありません</p>;
-  return (
-    <Gate>
-      {({ userId, profile }) => (
-        <Editor
-          key={date}
-          userId={userId}
-          date={date}
-          today={todayIn(profile.timezone)}
-          defaultDirection={profile.default_direction}
-        />
-      )}
-    </Gate>
-  );
+  return <RedirectTo href={`/d/${date}`} />;
 }

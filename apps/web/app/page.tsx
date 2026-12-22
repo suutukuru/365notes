@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Editor } from "@/components/Editor";
 import { Shell } from "@/components/Masthead";
+import { MyBook } from "@/components/MyBook";
 import { todayIn } from "@/lib/dates";
 import { useSession } from "@/lib/session";
 
-/** ひらいたら、すぐ今日の頁。書くことがこのアプリの真ん中 */
+/** ひらいたら、自分の本が今日の頁で開いている。書くことがこのアプリの真ん中 */
 export default function Home() {
   const { status, userId, profile } = useSession();
   if (status === "loading") return <div className="loading">ひらいています</div>;
@@ -26,18 +26,7 @@ export default function Home() {
     );
   }
   const today = todayIn(profile.timezone);
-  return (
-    <Editor
-      key={today}
-      userId={userId}
-      date={today}
-      today={today}
-      defaultDirection={profile.default_direction}
-      backHref={`/book/${today.slice(0, 4)}`}
-      backLabel="暦"
-      autoFocus
-    />
-  );
+  return <MyBook userId={userId} profile={profile} today={today} start={today} />;
 }
 
 function Welcome() {

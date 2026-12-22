@@ -17,10 +17,10 @@ export function Masthead({ aside }: { aside?: React.ReactNode }) {
 }
 
 const Icon = {
-  write: (
+  others: (
     <svg viewBox="0 0 24 24" aria-hidden>
-      <path d="M15.5 4.5l4 4L9 19l-4.5 1 1-4.5z" />
-      <path d="M13.5 6.5l4 4" />
+      <circle cx="11" cy="11" r="6" />
+      <path d="M15.5 15.5L20 20" />
     </svg>
   ),
   calendar: (
@@ -60,18 +60,18 @@ export function TabBar() {
   return (
     <nav className="tabbar" aria-label="メイン">
       <div className="tabbar__inner" style={authed ? undefined : { gridTemplateColumns: "repeat(3, 1fr)" }}>
-        <Link href="/" aria-current={cur((p) => p === "/" || p.startsWith("/write"))}>
-          {Icon.write}
-          書く
+        <Link href="/" aria-current={cur((p) => p === "/" || p.startsWith("/d/"))}>
+          {Icon.read}
+          本
         </Link>
         {authed && (
           <Link href={`/book/${year}`} aria-current={cur((p) => p.startsWith("/book"))}>
             {Icon.calendar}
-            暦
+            目次
           </Link>
         )}
         <Link href="/discover" aria-current={cur((p) => p.startsWith("/discover") || p.startsWith("/day") || p.startsWith("/random"))}>
-          {Icon.read}
+          {Icon.others}
           読む
         </Link>
         {authed ? (

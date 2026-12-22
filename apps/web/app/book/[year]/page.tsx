@@ -31,7 +31,6 @@ function MyYear({ year, timezone }: { year: number; timezone: string }) {
 
   const marks = useMemo(() => {
     const m = new Map<string, DayMark>();
-    for (const d of data?.drafts ?? []) m.set(d, "draft");
     for (const d of data?.days ?? []) m.set(d.date, d.visibility);
     return m;
   }, [data]);
@@ -56,7 +55,7 @@ function MyYear({ year, timezone }: { year: number; timezone: string }) {
           )}
         </div>
         <p className="cal-head__sub">
-          {count}日綴った・公開 {opened}日
+          {count}日書いた・公開 {opened}日
         </p>
         <div className="segmented" role="group" aria-label="表示">
           <button type="button" aria-pressed={view === "month"} onClick={() => setView("month")}>
@@ -75,7 +74,7 @@ function MyYear({ year, timezone }: { year: number; timezone: string }) {
           onMonthChange={(m) => setMonth(Math.min(12, Math.max(1, m)))}
           marks={marks}
           today={today}
-          hrefFor={(date, mark) => (mark === "public" || mark === "private" ? `/read/${date}` : date <= today ? `/write/${date}` : null)}
+          hrefFor={(date) => (date <= today ? `/d/${date}` : null)}
         />
       ) : (
         <YearView

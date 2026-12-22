@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Masthead";
+import { bookShowsBlank, setBookShowsBlank } from "@/components/MyBook";
 import { Shelf, type ShelfBook } from "@/components/Shelf";
 import { api, ApiError, browserTimeZone } from "@/lib/api";
 import type { Direction } from "@/lib/config";
@@ -66,12 +67,18 @@ export default function MePage() {
         <h2 className="section-title">設定</h2>
         <dl className="panel settings">
           <div className="settings__row">
-            <dt>はじめの文字の向き</dt>
+            <dt>本の向き</dt>
             <dd>{profile.default_direction === "vertical" ? "縦書き" : "横書き"}</dd>
           </div>
           <div className="settings__row">
             <dt>時間帯</dt>
             <dd>{profile.timezone}</dd>
+          </div>
+          <div className="settings__row">
+            <dt>書かなかった日</dt>
+            <dd>
+              <BlankDaysSetting />
+            </dd>
           </div>
         </dl>
         <button
@@ -158,7 +165,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
         <textarea className="field__input" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} />
       </label>
       <div className="field">
-        <span className="field__label">はじめに選ばれる文字の向き</span>
+        <span className="field__label">本の向き</span>
         <div className="segmented" role="group">
           <button type="button" aria-pressed={dir === "horizontal"} onClick={() => setDir("horizontal")}>
             横書き
@@ -167,7 +174,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
             縦書き
           </button>
         </div>
-        <span className="field__hint">一日ごとに変えられます。</span>
+        <span className="field__hint">縦書きの本は、和書と同じく右から左へめくります。文字の向きは一日ごとにも変えられます。</span>
       </div>
       {error && <p className="error">{error}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "2rem" }}>
@@ -176,5 +183,25 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
         </button>
       </div>
     </form>
+  );
+}
+
+/** 本に、書かなかった日も白紙の頁として並べるか（この端末の設定） */
+function BlankDaysSetting() {
+  const [show, setShow] = useState(true);
+  useEffect(() => setShow(bookShowsBlank()), []);
+  const pick = (v: boolean) => {
+    setBookShowsBlank(v);
+    setShow(v);
+  };
+  return (
+    <div className="segmented" role="group" aria-label="書かなかった日">
+      <button type="button" aria-pressed={show} onClick={() => pick(true)}>
+        白紙で並べる
+      </button>
+      <button type="button" aria-pressed={!show} onClick={() => pick(false)}>
+        飛ばす
+      </button>
+    </div>
   );
 }

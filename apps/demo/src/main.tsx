@@ -7,6 +7,7 @@ import "./demo.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import BookPage from "../../web/app/book/[year]/page";
+import DayInBookPage from "../../web/app/d/[date]/page";
 import SameDayPage from "../../web/app/day/[date]/page";
 import DiscoverPage from "../../web/app/discover/page";
 import LoginPage from "../../web/app/login/page";
@@ -29,6 +30,7 @@ const PAGES: Record<string, () => React.ReactNode> = {
   discover: DiscoverPage,
   random: RandomPage,
   book: BookPage,
+  dayInBook: DayInBookPage,
   write: WritePage,
   read: ReadOwnPage,
   day: SameDayPage,

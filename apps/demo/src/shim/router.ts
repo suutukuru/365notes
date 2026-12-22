@@ -66,6 +66,7 @@ export const ROUTES: Route[] = [
   route("/discover", "discover"),
   route("/random", "random"),
   route("/book/:year", "book"),
+  route("/d/:date", "dayInBook"),
   route("/write/:date", "write"),
   route("/read/:date", "read"),
   route("/day/:date", "day"),

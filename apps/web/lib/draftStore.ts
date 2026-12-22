@@ -44,6 +44,12 @@ export function clearLocal(userId: string, date: string) {
   } catch {}
 }
 
+/** 退避した原稿が content と同じときだけ消す（別に開き直した同じ日の新しい退避を消さないため） */
+export function clearLocalIf(userId: string, date: string, content: string) {
+  const cur = loadLocal(userId, date);
+  if (!cur || cur.content === content) clearLocal(userId, date);
+}
+
 /** ログアウト時：この端末に残る自分の原稿をすべて消す */
 export function clearAllLocal(userId?: string) {
   try {

@@ -364,7 +364,15 @@ meRoutes.put("/entries/:date", async (c) => {
   if (vis !== undefined && baseRev !== 0) return badRequest(c, "visibility_on_update");
 
   const now = nowDate.toISOString();
-  const newRev = baseRev + 1;
+  // 新規のとき：以前この日の頁を消していれば、版番号はその続きから（古い端末の版番号と重ならないように）
+  const tomb =
+    baseRev === 0
+      ? await db
+          .prepare(`SELECT last_revision FROM entry_tombstones WHERE user_id = ? AND entry_date = ?`)
+          .bind(userId, date)
+          .first<{ last_revision: number }>()
+      : null;
+  const newRev = baseRev === 0 ? (tomb?.last_revision ?? 0) + 1 : baseRev + 1;
   // 綴じた下書きだけを消す。別端末で更に書き進められた下書き（draft_revision が違う）は残す。
   // 本文の更新に成功したときだけ消えるよう、同じ batch 内で結果を確かめる
   const deleteDraft = db
@@ -384,11 +392,11 @@ meRoutes.put("/entries/:date", async (c) => {
       db.prepare(
         `INSERT INTO entries (id, book_id, user_id, entry_date, content, char_count, visibility, writing_direction,
                               revision, rand, created_at, recorded_date, recorded_tz, updated_at, published_at)
-         SELECT ?, b.id, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?
+         SELECT ?, b.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
            FROM books b WHERE b.user_id = ? AND b.year = ?
          ON CONFLICT DO NOTHING`,
       ).bind(
-        newId(), userId, date, v.content, v.chars, visibility, dir, randomUnit(),
+        newId(), userId, date, v.content, v.chars, visibility, dir, newRev, randomUnit(),
         now, today, tz, now, visibility === "public" ? now : null,
         userId, yearOf(date),
       ),
@@ -438,14 +446,46 @@ meRoutes.patch("/entries/:date/visibility", async (c) => {
   return c.json({ entry: entryView(entry) });
 });
 
-/** 削除（本文と下書き）。本（年）は残す */
+/**
+ * 削除（本文と下書き）。本（年）は残す。
+ * ?revision=N を付けると、その版のときだけ消す（頁を空にした自動保存が、別端末の新しい本文を消さないように）。
+ */
 meRoutes.delete("/entries/:date", async (c) => {
   const date = c.req.param("date");
   if (!isValidDate(date)) return badRequest(c, "invalid_date");
   const userId = uid(c);
-  await c.env.DB.batch([
-    c.env.DB.prepare(`DELETE FROM entries WHERE user_id = ? AND entry_date = ?`).bind(userId, date),
-    c.env.DB.prepare(`DELETE FROM entry_drafts WHERE user_id = ? AND entry_date = ?`).bind(userId, date),
+  const db = c.env.DB;
+  const revParam = c.req.query("revision");
+  if (revParam !== undefined) {
+    const rev = Number(revParam);
+    if (!isRevision(rev) || rev === 0) return badRequest(c, "invalid_revision");
+    const [, r] = await db.batch([
+      db.prepare(
+        `INSERT INTO entry_tombstones (user_id, entry_date, last_revision)
+         SELECT user_id, entry_date, revision FROM entries WHERE user_id = ? AND entry_date = ? AND revision = ?
+         ON CONFLICT (user_id, entry_date) DO UPDATE SET last_revision = excluded.last_revision`,
+      ).bind(userId, date, rev),
+      db.prepare(`DELETE FROM entries WHERE user_id = ? AND entry_date = ? AND revision = ?`).bind(userId, date, rev),
+      db.prepare(
+        `DELETE FROM entry_drafts WHERE user_id = ? AND entry_date = ?
+           AND NOT EXISTS (SELECT 1 FROM entries WHERE user_id = ? AND entry_date = ?)`,
+      ).bind(userId, date, userId, date),
+    ]);
+    if (r!.meta.changes === 0) {
+      const [entry, draft] = await Promise.all([loadOwnEntry(db, userId, date), loadOwnDraft(db, userId, date)]);
+      // 既に無いなら、消えている状態は同じなので成功とする
+      if (entry) return c.json({ error: "conflict", entry: entryView(entry), draft: draft && draftView(draft) }, 409);
+    }
+    return c.body(null, 204);
+  }
+  await db.batch([
+    db.prepare(
+      `INSERT INTO entry_tombstones (user_id, entry_date, last_revision)
+       SELECT user_id, entry_date, revision FROM entries WHERE user_id = ? AND entry_date = ?
+       ON CONFLICT (user_id, entry_date) DO UPDATE SET last_revision = excluded.last_revision`,
+    ).bind(userId, date),
+    db.prepare(`DELETE FROM entries WHERE user_id = ? AND entry_date = ?`).bind(userId, date),
+    db.prepare(`DELETE FROM entry_drafts WHERE user_id = ? AND entry_date = ?`).bind(userId, date),
   ]);
   return c.body(null, 204);
 });

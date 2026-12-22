@@ -43,7 +43,7 @@ export function Calendar({
         <h2 className="cal__title">
           <span className="cal__title-month">{month}月</span>
           <span className="cal__title-old">{MONTH_NAMES[month - 1]}</span>
-          <span className="faint small">{written ? `${written}日綴った` : ""}</span>
+          <span className="faint small">{written ? `${written}日書いた` : ""}</span>
         </h2>
         <div className="cal__arrows">
           <button type="button" className="cal__arrow" onClick={() => onMonthChange(month - 1)} disabled={month <= 1} aria-label="前の月">
@@ -156,10 +156,6 @@ export function CalendarLegend({ own }: { own: boolean }) {
           <span>
             <i style={{ background: "var(--paper-deep)", boxShadow: "inset 0 0 0 1px var(--rule-strong)" }} />
             非公開
-          </span>
-          <span>
-            <i style={{ background: "var(--ink-faint)", width: "0.35rem", height: "0.35rem" }} />
-            書きかけ
           </span>
         </>
       )}

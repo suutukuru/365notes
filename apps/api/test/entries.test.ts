@@ -120,6 +120,24 @@ describe("綴じる・下書き", () => {
     const r = await (await u.req("GET", "/api/me/entries/2026-01-11")).json<any>();
     expect(r.entry).toBeNull();
   });
+
+  it("版を指定した削除は、その版のときだけ消える（別端末の新しい本文は消さない）", async () => {
+    const u = await newUser();
+    await commit(u, "2026-01-12", "一版目");
+    await commit(u, "2026-01-12", "二版目", { base_revision: 1 });
+    const stale = await u.req("DELETE", "/api/me/entries/2026-01-12?revision=1");
+    expect(stale.status).toBe(409);
+    expect((await stale.json<any>()).entry.content).toBe("二版目");
+    expect((await u.req("DELETE", "/api/me/entries/2026-01-12?revision=2")).status).toBe(204);
+    expect((await (await u.req("GET", "/api/me/entries/2026-01-12")).json<any>()).entry).toBeNull();
+    // 既に無いものを消しても成功
+    expect((await u.req("DELETE", "/api/me/entries/2026-01-12?revision=2")).status).toBe(204);
+    // もう一度書くと、版番号は続きから（古い端末の版番号 1・2 と重ならない）
+    const again = await (await commit(u, "2026-01-12", "書き直した")).json<any>();
+    expect(again.entry.revision).toBe(3);
+    expect((await commit(u, "2026-01-12", "古い端末", { base_revision: 1 })).status).toBe(409);
+    expect((await u.req("DELETE", "/api/me/entries/2026-01-12?revision=2")).status).toBe(409);
+  });
 });
 
 describe("プロフィール", () => {
