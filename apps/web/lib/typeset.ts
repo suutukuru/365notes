@@ -151,6 +151,29 @@ export function indentParagraphs(text: string, start: number, end: number): Edit
   return { text: out.join("\n"), start: caret, end: caret, count };
 }
 
+/**
+ * メモなどから貼り付けた文を、この本の書き方に整える。
+ * - 見えない文字（幅のない空白など）と行末の空白を落とす
+ * - 行頭の半角の空白・タブは、字下げの全角一つにする（会話文などの前なら落とす）
+ * - すべての段落のあいだが空行のメモは、空行を一つずつ減らす（しおりの「段落扱い」と同じ）。
+ *   改行だけの段落と混ざっているなら、空行は場面の切れ目とみなして残す
+ */
+export function tidyPaste(raw: string): string {
+  const text = raw
+    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
+    .replace(/[\u200b\u2060\ufeff]/g, "")
+    .replace(/\u00a0/g, " ");
+  if (!text.includes("\n")) return text;
+  const lines = text.split("\n").map((l, i) => {
+    const line = l.replace(/[ \t　]+$/, "");
+    // 一行目は、行の途中に貼ることもあるので空白を触らない
+    return i === 0 ? line : line.replace(/^[ \t]+/, () => (noIndentStart.test(line.trimStart()) ? "" : "　"));
+  });
+  const body = lines.join("\n");
+  const gaps = body.trim().match(/\n+/g) ?? [];
+  return gaps.length >= 2 && gaps.every((g) => g.length >= 2) ? body.replace(/\n\n(?=\n*[^\n])/g, "\n") : body;
+}
+
 export function insertPageBreak(text: string, at: number): Edit {
   const before = at > 0 && text[at - 1] !== "\n" ? "\n" : "";
   const after = text[at] === "\n" ? "" : "\n";

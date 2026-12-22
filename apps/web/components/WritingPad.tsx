@@ -3,7 +3,7 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Direction } from "@/lib/config";
 import { TextHistory } from "@/lib/history";
-import { countBody, indentParagraphs, insertPageBreak, wrap, type Edit } from "@/lib/typeset";
+import { countBody, indentParagraphs, insertPageBreak, tidyPaste, wrap, type Edit } from "@/lib/typeset";
 import { LEADINGS, padFont, setView, useView } from "@/lib/view";
 
 export interface PadHandle {
@@ -86,8 +86,22 @@ export const WritingPad = forwardRef<
     selection.current = { start: e.start, end: e.end };
     commit(e.text, e.start, e.end, "edit");
   };
-  const applyRef = useRef(apply);
-  applyRef.current = apply;
+
+  /** 貼り付け：メモなどの文を整えて入れる。「戻す」を一度押せば、貼り付けたままの文になる */
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const raw = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+    const tidy = tidyPaste(raw);
+    if (readOnly || tidy === raw) return; // 直すところがなければ、端末の貼り付けに任せる
+    e.preventDefault();
+    const { value: v, selectionStart: a, selectionEnd: b } = e.currentTarget;
+    const put = (t: string) => ({ text: v.slice(0, a) + t + v.slice(b), start: a + t.length, end: a + t.length });
+    history.updateSelection(a, b);
+    history.push(put(raw), "edit");
+    const next = put(tidy);
+    selection.current = { start: next.start, end: next.end };
+    commit(next.text, next.start, next.end, "edit");
+    setNote("貼り付けた文を整えました（戻すと元のまま）");
+  };
 
   const step = useCallback(
     (dir: "undo" | "redo") => {
@@ -121,7 +135,11 @@ export const WritingPad = forwardRef<
       const line = v.slice(v.lastIndexOf("\n", a - 1) + 1, a);
       if (a !== b || !line.startsWith("　") || !line.trim()) return;
       e.preventDefault();
-      applyRef.current({ text: `${v.slice(0, a)}\n　${v.slice(a)}`, start: a + 2, end: a + 2 });
+      // しおりと同じく、端末の普通の入力として入れる（文を丸ごと書き換えると、カーソルや変換が乱れる）
+      if (!document.execCommand("insertText", false, "\n　")) {
+        ta.setRangeText("\n　", a, b, "end");
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     };
     ta.addEventListener("beforeinput", onBefore);
     return () => ta.removeEventListener("beforeinput", onBefore);
@@ -189,6 +207,7 @@ export const WritingPad = forwardRef<
           style={{ fontFamily: padFont(view.font), fontSize: size, lineHeight: `${lh}px`, "--plh": `${lh}px` } as CSSProperties}
           value={value}
           onChange={(e) => onInput(e.target)}
+          onPaste={onPaste}
           onCompositionStart={(e) => {
             composing.current = true;
             history.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd);
