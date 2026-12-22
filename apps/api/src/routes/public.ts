@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
 import { badRequest, notFound } from "../lib/http";
+import { headlines } from "../lib/text";
 
 /**
  * 公開側の API。
@@ -21,8 +22,7 @@ export const publicRoutes = new Hono<AppEnv>();
 /** 書き手が公開していて、運営が止めていない */
 const OPEN_WORK = `w.visibility = 'public' AND w.suspended_at IS NULL`;
 
-export const VISIBLE_WORK = `${OPEN_WORK}
-  AND EXISTS (SELECT 1 FROM parts vp WHERE vp.work_id = w.id AND vp.released_content IS NOT NULL)`;
+export const VISIBLE_WORK = `${OPEN_WORK} AND w.released > 0`;
 
 /** 頁の頭に刷るもの */
 export const HEADINGS = ["day", "day_date", "date", "none"] as const;
@@ -36,6 +36,8 @@ interface PublicWorkRow {
   writing_direction: "vertical" | "horizontal";
   indent: number;
   blank_lines: "literal" | "paragraph";
+  dated: number;
+  finished: number;
   released: number;
   chars: number;
   last_day: number;
@@ -53,6 +55,9 @@ function workView(r: PublicWorkRow) {
     writing_direction: r.writing_direction,
     indent: r.indent,
     blank_lines: r.blank_lines,
+    /** 日付と結びついた作品か（第N日か、第N回か）・書き終えたか */
+    dated: r.dated,
+    finished: r.finished,
     /** 出した日数・その字数・いちばん新しい日 */
     released: r.released,
     chars: r.chars,
@@ -71,16 +76,14 @@ export async function listVisibleWorks(
 ) {
   const { results } = await db
     .prepare(
-      `SELECT w.id, w.title, w.synopsis, w.days, w.writing_direction, w.indent, w.blank_lines, a.handle, a.display_name,
-              COUNT(*) AS released, SUM(p.released_chars) AS chars, MAX(p.day) AS last_day,
+      `SELECT w.id, w.title, w.synopsis, w.days, w.writing_direction, w.indent, w.blank_lines, w.dated, w.finished_at IS NOT NULL AS finished,
+              a.handle, a.display_name, w.released, w.released_chars AS chars, w.released_last AS last_day,
               (SELECT COUNT(*) FROM cheers ch WHERE ch.work_id = w.id) AS cheers
          FROM works w
          JOIN profiles a ON a.user_id = w.user_id
-         JOIN parts p ON p.work_id = w.id AND p.released_content IS NOT NULL
          ${opt.join ?? ""}
-        WHERE ${OPEN_WORK} ${opt.where ? `AND ${opt.where}` : ""}
-        GROUP BY w.id
-        ORDER BY MAX(p.released_at) DESC, w.id
+        WHERE ${VISIBLE_WORK} ${opt.where ? `AND ${opt.where}` : ""}
+        ORDER BY w.released_new DESC, w.id
         LIMIT ? OFFSET ?`,
     )
     .bind(...(opt.args ?? []), opt.limit, opt.offset ?? 0)
@@ -99,6 +102,9 @@ publicRoutes.get("/works", async (c) => {
   return c.json({ works: works.slice(0, CONFIG.shelfLimit), next_offset: more ? offset + CONFIG.shelfLimit : null });
 });
 
+/** 目次の一行：書き出しと、書き手が付けた見出し */
+export const tocPart = <T extends { headed: string | null }>({ headed, ...p }: T) => ({ ...p, headings: headlines(headed) });
+
 /** 作品の扉と目次 */
 publicRoutes.get("/works/:id", async (c) => {
   const db = c.env.DB;
@@ -108,16 +114,17 @@ publicRoutes.get("/works/:id", async (c) => {
   const [parts, mine] = await Promise.all([
     db
       .prepare(
-        `SELECT day, released_chars AS char_count, substr(released_content, 1, ?) AS opening
+        `SELECT day, released_chars AS char_count, substr(released_content, 1, ?) AS opening,
+                CASE WHEN instr(released_content, '見出し') THEN released_content END AS headed
            FROM parts WHERE work_id = ? AND released_content IS NOT NULL ORDER BY day`,
       )
       .bind(CONFIG.openingChars, work.id)
-      .all<{ day: number; char_count: number; opening: string }>(),
+      .all<{ day: number; char_count: number; opening: string; headed: string | null }>(),
     viewer
       ? db.prepare(`SELECT 1 FROM cheers WHERE work_id = ? AND user_id = ?`).bind(work.id, viewer.userId).first()
       : null,
   ]);
-  return c.json({ work, parts: parts.results, cheered: mine !== null });
+  return c.json({ work, parts: parts.results.map(tocPart), cheered: mine !== null });
 });
 
 /** 出した文と、前後の出した日 */
@@ -130,7 +137,7 @@ publicRoutes.get("/works/:id/parts/:day", async (c) => {
     .prepare(
       `SELECT p.day, p.released_content AS content, p.released_chars AS char_count,
               COALESCE(p.heading, w.heading) AS heading,
-              CASE WHEN COALESCE(p.heading, w.heading) IN ('day_date', 'date') THEN date(w.start_date, '+' || (p.day - 1) || ' days') END AS date,
+              CASE WHEN w.dated AND COALESCE(p.heading, w.heading) IN ('day_date', 'date') THEN date(w.start_date, '+' || (p.day - 1) || ' days') END AS date,
               (SELECT MAX(day) FROM parts WHERE work_id = p.work_id AND day < p.day AND released_content IS NOT NULL) AS prev,
               (SELECT MIN(day) FROM parts WHERE work_id = p.work_id AND day > p.day AND released_content IS NOT NULL) AS next
          FROM parts p JOIN works w ON w.id = p.work_id

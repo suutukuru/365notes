@@ -62,7 +62,7 @@ async function keptPage(path) {
   const p = path.replace(/(.)\/$/, "$1");
   const plain = await cache.match(p);
   if (plain) return plain;
-  const m = /^\/w\/([A-Za-z0-9_-]+)(?:\/(edit|toc|\d+))?$/.exec(p);
+  const m = /^\/w\/([A-Za-z0-9_-]+)(?:\/(edit|toc|\d+(?:-\d+)?))?$/.exec(p);
   if (!m) return undefined;
   const day = /^\d/.test(m[2] ?? "") ? m[2] : null;
   const tpl = await cache.match(`/w/${W}${m[2] ? `/${day ? D : m[2]}` : ""}`);

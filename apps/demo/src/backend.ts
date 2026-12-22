@@ -14,6 +14,7 @@ import typesetting from "../../api/migrations/0004_typesetting.sql";
 import partVersions from "../../api/migrations/0005_part_versions.sql";
 import reports from "../../api/migrations/0006_reports.sql";
 import notices from "../../api/migrations/0008_notices.sql";
+import untied from "../../api/migrations/0009_untied.sql";
 import departed from "../../api/migrations/0007_departed.sql";
 import type { AppEnv } from "../../api/src/env";
 import { adminRoutes } from "../../api/src/routes/admin";
@@ -92,6 +93,10 @@ export function parseSaved(json: string): Saved {
   }
 }
 
+/** 数の控えは、parts を入れるときに数え直されるので、保存してあったものは使わない */
+const COUNTS = ["written", "chars", "released", "released_chars", "released_last", "released_new"];
+const uncounted = (r: Row) => Object.fromEntries(Object.entries(r).filter(([k]) => !COUNTS.includes(k)));
+
 /** 自分のデータを置き換える（別の保存場所のほうが新しかったとき） */
 export function restore(s: Saved) {
   db.exec("BEGIN");
@@ -99,7 +104,7 @@ export function restore(s: Saved) {
     // works は最後に消す（ほかの表の「自分の分」を works から決めているため）
     for (const t of [...TABLES].reverse()) db.run(`DELETE FROM ${t} WHERE ${mine(t)}`, [ME]);
     if (s.profile) insert(db, "profiles", s.profile);
-    for (const t of TABLES) (s[t] ?? []).forEach((r) => insert(db, t, r));
+    for (const t of TABLES) (s[t] ?? []).forEach((r) => insert(db, t, t === "works" ? uncounted(r) : r));
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
@@ -211,6 +216,8 @@ function seedOthers() {
         synopsis: w.synopsis,
         start_date: daysAgo(w.started),
         days: 365,
+        dated: w.untied ? 0 : 1,
+        finished_at: w.finished ? now : null,
         writing_direction: w.dir,
         visibility: w.vis,
         heading: w.heading ?? "day",
@@ -250,6 +257,7 @@ export async function boot() {
   db.exec(reports);
   db.exec(departed);
   db.exec(notices);
+  db.exec(untied);
   seedOthers();
   seedMe();
   const local = loadLocal();

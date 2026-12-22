@@ -25,7 +25,7 @@ const Flow = memo(function Flow({ rows }: { rows: Row[] }) {
     <>
       {rows.map((r) =>
         r.segs.length ? (
-          <p key={r.start} className={r.scene ? "is-scene" : r.indent ? "is-indent" : undefined} data-break={r.pageBreak || undefined}>
+          <p key={r.start} className={r.scene ? "is-scene" : r.headline ? "is-headline" : r.indent ? "is-indent" : undefined} data-break={r.pageBreak || undefined} data-head={r.headline || undefined}>
             {r.segs.map((s) =>
               s.kind === "ruby" || s.kind === "dots" ? (
                 <span key={s.start} className={s.kind}>
@@ -73,7 +73,8 @@ export interface BookPagesProps {
   onEdge: (dir: 1 | -1) => boolean | Promise<boolean>;
   /** 真ん中をさわったとき */
   onTap?: () => void;
-  onPage?: (page: number, pages: number) => void;
+  /** at：開いている頁の、はじめの文字の位置 */
+  onPage?: (page: number, pages: number, at: number) => void;
   /** 外の矢印ボタンから、めくる操作を呼ぶため */
   turnRef?: React.MutableRefObject<((dir: 1 | -1) => void) | null>;
   /** いま開いている頁の終わりの、文字の位置を尋ねる */
@@ -161,13 +162,17 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     const size = flow.getBoundingClientRect();
     const total = rows.length ? Math.round((vertical ? size.width : size.height) / g.lh) : 0;
     const stops = ps.filter((p) => p.dataset.break).map((p) => lineAt(p.getBoundingClientRect()));
+    // 見出しだけが頁の終わりに残らないよう、次の行と同じ頁に置く
+    const keeps = ps.flatMap((p, i) => (p.dataset.head && ps[i + 1] && !ps[i + 1]!.dataset.break ? [[lineAt(p.getBoundingClientRect()), lineAt(ps[i + 1]!.getBoundingClientRect())] as const] : []));
     const out: [number, number][] = [];
     let from = 0;
     let room = cap - (hasHeading ? headLinesOf(g) : 0);
     for (const stop of [...stops, total]) {
       while (stop - from > room) {
-        out.push([from, from + room]);
-        from += room;
+        const cut = from + room;
+        const held = keeps.find(([a, b]) => a > from && a < cut && cut <= b);
+        out.push([from, held ? held[0] : cut]);
+        from = held ? held[0] : cut;
         room = cap;
       }
       if (stop > from) {
@@ -206,7 +211,9 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
   const textPages = pages?.length ?? 1;
   const count = textPages + (tail ? 1 : 0);
   const at = Math.min(page, count - 1);
-  useEffect(() => onPage?.(Math.min(at, textPages - 1), textPages), [onPage, at, textPages]);
+  useEffect(() => {
+    if (pages) onPage?.(Math.min(at, textPages - 1), textPages, onTail.current ? text.length : (anchor.current ?? 0));
+  }, [onPage, at, textPages, pages, text]);
 
   // ------------------------------------------------------------ めくる
   const busy = useRef(false);

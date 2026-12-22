@@ -18,7 +18,7 @@
   --desk: #141312;
   --ink: #d8d1c4;
   --ink-soft: #a89f92;
-  --ink-faint: #7d756a;
+  --ink-faint: #6f675c;
   --rule: rgba(216, 209, 196, 0.1);
   --rule-strong: rgba(216, 209, 196, 0.22);
   --shu: #cf5f44;
@@ -294,6 +294,15 @@
 .opening__text .is-indent {
   text-indent: 1em;
 }
+/* 見出し：前後を一行ずつ空ける（頁のいちばん上では、前を空けない） */
+.flow .is-headline {
+  padding-block: var(--lh);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.flow .is-headline:first-child {
+  padding-block-start: 0;
+}
 /* 場面の切りかえ：上下を一行ずつ空けて、真ん中に置く */
 .flow .is-scene {
   padding-block: var(--lh);
@@ -500,7 +509,7 @@
 /* ------------------------------------------------------------ 書く画面 */
 /* 書く｜読む。二つの画面で同じ場所・同じ大きさ */
 .modeswitch button {
-  min-height: 2.1rem;
+  min-height: 2.5rem;
   padding: 0 0.8rem;
   font-size: 13.5px;
   white-space: nowrap;
@@ -533,6 +542,11 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
+}
+/* 次の回へ進む口。ふだんから出ているので、目立たせない */
+.ed__where.is-quiet {
+  background: none;
+  border-bottom: 1px solid var(--rule);
 }
 .ed__head {
   flex: none;
@@ -598,6 +612,27 @@
   width: 1px;
   margin: 8px 6px;
   background: var(--rule-strong);
+}
+@media (max-width: 359px) {
+  .ed__tools {
+    gap: 0;
+    padding-inline: 0.3rem;
+  }
+  .ed__tools button {
+    min-width: 2.6rem;
+    padding-inline: 3px;
+  }
+  .ed__tools i {
+    margin-inline: 2px;
+  }
+  .ed__paras {
+    display: none;
+  }
+  .ed .ed__insert button {
+    min-width: 0;
+    padding-inline: 1px;
+    font-size: 11px;
+  }
 }
 .ed__insert button {
   flex: 1 1 0;

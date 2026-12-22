@@ -27,7 +27,7 @@ export function shouldPlayOpening(workId: string): boolean {
 /** めくる枚数：第1日は 0（表紙を開けばその頁）、終わりに近いほど多い */
 export function sheetCount(today: number, days: number): number {
   const passed = today - 1;
-  return Math.min(passed, 2 + Math.round((passed / days) * (MAX_SHEETS - 2)));
+  return Math.min(passed, MAX_SHEETS, 2 + Math.round((passed / days) * (MAX_SHEETS - 2)));
 }
 
 /** 書いた頁を優先して入れ、足りない分は第1日から前の日までで均等に埋める */
@@ -163,7 +163,7 @@ function SheetFace({ work, sheet, turning, style }: { work: OwnWork; sheet: Glim
   return (
     <div className={`opening__sheet ${turning ? "is-turning" : ""}`} style={style}>
       <div className={`opening__type ${vertical ? "is-v" : ""}`}>
-        <div className="sheet-head">{pageHeading({ heading: work.heading, day: sheet.day, date: addDays(work.start_date, sheet.day - 1), direction })}</div>
+        <div className="sheet-head">{pageHeading({ heading: work.heading, day: sheet.day, date: work.dated ? addDays(work.start_date, sheet.day - 1) : null, direction, dated: work.dated })}</div>
         <div className="opening__text">
           {excerptText(sheet.text)
             .split("\n")

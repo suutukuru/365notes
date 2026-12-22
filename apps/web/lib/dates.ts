@@ -59,5 +59,7 @@ export const addDays = (date: string, n: number) => {
 export const dayNumber = (start: string, date: string) =>
   Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;
 
-/** 第十二日 */
-export const dayLabel = (day: number) => `第${kanjiNumber(day)}日`;
+/** 一回ぶんの呼び方：日付と結びついた作品は「日」、そうでなければ「回」 */
+export const unitOf = (w: { dated: number }) => (w.dated ? "日" : "回");
+/** 第十二日・第十二回 */
+export const dayLabel = (day: number, w: { dated: number }) => `第${kanjiNumber(day)}${unitOf(w)}`;

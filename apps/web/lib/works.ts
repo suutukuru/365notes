@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, type OwnWork } from "./api";
+import { CONFIG } from "./config";
 
 export const workTitle = (w: { title: string }) => w.title || "無題";
 
@@ -30,9 +31,37 @@ const set = (k: string, v: string) => {
 /** いちばん最近ひらいた自分の作品。次に開いたとき、この本が机の上にある */
 export const rememberWork = (id: string) => set("365notes:work", id);
 
-/** 読んでいる作品の栞（この端末だけ） */
-export const bookmarkOf = (workId: string): number | null => Number(get(`365notes:bookmark:${workId}`)) || null;
-export const setBookmark = (workId: string, day: number) => set(`365notes:bookmark:${workId}`, String(day));
+/** 本の中の場所：第何日（回）の、何文字目か。URL では 12 か 12-340 と書く */
+export interface Spot {
+  day: number;
+  at: number;
+}
+export const parseSpot = (s: string): Spot => {
+  const m = /^(\d+)(?:-(\d+))?$/.exec(s);
+  return { day: Math.max(1, Number(m?.[1]) || 1), at: Number(m?.[2]) || 0 };
+};
+export const spotPath = ({ day, at }: Spot) => (at ? `${day}-${at}` : `${day}`);
+
+/** 画面はそのままで、URL だけをいまの場所にする（読み込み直しても、同じ頁が開くように） */
+export const replacePath = (path: string) => {
+  if (process.env.NEXT_PUBLIC_DEMO !== "1") window.history.replaceState(null, "", path);
+};
+
+/** 読んでいる作品の栞（この端末だけ）。読み進めたところまで */
+export const bookmarkOf = (workId: string): Spot | null => {
+  const v = get(`365notes:bookmark:${workId}`);
+  return v ? parseSpot(v) : null;
+};
+export const setBookmark = (workId: string, spot: Spot | null) => {
+  if (spot) set(`365notes:bookmark:${workId}`, spotPath(spot));
+  else
+    try {
+      localStorage.removeItem(`365notes:bookmark:${workId}`);
+    } catch {}
+};
+
+/** 日付と結びつけない作品で、次に開く回：最後の回をまだ公開していなければその続き、公開していれば新しい回 */
+export const resumeOf = (w: OwnWork) => (w.finished_at ? Math.max(1, w.last) : Math.min(CONFIG.maxParts, w.last && w.released_last >= w.last ? w.last + 1 : Math.max(1, w.last)));
 
 /** 自分の作品と、いま机の上にある一冊 */
 export function useMyWorks() {
@@ -46,5 +75,5 @@ export function useMyWorks() {
   }, []);
   useEffect(reload, [reload]);
   const last = works && get("365notes:work");
-  return { works, current: works?.find((w) => w.id === last) ?? works?.[0] ?? null, failed, reload };
+  return { works, current: works?.find((w) => w.id === last && !w.finished_at) ?? works?.find((w) => !w.finished_at) ?? null, failed, reload };
 }

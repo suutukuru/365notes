@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextHistory } from "@/lib/history";
-import { countBody, countParagraphs, findAll, indentParagraphs, insertMark, MARKS, nearest, tidyLines, tidyPaste, type Edit } from "@/lib/typeset";
+import { countBody, countParagraphs, findAll, indentParagraphs, insertHeadline, insertMark, MARKS, nearest, tidyLines, tidyPaste, type Edit } from "@/lib/typeset";
 import { useView, writeFontCss } from "@/lib/view";
 import { VersionSheet, type Version } from "./Versions";
 
@@ -55,7 +55,7 @@ export const Editor = forwardRef<
     readOnly: boolean;
     status: string;
     /** 道具の下に出す断り（今日でない日・公開中の日）と、今日へ戻るボタン */
-    banner: { text: string; action: { label: string; run: () => void } | null } | null;
+    banner: { quiet?: boolean; text: string; action: { label: string; run: () => void } | null } | null;
     /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
     /** placed：開いてから文にさわって、カーソルを置いたか */
     onRead: (offset: number, placed: boolean) => void;
@@ -432,8 +432,8 @@ export const Editor = forwardRef<
           {(
             [
               ["一行あける", MARKS.blank],
-              ["場面を変える", MARKS.scene],
-              ["頁を変える", MARKS.page],
+              ["場面転換", MARKS.scene],
+              ["改ページ", MARKS.page],
             ] as const
           ).map(([label, mark]) => (
             <button key={mark} type="button" disabled={readOnly} onClick={tool((t, _a, b) => insertMark(t, b, mark))}>
@@ -441,6 +441,10 @@ export const Editor = forwardRef<
               <small>{mark}</small>
             </button>
           ))}
+          <button type="button" disabled={readOnly} onClick={tool(insertHeadline)}>
+            見出し
+            <small>目次に載る</small>
+          </button>
           <i />
           <button type="button" disabled={readOnly} onClick={tidyNow}>
             文を整える
@@ -449,7 +453,7 @@ export const Editor = forwardRef<
         </div>
       )}
       {banner && (
-        <p className="ed__where">
+        <p className={`ed__where ${banner.quiet ? "is-quiet" : ""}`}>
           {banner.text}
           {banner.action && (
             <button type="button" onClick={banner.action.run}>
@@ -580,13 +584,18 @@ const Marks = memo(
 
 /** 字数と段落数。長い文では数えるのに時間がかかるので、打つ手が少し止まってから数える */
 const Count = memo(function Count({ text }: { text: string }) {
-  const count = (t: string) => `${countBody(t).toLocaleString()}字・${countParagraphs(t)}段落`;
+  const count = (t: string) => [`${countBody(t).toLocaleString()}字`, `・${countParagraphs(t)}段落`];
   const [n, setN] = useState(() => count(text));
   useEffect(() => {
     const t = setTimeout(() => setN(count(text)), 100);
     return () => clearTimeout(t);
   }, [text]);
-  return <>{n}</>;
+  return (
+    <>
+      {n[0]}
+      <span className="ed__paras">{n[1]}</span>
+    </>
+  );
 });
 
 /** 入力欄と同じ組みの、見えない写し。文字の位置 → その行の下端（入力欄の中での高さ）を測る */

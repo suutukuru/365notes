@@ -9,6 +9,8 @@ export const CONFIG = {
   /** 作品の題・あらすじの長さ */
   maxTitleChars: 40,
   maxSynopsisChars: 400,
+  /** 日付と結びつけない作品の、回の数の上限 */
+  maxParts: 999,
   /** 1人が作れる作品の数（悪用への安全弁） */
   maxWorksPerUser: 50,
   /** 前の文：何分おきに残すか・何字減ったらすぐ残すか・一日の頁ごとにいくつまで残すか */

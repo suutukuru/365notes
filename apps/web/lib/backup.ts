@@ -1,7 +1,7 @@
 "use client";
 
 import { api, type Heading, type OwnPart, type OwnWork } from "./api";
-import type { Direction } from "./config";
+import { CONFIG, type Direction } from "./config";
 import { addDays, dayLabel, monthDay, weekday } from "./dates";
 import { loadLocal } from "./draftStore";
 import { isKept } from "./offline";
@@ -22,7 +22,7 @@ export async function loadWhole(userId: string, workId: string): Promise<Whole> 
   const r = await api<{ work: OwnWork; parts: OwnPart[] }>("GET", `/api/me/works/${workId}/export`);
   const parts = new Map(r.parts.map((p) => [p.day, { day: p.day, content: p.content, heading: p.heading }]));
   // まだサーバに送れていない文があれば、そちらを入れる
-  for (let day = 1; day <= r.work.days; day++) {
+  for (let day = 1; day <= (r.work.dated ? r.work.days : CONFIG.maxParts); day++) {
     const local = loadLocal(userId, `${workId}:${day}`);
     if (local?.dirty) parts.set(day, { day, content: local.content.trimEnd(), heading: parts.get(day)?.heading ?? null });
   }
@@ -35,7 +35,7 @@ export function toText({ work, parts }: Whole): string {
     const h = p.heading ?? work.heading;
     const date = addDays(work.start_date, p.day - 1);
     const when = `${monthDay(date)}（${weekday(date)}）`;
-    return h === "none" ? "" : h === "date" ? when : h === "day_date" ? `${dayLabel(p.day)}　${when}` : dayLabel(p.day);
+    return h === "none" ? "" : h === "date" ? when : h === "day_date" ? `${dayLabel(p.day, work)}　${when}` : dayLabel(p.day, work);
   };
   return `${[workTitle(work), ...parts.map((p) => [head(p), p.content].filter(Boolean).join("\n\n"))].join("\n\n\n")}\n`;
 }
@@ -45,6 +45,8 @@ interface BackupWork {
   synopsis: string;
   start_date: string;
   days: number;
+  /** ないのは、日付との結びつきを選べるようになる前のもの（＝結びついている） */
+  dated?: boolean;
   writing_direction: Direction;
   heading: Heading;
   indent: boolean;
@@ -59,6 +61,7 @@ export function toBackup(all: Whole[]): string {
     synopsis: w.synopsis,
     start_date: w.start_date,
     days: w.days,
+    dated: !!w.dated,
     writing_direction: w.writing_direction,
     heading: w.heading,
     indent: !!w.indent,

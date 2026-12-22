@@ -8,18 +8,21 @@ import { BookPages } from "@/components/BookPages";
 import { pageHeading } from "@/components/PageHeading";
 import { SettingsSheet, ViewPanel } from "@/components/ViewPanel";
 import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
+import { unitOf } from "@/lib/dates";
 import { directionOf, useView } from "@/lib/view";
-import { setBookmark, workTitle } from "@/lib/works";
+import { bookmarkOf, parseSpot, replacePath, setBookmark, spotPath, workTitle } from "@/lib/works";
 
 type Part = { part: { day: number; content: string; char_count: number; heading: Heading; date: string | null }; prev: number | null; next: number | null };
+type Enter = "first" | "last" | number;
 type Info = { work: PublicWork; cheered: boolean };
 
 /** 作品を続けて読む。その日を読み終えてめくると次の日へ。いちばん新しい日のあとに「続きを楽しみにしてる」 */
 export default function ReadDayPage() {
   const params = useParams<{ id: string; day: string }>();
   const id = params.id;
+  const start = useRef(parseSpot(params.day));
   const [info, setInfo] = useState<Info | null>(null);
-  const [cur, setCur] = useState<{ data: Part; enter: "first" | "last" } | null>(null);
+  const [cur, setCur] = useState<{ data: Part; enter: Enter } | null>(null);
   const [error, setError] = useState<"none" | "offline" | null>(null);
   /** 真ん中をさわると、上の帯を隠して本だけにする */
   const [quiet, setQuiet] = useState(false);
@@ -28,6 +31,9 @@ export default function ReadDayPage() {
   const cache = useRef(new Map<number, Promise<Part>>());
   const wanted = useRef(0);
   const shown = useRef(0);
+  /** いま URL に書いてある場所と、めくったか */
+  const place = useRef("");
+  const turned = useRef(false);
 
   const fetchDay = useCallback(
     (day: number) => {
@@ -44,7 +50,7 @@ export default function ReadDayPage() {
   );
 
   const open = useCallback(
-    async (day: number, enter: "first" | "last"): Promise<boolean> => {
+    async (day: number, enter: Enter): Promise<boolean> => {
       wanted.current = day;
       setError(null);
       try {
@@ -52,7 +58,6 @@ export default function ReadDayPage() {
         if (wanted.current !== day) return true;
         shown.current = day;
         setCur({ data, enter });
-        setBookmark(id, day);
         if (data.next) void fetchDay(data.next).catch(() => {}); // 次の日を先に取っておく
         return true;
       } catch (e) {
@@ -79,9 +84,30 @@ export default function ReadDayPage() {
   );
 
   useEffect(() => {
-    void open(Number(params.day), "first");
+    // 開くのは、来たときの一度だけ（めくるたびに URL も書きかえるので、その変化では開き直さない）
+    void open(start.current.day, start.current.at || "first");
+  }, [open]);
+  useEffect(() => {
     api<Info>("GET", `/api/works/${id}`).then(setInfo).catch((e) => setError(e?.status === 404 ? "none" : "offline"));
-  }, [open, params.day, id]);
+  }, [id]);
+
+  /**
+   * 栞：読み進めたところまでを覚える。前の頁を見返しても戻らない。
+   * 目次から先へ飛んだだけでは動かさず、そこで一度めくったら、読みはじめたとみなす
+   */
+  const onPage = useCallback(
+    (_page: number, _pages: number, at: number) => {
+      const day = shown.current;
+      const spot = spotPath({ day, at });
+      if (!day || spot === place.current) return;
+      if (place.current) turned.current = true;
+      place.current = spot;
+      replacePath(`/read/${id}/${spot}`);
+      const mark = bookmarkOf(id);
+      if (!mark || (turned.current && (day > mark.day || (day === mark.day && at > mark.at)))) setBookmark(id, { day, at });
+    },
+    [id],
+  );
 
   if (error && (!cur || !info))
     return (
@@ -97,7 +123,8 @@ export default function ReadDayPage() {
   const { work } = info;
   const { part, prev, next } = cur.data;
   const direction = directionOf(view, work.writing_direction);
-  const complete = work.last_day >= work.days && !next;
+  const complete = (!!work.finished || (!!work.dated && work.last_day >= work.days)) && !next;
+  const u = unitOf(work);
   return (
     <div className={`reader ${quiet ? "is-quiet" : ""}`} data-paper={view.paper}>
       <header className="book__bar">
@@ -117,19 +144,20 @@ export default function ReadDayPage() {
           text={part.content}
           direction={direction}
           rules={rulesOf(work)}
-          heading={pageHeading({ heading: part.heading, day: part.day, date: part.date, direction })}
+          heading={pageHeading({ heading: part.heading, day: part.day, date: part.date, direction, dated: work.dated })}
           title={workTitle(work)}
           folio={String(part.day)}
           enter={cur.enter}
           canEdge={(d) => !!(d > 0 ? next : prev)}
           onEdge={(d) => open((d > 0 ? next : prev)!, d > 0 ? "first" : "last")}
+          onPage={onPage}
           onTap={() => setQuiet((q) => !q)}
           tail={
             next ? null : (
               <div className="tail">
                 <p className="tail__title">{complete ? "おわり" : "つづく"}</p>
-                <p className="muted small">{complete ? `${work.days}日の作品を読み終えました。` : "書かれているのは、ここまでです。"}</p>
-                {!complete && (
+                <p className="muted small">{complete ? `${work.released}${u}の作品を読み終えました。` : "書かれているのは、ここまでです。"}</p>
+                {!complete && work.author.handle && (
                   <CheerButton
                     workId={id}
                     authorHandle={work.author.handle}

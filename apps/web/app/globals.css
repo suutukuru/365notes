@@ -15,7 +15,7 @@
   /* 墨 */
   --ink: #26231f;
   --ink-soft: #5f5850;
-  --ink-faint: #9a9186;
+  --ink-faint: #6f675c;
   --rule: rgba(38, 35, 31, 0.09);
   --rule-strong: rgba(38, 35, 31, 0.18);
   /* しるし */
@@ -354,6 +354,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
+  min-height: 2.6rem;
   padding: 0.3rem 0;
   color: var(--ink-soft);
   font-size: 14px;
@@ -421,6 +422,7 @@ textarea.field__input {
 }
 .segmented button {
   min-width: 2.6rem;
+  min-height: 2.4rem;
   padding: 0.3rem 0.85rem;
   border-radius: 999px;
   font-size: 13px;
@@ -476,8 +478,8 @@ textarea.field__input {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  min-height: 2.2rem;
-  padding: 0 0.8rem;
+  min-height: 2.6rem;
+  padding: 0 0.95rem;
   border-radius: 999px;
   border: 1px solid var(--rule-strong);
   font-size: 13px;
@@ -589,8 +591,8 @@ textarea.field__input {
 .cal__arrow {
   display: grid;
   place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
   font-size: 1.2rem;
   color: var(--ink-soft);
@@ -1126,6 +1128,60 @@ a.cal__cell:active {
   color: var(--shu-ink);
 }
 
+/* 書き手が付けた見出しの目次 */
+.toc--headings .toc__opening {
+  white-space: normal;
+}
+.toc-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin-top: 1.4rem;
+}
+.badge {
+  display: inline-block;
+  margin-left: 0.6em;
+  padding: 0 0.5em;
+  border: 1px solid var(--shu-soft);
+  border-radius: 4px;
+  color: var(--shu-ink);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  line-height: 1.7;
+  vertical-align: 0.15em;
+}
+
+/* 作品の中を探す */
+.search {
+  margin-top: 1.2rem;
+}
+.search__hit {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.search__hit mark {
+  background: var(--shu-wash);
+  color: var(--shu-ink);
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+  padding: 0.6rem 0;
+  font-size: 14px;
+}
+.check input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--shu);
+}
+
 /* 作品の扉 */
 .door {
   display: flex;
@@ -1233,7 +1289,11 @@ a.cal__cell:active {
   background: var(--paper-sheet);
   text-align: left;
 }
+.choice > span {
+  flex: none;
+}
 .choice small {
+  text-align: right;
   font-size: 12px;
   color: var(--ink-soft);
 }

@@ -8,7 +8,7 @@ import { useSession } from "@/lib/session";
 
 type Page = { works: PublicWork[]; next_offset: number | null };
 
-/** 本棚：楽しみにしている作品と、みんなの本棚（新しい日が出た順。人気順はない） */
+/** 本棚：楽しみにしている作品と、みんなの本棚（新しく公開された順。人気順はない） */
 export default function DiscoverPage() {
   const { status, profile } = useSession();
   const [mine, setMine] = useState<PublicWork[]>([]);
@@ -41,14 +41,14 @@ export default function DiscoverPage() {
       <main className="page fade-in">
         <section className="greeting">
           <h1 className="greeting__date">みんなの本棚</h1>
-          <p className="greeting__sub">いま、書かれている途中の本。</p>
+          <p className="greeting__sub">いま書かれている途中の本と、書き終えた本。</p>
         </section>
         {mine.length > 0 && (
           <>
             <h2 className="section-title">続きを楽しみにしている</h2>
             <Bookshelf works={mine} />
             <h2 className="section-title">
-              すべて<small>新しい日が出た順</small>
+              すべて<small>新しく公開された順</small>
             </h2>
           </>
         )}

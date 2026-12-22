@@ -7,7 +7,7 @@ import type { Profile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useMyWorks } from "@/lib/works";
 
-/** ひらくと、そのまま今日の分を書ける */
+/** ひらくと、そのまま続きを書ける */
 export default function Home() {
   const { status, userId, profile } = useSession();
   if (status === "loading") return <div className="loading">ひらいています</div>;
@@ -36,6 +36,14 @@ function Desk({ userId, profile }: { userId: string; profile: Profile }) {
     );
   }
   if (!works) return <div className="loading">ひらいています</div>;
+  if (!current && works.length)
+    return (
+      <Door title="書きかけの作品は、ありません。" lead="書き終えた作品は、「自分の本」からいつでも読めて、また書きはじめることもできます。">
+        <Link href="/works/new" className="btn btn--primary">
+          新しい作品をはじめる
+        </Link>
+      </Door>
+    );
   if (!current) {
     return (
       <Door title="最初の作品を、はじめる。" lead="小説でも、エッセイでも。一日280字ほどを365日続けると、文庫本一冊の長さになります。">

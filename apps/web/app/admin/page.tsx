@@ -105,7 +105,7 @@ function LeftBehind() {
   const load = useCallback(() => api<{ works: Left[] }>("GET", "/api/admin/departed").then((r) => setWorks(r.works)), []);
   useEffect(() => void load().catch(() => {}), [load]);
   if (!works.length) return null;
-  const about = (w: Left) => `${w.departed_at ? `${new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(w.departed_at))}に退会` : "退会"}・${w.written}日分・${w.chars.toLocaleString()}字`;
+  const about = (w: Left) => `${w.departed_at ? `${new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(w.departed_at))}に退会` : "退会"}・${w.written}頁・${w.chars.toLocaleString()}字`;
   const close = () => {
     if (busy) return;
     setTarget(null);
@@ -129,7 +129,7 @@ function LeftBehind() {
       <h2 className="section-title">
         退会した人の非公開の作品<small>{works.length}件</small>
       </h2>
-      <p className="muted small">だれにも見えないまま残っています。題も文も、ここには出しません。</p>
+      <p className="muted small">ほかの利用者からは見えないまま残っています。題も文も、ここには出しません。</p>
       <dl className="panel settings">
         {works.map((w) => (
           <div key={w.id} className="settings__row">
@@ -200,7 +200,7 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
             <li key={r.id}>
               <strong>{reasonLabel(r.reason)}</strong>
               <small>
-                {when(r.created_at)}・{r.day ? `第${r.day}日` : "作品ぜんたい"}
+                {when(r.created_at)}・{r.day ? `${r.day}番目の頁` : "作品ぜんたい"}
                 {r.day && (
                   <button type="button" className="inline-link" disabled={busy} onClick={() => read(r.day!)}>
                     読む
@@ -217,7 +217,7 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
           <div className="case__days">
             {parts.map((p) => (
               <button key={p.day} type="button" aria-pressed={text?.day === p.day} disabled={busy} onClick={() => read(p.day)}>
-                第{p.day}日
+                {p.day}番目
               </button>
             ))}
           </div>
@@ -231,7 +231,7 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
       )}
       {text && (
         <div className="case__text">
-          <p className="faint small">第{text.day}日</p>
+          <p className="faint small">{text.day}番目の頁</p>
           {text.content}
         </div>
       )}

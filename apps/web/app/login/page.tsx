@@ -2,19 +2,31 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Shell } from "@/components/Masthead";
 import { api, ApiError } from "@/lib/api";
+import { afterLogin, cameBefore, markCame, setAfterLogin, type AfterLogin } from "@/lib/entry";
 import { useSession } from "@/lib/session";
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [mode, setMode] = useState<"in" | "up">("up");
+  const [after, setAfter] = useState<AfterLogin | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { refresh } = useSession();
+  const { status, refresh } = useSession();
   const router = useRouter();
+
+  useEffect(() => {
+    // この端末で前に入ったことがあれば、ログインのほうを開いておく
+    if (cameBefore()) setMode("in");
+    setAfter(afterLogin());
+  }, []);
+  // もう入っている人が来たら、元の場所へ
+  useEffect(() => {
+    if (status === "authenticated" && !busy) router.replace(afterLogin()?.to ?? "/");
+  }, [status, busy, router]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,8 +39,11 @@ export default function LoginPage() {
       } else {
         await api("POST", "/api/auth/sign-in/email", { email, password });
       }
+      markCame();
+      if (after?.cheer) await api("PUT", `/api/me/cheers/${after.cheer}`).catch(() => {});
+      setAfterLogin(null);
       await refresh();
-      router.replace("/");
+      router.replace(after?.to ?? "/");
     } catch (err) {
       const code = err instanceof ApiError ? String(err.body?.code ?? err.code) : "";
       setError(
@@ -40,7 +55,6 @@ export default function LoginPage() {
               ? "メールアドレスかパスワードが違います"
               : "はじめられませんでした",
       );
-    } finally {
       setBusy(false);
     }
   };
@@ -51,6 +65,11 @@ export default function LoginPage() {
         <div className="hero" style={{ margin: "6vh 0 1.8rem" }}>
           <p className="hero__title">{mode === "in" ? "おかえりなさい" : "一冊目を、はじめる"}</p>
         </div>
+        {after && (
+          <p className="small" style={{ textAlign: "center", marginBottom: "1.2rem" }}>
+            {after.why}
+          </p>
+        )}
         <form onSubmit={submit} noValidate className="panel" style={{ padding: "1.4rem 1.2rem 1.2rem" }}>
           <label className="field">
             <span className="field__label">メールアドレス</span>
@@ -85,7 +104,7 @@ export default function LoginPage() {
           </p>
         )}
         <p className="faint small" style={{ marginTop: "1.6rem", lineHeight: 2, textAlign: "center" }}>
-          実名は必要ありません。書いた文章は、自分で公開するまであなただけのものです。
+          実名は必要ありません。書いた文章は、自分で公開するまで、ほかの利用者からは見えません。
         </p>
       </main>
     </Shell>

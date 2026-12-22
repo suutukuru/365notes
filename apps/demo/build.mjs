@@ -20,7 +20,7 @@ await esbuild.build({
     "next/link": here("src/shim/link.tsx"),
     "next/navigation": here("src/shim/navigation.ts"),
   },
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: { "process.env.NEXT_PUBLIC_DEMO": '"1"', "process.env.NODE_ENV": '"production"' },
   logLevel: "warning",
   logOverride: { "unsupported-directive": "silent" },
 });

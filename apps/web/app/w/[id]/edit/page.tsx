@@ -7,9 +7,11 @@ import { Gate } from "@/components/Gate";
 import { ExportWork } from "@/components/Keep";
 import { Shell } from "@/components/Masthead";
 import { Load } from "@/components/OpenWork";
+import { PeriodForm } from "@/components/PeriodForm";
 import { SuspendedNote } from "@/components/SuspendedNote";
 import { WorkForm } from "@/components/WorkForm";
 import { api, type OwnWork } from "@/lib/api";
+import { unitOf } from "@/lib/dates";
 import { workTitle } from "@/lib/works";
 
 /** 表紙と設定：題・あらすじ・向き・公開・削除 */
@@ -30,6 +32,7 @@ export default function EditWorkPage() {
                   <h1 className="greeting__date">表紙と設定</h1>
                 </section>
                 <WorkForm profile={profile} work={work} onDone={() => router.replace(`/w/${id}/toc`)} />
+                <PeriodForm userId={userId} profile={profile} work={work} />
                 <ExportWork userId={userId} work={work} />
                 <Settings work={work} />
               </main>
@@ -79,8 +82,8 @@ function Settings({ work }: { work: OwnWork }) {
       <p className="field__hint">
         {vis === "public"
           ? work.released > 0
-            ? `公開した${work.released}日ぶんが読まれています。まだ公開していない日は、ほかの人には見えません。`
-            : "まだ一日も公開していないので、ほかの人には見えていません。頁の足もとの「この日を公開する」で公開できます。"
+            ? `公開した${work.released}${unitOf(work)}ぶんが読まれています。まだ公開していないところは、ほかの人には見えません。`
+            : "まだ何も公開していないので、ほかの人には見えていません。「読む」にしたときの頁の下か、目次の「まとめて公開する」で公開できます。"
           : "作品があることも、ほかの人には分かりません。"}
       </p>
       {error && <p className="error">{error}</p>}
@@ -93,7 +96,7 @@ function Settings({ work }: { work: OwnWork }) {
             <h2 id="del-title" className="sheet__title">
               『{workTitle(work)}』を消しますか
             </h2>
-            <p className="muted small">書いた{work.written}日ぶん、{work.chars.toLocaleString()}字がすべて消えます。元に戻せません。</p>
+            <p className="muted small">書いた{work.written}{unitOf(work)}ぶん、{work.chars.toLocaleString()}字がすべて消えます。元に戻せません。</p>
             <div className="sheet__actions">
               <button type="button" className="btn btn--shu" onClick={remove}>
                 すべて消す

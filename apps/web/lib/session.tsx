@@ -50,6 +50,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         await forgetAll(); // ログインが切れた端末で、圏外なら読める、とならないように
         setUserId(null);
         setProfile(null);
+        setAdmin(false);
+        setCounts({ unread: 0, waiting: 0 });
         setStatus("anonymous");
       } else {
         setStatus((s) => (s === "loading" ? "anonymous" : s));

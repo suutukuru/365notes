@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { PublicWork } from "@/lib/api";
+import { unitOf } from "@/lib/dates";
 import { workTitle } from "@/lib/works";
 import { Cover } from "./Cover";
 
@@ -16,7 +17,7 @@ export function Bookshelf({ works, showAuthor = true }: { works: PublicWork[]; s
               {showAuthor && <span className="work__sub">{w.author.display_name}</span>}
               {w.synopsis && <span className="work__synopsis">{w.synopsis}</span>}
               <span className="work__meta">
-                第{w.last_day}日まで・{w.chars.toLocaleString()}字{w.cheers > 0 && `・${w.cheers}人が楽しみに`}
+                {w.finished ? `完結・${w.released}${unitOf(w)}` : `第${w.last_day}${unitOf(w)}まで`}・{w.chars.toLocaleString()}字{w.cheers > 0 && `・${w.cheers}人が楽しみに`}
               </span>
             </span>
           </Link>

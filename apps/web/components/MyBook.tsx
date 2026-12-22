@@ -4,17 +4,19 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
-import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
+import { CONFIG } from "@/lib/config";
+import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, unitOf, weekday } from "@/lib/dates";
 import { offlineEnabled } from "@/lib/offline";
 import { STATUS_LABEL, usePart } from "@/lib/usePart";
 import { directionOf, useView } from "@/lib/view";
-import { rememberWork, workTitle } from "@/lib/works";
+import { rememberWork, resumeOf, workTitle, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages } from "./BookPages";
 import { Cover } from "./Cover";
 import { Editor, ModeSwitch, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
+import { ShareLink } from "./ShareLink";
 import { SuspendedNote } from "./SuspendedNote";
 import { Choice, WritePanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
 
@@ -24,15 +26,16 @@ import { Choice, WritePanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPane
  * 読者に見せるのは、頁の足もとの「この日を公開する」を押したときだけ。
  *
  * 本の向きは、見え方の設定が先、なければ作品の決まり。縦書きの本は右から左へめくる。
- * 白紙の日を並べるかどうかは、この端末の設定（bookShowsBlank）。
+ * 日付と結びつけない作品では、一日のかわりに一回。いまの回を書いてあれば、次の新しい回へ進める。
+ * 書かなかった日は飛ばす。白紙で並べるようにもできる（この端末の設定。bookShowsBlank）。
  */
 
 const BLANK_KEY = "365notes:book-blank";
 export function bookShowsBlank(): boolean {
   try {
-    return localStorage.getItem(BLANK_KEY) !== "hide";
+    return localStorage.getItem(BLANK_KEY) === "show";
   } catch {
-    return true;
+    return false;
   }
 }
 export function setBookShowsBlank(show: boolean) {
@@ -41,30 +44,47 @@ export function setBookShowsBlank(show: boolean) {
   } catch {}
 }
 
-type Enter = "first" | "last";
+const dateLine = (d: string) => `${monthDay(d)}（${weekday(d)}）`;
+
+type Enter = "first" | "last" | number;
 type N = { prev: number | null; next: number | null };
 
 export function MyBook({
   userId,
   profile,
   work: initialWork,
-  startDay,
+  start,
 }: {
   userId: string;
   profile: Profile;
   work: OwnWork;
-  /** はじめに開く日。なければ今日 */
-  startDay?: number;
+  /** はじめに開くところ。なければ今日（日付と結びつけない作品では、続きを書く回） */
+  start?: Spot;
 }) {
   const [work, setWork] = useState(initialWork);
   const dayToday = useCallback(() => dayNumber(work.start_date, todayIn(profile.timezone)), [work.start_date, profile.timezone]);
   const [rawToday, setRawToday] = useState(dayToday);
-  /** 今日の頁。書き終えた作品（365日を過ぎた）では最後の日 */
-  const today = Math.min(rawToday, work.days);
-  const [day, setDay] = useState(() => Math.min(startDay ?? today, today));
+  const dated = !!work.dated;
+  const finished = !!work.finished_at;
+  /** 日付と結びつけない作品：いま書いている回と、書いてあるいちばん後ろの回 */
+  const [head, setHead] = useState(() => resumeOf(initialWork));
+  const [last, setLast] = useState(initialWork.last);
+  /** 今日の頁（いま書いている回）。書き終えた作品や、365日を過ぎた作品では最後 */
+  const today = dated ? (finished ? Math.min(work.days, Math.max(1, last)) : Math.min(rawToday, work.days)) : head;
+  /** 開ける、いちばん後ろ。いまの回を書いてあれば、その次の新しい回まで */
+  const limit = dated || finished ? today : Math.min(CONFIG.maxParts, Math.max(head, last + 1));
+  const [day, setDay] = useState(() => Math.min(start?.day ?? today, limit));
+  const go = useCallback(
+    (to: number) => {
+      setHead((h) => Math.max(h, to));
+      setDay(to);
+    },
+    [],
+  );
+  const onWritten = useCallback((d: number) => setLast((l) => Math.max(l, d)), []);
   const [isOpening, setIsOpening] = useState(false);
   /** 来たところへ：その本の目次から日を選んで来たなら目次へ、そうでなければ自分の本の一覧へ */
-  const back = startDay ? `/w/${work.id}/toc` : "/works";
+  const back = start ? `/w/${work.id}/toc` : "/works";
 
   useEffect(() => rememberWork(work.id), [work.id]);
   // 圏外でも前の日を開けるように、目次と作品まるごとの控えを端末に取っておく（書く手をじゃましないよう、ひと呼吸おいて）
@@ -85,23 +105,23 @@ export function MyBook({
       document.removeEventListener("visibilitychange", tick);
     };
   }, [dayToday]);
-  const [enter, setEnter] = useState<Enter>("first");
+  const [enter, setEnter] = useState<Enter>(start?.at || "first");
   // 書くためのアプリなので、開いたら書く画面。目次から前の日を選んだときだけ、本で開く
-  const [editing, setEditing] = useState(() => day === today);
-  const [showBlank, setShowBlank] = useState(true);
-  useEffect(() => setShowBlank(bookShowsBlank()), []);
+  const [editing, setEditing] = useState(() => !finished && !start?.at && day >= today);
+  const [showBlank, setShowBlank] = useState(false);
+  useEffect(() => setShowBlank(dated && bookShowsBlank()), [dated]);
 
   const target = useCallback(
     (delta: 1 | -1, n: N): number | null => {
       if (showBlank) {
         const t = day + delta;
-        return t >= 1 && t <= today ? t : null;
+        return t >= 1 && t <= limit ? t : null;
       }
-      // 書いた日だけ：今日の頁はいつも開ける
-      if (delta > 0) return n.next && n.next <= today ? n.next : day < today ? today : null;
+      // 書いたところだけ：今日の頁（新しい回）はいつも開ける
+      if (delta > 0) return n.next && n.next <= limit ? n.next : day < limit ? limit : null;
       return n.prev;
     },
-    [showBlank, day, today],
+    [showBlank, day, limit],
   );
 
   const leave = useCallback(
@@ -109,10 +129,10 @@ export function MyBook({
       const t = target(delta, n);
       if (!t) return false;
       setEnter(delta > 0 ? "first" : "last");
-      setDay(t);
+      go(t);
       return true;
     },
-    [target],
+    [target, go],
   );
 
   /** 作品の決まり・公開の設定を変える */
@@ -130,7 +150,7 @@ export function MyBook({
   const { paper } = useView();
 
   // まだ始まっていない作品（来年の1月1日からなど）
-  if (rawToday < 1) {
+  if (dated && rawToday < 1) {
     return (
       <Shell>
         <main className="page fade-in">
@@ -168,23 +188,35 @@ export function MyBook({
       <DayLeaf
         key={day}
         userId={userId}
+        timezone={profile.timezone}
+        author={profile.display_name}
         work={work}
         day={day}
-        isToday={day === rawToday}
+        isToday={dated ? day === rawToday : day >= today}
         enter={enter}
         editing={editing}
         setEditing={setEditing}
         toToday={
-          day === today
-            ? null
-            : {
-                label: rawToday > work.days ? "最後へ" : "今日へ",
+          day < today
+            ? {
+                label: finished || (dated && rawToday > work.days) ? "最後へ" : dated ? "今日へ" : "書いている回へ",
                 run: () => {
                   setEnter("first");
                   setDay(today);
                 },
               }
+            : null
         }
+        // 日付で区切られない作品は、書き手が自分で次の回へ進む
+        toNext={
+          !dated && !finished && day >= today && day < limit
+            ? () => {
+                setEnter("first");
+                go(day + 1);
+              }
+            : null
+        }
+        onWritten={onWritten}
         back={back}
         writeRef={writeRef}
         playOpening={() => shouldPlayOpening(work.id) && setIsOpening(true)}
@@ -197,20 +229,26 @@ export function MyBook({
       />
       {/* 読むときは、紙を広く取るためにタブをしまう（ほかの人の本を読むときと同じ） */}
       {editing && <TabBar />}
-      {isOpening && <BookOpening work={work} today={today} onOpen={setDay} onDone={() => setIsOpening(false)} />}
+      {isOpening && <BookOpening work={work} today={today} onOpen={go} onDone={() => setIsOpening(false)} />}
     </div>
   );
 }
 
-const headings = (label: string): [Heading, string][] => [
+const headings = (label: string, dated: number): [Heading, string][] => [
   ["day", label],
-  ["day_date", `${label}と日付`],
-  ["date", "日付"],
+  ...(dated
+    ? ([
+        ["day_date", `${label}と日付`],
+        ["date", "日付"],
+      ] as [Heading, string][])
+    : []),
   ["none", "なし"],
 ];
 
 function DayLeaf({
   userId,
+  timezone,
+  author,
   work,
   day,
   isToday,
@@ -220,6 +258,8 @@ function DayLeaf({
   toggleQuiet,
   playOpening,
   toToday,
+  toNext,
+  onWritten,
   back,
   writeRef,
   onEdge,
@@ -229,6 +269,8 @@ function DayLeaf({
   closeSettings,
 }: {
   userId: string;
+  timezone: string;
+  author: string;
   work: OwnWork;
   day: number;
   isToday: boolean;
@@ -238,6 +280,8 @@ function DayLeaf({
   toggleQuiet: () => void;
   playOpening: () => void;
   toToday: { label: string; run: () => void } | null;
+  toNext: (() => void) | null;
+  onWritten: (day: number) => void;
   back: string;
   /** 上の帯の「書く」から呼ぶ */
   writeRef: React.MutableRefObject<(() => void) | null>;
@@ -290,9 +334,14 @@ function DayLeaf({
   };
 
   const empty = !leaf.text.trim();
-  const date = addDays(work.start_date, day - 1);
-  const label = dayLabel(day);
-  const heading = pageHeading({ heading: leaf.part?.heading ?? work.heading, day, date, direction });
+  useEffect(() => {
+    if (!empty) onWritten(day);
+  }, [empty, day, onWritten]);
+  const u = unitOf(work);
+  const date = work.dated ? addDays(work.start_date, day - 1) : null;
+  const label = dayLabel(day, work);
+  const said = `この${u}`;
+  const heading = pageHeading({ heading: leaf.part?.heading ?? work.heading, day, date, direction, dated: work.dated });
 
   // ------------------------------------------------------------ 出す・ひっこめる
   const released = !!leaf.part?.released;
@@ -350,7 +399,7 @@ function DayLeaf({
           onChange={leaf.onInput}
           listVersions={leaf.listVersions}
           readVersion={leaf.readVersion}
-          dateLine={`${monthDay(date)}（${weekday(date)}）`}
+          dateLine={dateLine(date ?? todayIn(timezone))}
           placeholder={day === 1 ? "書き出しを。" : "続きを。"}
           label={`${label}の文章`}
           readOnly={leaf.conflict !== null}
@@ -358,8 +407,12 @@ function DayLeaf({
           onRead={finish}
           // 公開中の日を直しているときは、直しても読む人に見えないことを断っておく
           banner={
-            live || toToday
-              ? { text: `${toToday ? `第${day}日` : "この日"}${live ? "は公開中。直しは、まだ自分にだけ見えます" : "を書いています"}`, action: toToday }
+            live || toToday || (toNext && !empty)
+              ? {
+                  quiet: !live && !toToday,
+                  text: `${work.dated && !toToday ? said : `第${day}${u}`}${live ? "は公開中。直しは、まだ公開されません" : "を書いています"}`,
+                  action: toToday ?? (toNext && !empty ? { label: "次の回を書く", run: () => (leaf.flush(), toNext()) } : null),
+                }
               : null
           }
         />
@@ -393,7 +446,7 @@ function DayLeaf({
         )}
         {leaf.loaded && empty && (
           <button type="button" className="leaf__blank" onClick={() => startEditing(0)}>
-            {day === 1 ? "書き出しを、ここに。" : isToday ? "今日の続きを、ここに。" : "この日の分を、ここに。"}
+            {day === 1 ? "書き出しを、ここに。" : isToday ? (work.dated ? "今日の続きを、ここに。" : "続きを、ここに。") : `${said}の分を、ここに。`}
             <small>さわって書く</small>
           </button>
         )}
@@ -405,11 +458,11 @@ function DayLeaf({
           {leaf.loaded && (released || !empty) ? (
             <button type="button" className={`visibility ${live ? "is-public" : ""}`} onClick={() => setAsking(true)}>
               <span className="visibility__dot" aria-hidden />
-              {work.suspended ? "公開は停止中" : !released ? "この日を公開する" : !live ? "作品は非公開" : changed && !empty ? "公開中・直しは自分だけ" : "公開中"}
+              {work.suspended ? "公開は停止中" : !released ? `${said}を公開する` : !live ? "作品は非公開" : changed && !empty ? "公開中・直しあり" : "公開中"}
             </button>
           ) : (
             <span className="leaf__count">
-              {day} ／ {work.days}日
+              {work.dated ? `${day} ／ ${work.days}日` : `第${day}回`}
             </span>
           )}
           {toToday && (
@@ -435,15 +488,15 @@ function DayLeaf({
                   <Choice<Heading | "work">
                     label={`この頁の頭（${label}）`}
                     value={leaf.part?.heading ?? "work"}
-                    options={[["work", "作品と同じ"], ...headings(label)]}
+                    options={[["work", "作品と同じ"], ...headings(label, work.dated)]}
                     onPick={(h) => void leaf.setHeading(h === "work" ? null : h)}
                     disabled={!leaf.part}
-                    hint={leaf.part ? undefined : "この日の分を書くと、選べるようになります"}
+                    hint={leaf.part ? undefined : `${said}の分を書くと、選べるようになります`}
                   />
                   <Choice
                     label="作品ぜんたいの頁の頭"
                     value={work.heading}
-                    options={headings(label)}
+                    options={headings(label, work.dated)}
                     onPick={(h) => setRule({ heading: h })}
                     hint="読む人にも、この通りに見えます"
                   />
@@ -492,6 +545,9 @@ function DayLeaf({
                 閉じる
               </button>
               {done.live && (
+                <ShareLink work={work} author={author} className="btn btn--ghost btn--block" />
+              )}
+              {done.live && (
                 <Link href={`/read/${work.id}/${day}`} className="btn btn--ghost btn--block">
                   読む人の画面で見る
                 </Link>
@@ -533,11 +589,11 @@ function DayLeaf({
               {released && empty
                 ? "手元の頁は空ですが、前に公開した文が残っています。読めないようにするには、公開をやめてください。"
                 : work.visibility === "private"
-                  ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した日だけが読まれます。`
+                  ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した${u}だけが読まれます。`
                   : !released
                     ? "ほかの人が読めるようになります。あとからやめることもできます。"
                     : changed
-                      ? "直した文は保存してありますが、まだ自分にしか見えません。読む人にも見せるときだけ、入れかえてください。"
+                      ? "直した文は保存してありますが、読む人にはまだ見えていません。見せるときだけ、入れかえてください。"
                       : "書き直しても、読む人に見えている文は変わりません。"}
             </p>
             {notice && <p className="error" role="alert">{notice}</p>}
@@ -550,12 +606,12 @@ function DayLeaf({
               )}
               {(!live || changed) && !empty && (
                 <button type="button" className={`btn ${live ? "btn--ghost" : "btn--primary"}`} disabled={busy} onClick={releaseNow}>
-                  {busy ? "送っています" : live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : "作品とこの日を公開する") : "公開する"}
+                  {busy ? "送っています" : live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : `作品と${said}を公開する`) : "公開する"}
                 </button>
               )}
               {released && (
                 <button type="button" className="btn btn--ghost" disabled={busy} onClick={withdraw}>
-                  この日の公開をやめる
+                  {said}の公開をやめる
                 </button>
               )}
               {!(live && changed && !empty) && (
@@ -578,9 +634,9 @@ function ConflictSheet({ leaf }: { leaf: ReturnType<typeof usePart> }) {
     <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
       <div className="sheet fade-in">
         <h2 id="conflict-title" className="sheet__title">
-          この日の頁が二つあります
+          この頁が二つあります
         </h2>
-        <p className="muted small">別の端末でも、この日の頁が書かれています。どちらを残しますか。</p>
+        <p className="muted small">別の端末でも、この頁が書かれています。どちらを残しますか。</p>
         <div className="sheet__compare">
           {(["mine", "theirs"] as const).map((k) => {
             const side = leaf.conflict![k];

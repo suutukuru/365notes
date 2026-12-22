@@ -79,6 +79,13 @@ export interface OwnWork {
   synopsis: string;
   start_date: string;
   days: number;
+  /** 日付と結びついているか（1＝第N日は暦の一日 / 0＝第N回。日付とは関係ない） */
+  dated: number;
+  /** 書き終えた時刻。null は書いている途中 */
+  finished_at: string | null;
+  /** いちばん後ろの、書いた回と公開した回 */
+  last: number;
+  released_last: number;
   writing_direction: Direction;
   visibility: Visibility;
   /** 頁の頭・改行で段落（一字下げ）にするか・空行の扱い */
@@ -110,6 +117,9 @@ export interface PublicWork {
   title: string;
   synopsis: string;
   days: number;
+  dated: number;
+  /** 書き終えた作品 */
+  finished: number;
   writing_direction: Direction;
   indent: 0 | 1;
   blank_lines: BlankLines;
@@ -127,6 +137,8 @@ export interface TocPart {
   day: number;
   char_count: number;
   opening: string;
+  /** 書き手が文の中に置いた見出しと、その文字の位置 */
+  headings: { text: string; at: number }[];
 }
 
 export function browserTimeZone(): string {

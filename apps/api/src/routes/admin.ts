@@ -53,9 +53,8 @@ const notify = (db: D1Database, id: string, kind: "hidden" | "shown" | "deleted"
 /** 退会した人の、だれからも見えない作品 */
 adminRoutes.get("/departed", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT w.id, w.departed_at, COUNT(p.day) AS written, COALESCE(SUM(p.char_count), 0) AS chars
-       FROM works w LEFT JOIN parts p ON p.work_id = w.id AND p.content <> ''
-      WHERE ${LEFT_BEHIND} GROUP BY w.id ORDER BY w.departed_at, w.id LIMIT 500`,
+    `SELECT w.id, w.departed_at, w.written, w.chars FROM works w
+      WHERE ${LEFT_BEHIND} ORDER BY w.departed_at, w.id LIMIT 500`,
   ).all();
   return c.json({ works: results });
 });
@@ -65,7 +64,7 @@ adminRoutes.get("/works", async (c) => {
   const [works, reports] = await Promise.all([
     db
       .prepare(
-        `SELECT w.id, w.title, NULLIF(a.handle, '') AS handle, a.display_name, w.suspended_at, w.visibility
+        `SELECT w.id, w.title, NULLIF(a.handle, '') AS handle, a.display_name, w.suspended_at, w.visibility, w.dated
            FROM works w JOIN profiles a ON a.user_id = w.user_id
           WHERE ${LISTED} ORDER BY w.suspended_at IS NOT NULL, w.id LIMIT 200`,
       )

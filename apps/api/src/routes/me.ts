@@ -7,7 +7,7 @@ import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId } from "../lib/ids";
 import { countBody, countChars, normalizeContent } from "../lib/text";
-import { type Heading, HEADINGS, listVisibleWorks, VISIBLE_WORK } from "./public";
+import { type Heading, HEADINGS, listVisibleWorks, tocPart, VISIBLE_WORK } from "./public";
 import { waitingReports } from "./admin";
 
 /** 世界で最も早く日付が変わるタイムゾーン。これより先の日付は誰にとっても未来 */
@@ -39,6 +39,11 @@ interface WorkRow {
   written: number;
   chars: number;
   released: number;
+  dated: number;
+  finished_at: string | null;
+  /** いちばん後ろの、書いた回と公開した回 */
+  last: number;
+  released_last: number;
   cheers: number;
   /** 運営が公開を止めているか */
   suspended: number;
@@ -266,7 +271,8 @@ meRoutes.put("/profile", async (c) => {
 // これ以降はプロフィール（handle）が必要
 meRoutes.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
-  if (path === "/api/me" || path === "/api/me/profile") return next();
+  // 読むだけの人（楽しみにする・通報する）には、名前を決めてもらわなくてよい
+  if (path === "/api/me" || path === "/api/me/profile" || /^\/api\/me\/(cheers|reports|notices)(\/|$)/.test(path)) return next();
   const p = await getProfile(c.env.DB, uid(c));
   if (!p) return c.json({ error: "profile_required" }, 403);
   await next();
@@ -276,9 +282,8 @@ meRoutes.use("*", async (c, next) => {
 
 const WORK_COLUMNS = `w.id, w.title, w.synopsis, w.start_date, w.days, w.writing_direction, w.visibility,
   w.heading, w.indent, w.blank_lines, w.suspended_at IS NOT NULL AS suspended,
-  (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS written,
-  (SELECT COALESCE(SUM(p.char_count), 0) FROM parts p WHERE p.work_id = w.id) AS chars,
-  (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.released_content IS NOT NULL) AS released,
+  w.dated, w.finished_at, w.written, w.chars, w.released, w.released_last,
+  (SELECT COALESCE(MAX(p.day), 0) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS last,
   (SELECT COUNT(*) FROM cheers ch WHERE ch.work_id = w.id) AS cheers`;
 
 function ownWork(db: D1Database, userId: string, id: string) {
@@ -309,9 +314,21 @@ meRoutes.get("/works", async (c) => {
 });
 
 /**
- * 作品をはじめる。
- * period = "from_today"：今日を第1日として365日 / "calendar"：year の1月1日〜12月31日（今年か来年）
+ * 期間：from_today＝今日を第1日として365日 / from_date＝start を第1日として365日 / calendar＝year の1月1日〜12月31日（今年か来年）。
+ * だめなら理由を返す
  */
+function readPeriod(body: Record<string, unknown>, today: string): { start: string; days: number } | string {
+  const year = yearOf(today);
+  if (body.period === "from_today") return { start: today, days: 365 };
+  if (body.period === "from_date") return isDate(body.start) && body.start >= "2020-01-01" && body.start <= `${year + 1}-01-01` ? { start: body.start, days: 365 } : "invalid_start_date";
+  if (body.period !== "calendar") return "invalid_period";
+  const y = body.year ?? year;
+  if (y !== year && y !== year + 1) return "invalid_year";
+  return { start: `${y}-01-01`, days: daysBetween(`${y}-01-01`, `${(y as number) + 1}-01-01`) };
+}
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v;
+
+/** 作品をはじめる。dated = true なら、第N日を暦の一日と結びつける */
 meRoutes.post("/works", async (c) => {
   const body = await readJson(c);
   if (!body) return badRequest(c, "invalid_body");
@@ -324,26 +341,19 @@ meRoutes.post("/works", async (c) => {
   if (!isDirection(dir)) return badRequest(c, "invalid_direction");
 
   const now = new Date();
-  const today = localDate(now, profile.timezone);
-  let start: string;
-  let days = 365;
-  if (body.period === "from_today") start = today;
-  else if (body.period === "calendar") {
-    const thisYear = yearOf(today);
-    const year = body.year ?? thisYear;
-    if (year !== thisYear && year !== thisYear + 1) return badRequest(c, "invalid_year");
-    start = `${year}-01-01`;
-    days = daysBetween(start, `${year + 1}-01-01`);
-  } else return badRequest(c, "invalid_period");
+  const period = readPeriod(body, localDate(now, profile.timezone));
+  if (typeof period === "string") return badRequest(c, period);
+  const dated = body.dated ?? false;
+  if (typeof dated !== "boolean") return badRequest(c, "invalid_dated");
 
   const id = newId();
   const at = now.toISOString();
   const r = await db
     .prepare(
-      `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, blank_lines, created_at, updated_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, 'paragraph', ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
+      `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, dated, heading, blank_lines, created_at, updated_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paragraph', ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
     )
-    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, at, at, userId, CONFIG.maxWorksPerUser)
+    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", period.start, period.days, dir, Number(dated), dated ? "day" : "none", at, at, userId, CONFIG.maxWorksPerUser)
     .run();
   if (r.meta.changes === 0) return badRequest(c, "too_many_works");
   return c.json({ work: await ownWork(db, userId, id) }, 201);
@@ -356,17 +366,17 @@ meRoutes.get("/works/:id", async (c) => {
   if (!work) return notFound(c);
   const { results } = await db
     .prepare(
-      `SELECT day, char_count, substr(content, 1, ?) AS opening,
+      `SELECT day, char_count, revision, substr(content, 1, ?) AS opening, CASE WHEN instr(content, '見出し') THEN content END AS headed,
               CASE WHEN released_content IS NULL THEN 'written'
                    WHEN released_content <> content THEN 'changed' ELSE 'released' END AS state
          FROM parts WHERE work_id = ? ORDER BY day`,
     )
     .bind(CONFIG.openingChars, work.id)
-    .all<{ day: number; char_count: number; opening: string; state: string }>();
-  return c.json({ work, parts: results });
+    .all<{ day: number; char_count: number; revision: number; opening: string; headed: string | null; state: string }>();
+  return c.json({ work, parts: results.map(tocPart) });
 });
 
-/** 題・あらすじ・文字の向き・公開設定・組みの決まり。始まる日は変えられない（第N日がずれるため） */
+/** 題・あらすじ・文字の向き・公開設定・組みの決まり・書き終えたか */
 meRoutes.patch("/works/:id", async (c) => {
   const body = await readJson(c);
   if (!body) return badRequest(c, "invalid_body");
@@ -380,18 +390,116 @@ meRoutes.patch("/works/:id", async (c) => {
   if (heading !== undefined && !isHeading(heading)) return badRequest(c, "invalid_heading");
   if (indent !== undefined && typeof indent !== "boolean") return badRequest(c, "invalid_indent");
   if (blank !== undefined && blank !== "literal" && blank !== "paragraph") return badRequest(c, "invalid_blank_lines");
+  const finished = body.finished;
+  if (finished !== undefined && typeof finished !== "boolean") return badRequest(c, "invalid_finished");
   const userId = uid(c);
   const id = c.req.param("id");
+  const now = new Date().toISOString();
   const r = await c.env.DB.prepare(
     `UPDATE works SET title = COALESCE(?, title), synopsis = COALESCE(?, synopsis),
             writing_direction = COALESCE(?, writing_direction), visibility = COALESCE(?, visibility),
-            heading = COALESCE(?, heading), indent = COALESCE(?, indent), blank_lines = COALESCE(?, blank_lines), updated_at = ?
+            heading = COALESCE(?, heading), indent = COALESCE(?, indent), blank_lines = COALESCE(?, blank_lines),
+            finished_at = CASE ? WHEN 1 THEN COALESCE(finished_at, ?) WHEN 0 THEN NULL ELSE finished_at END, updated_at = ?
       WHERE id = ? AND user_id = ?`,
   )
-    .bind(texts.title ?? null, texts.synopsis ?? null, dir ?? null, vis ?? null, heading ?? null, indent === undefined ? null : Number(indent), blank ?? null, new Date().toISOString(), id, userId)
+    .bind(texts.title ?? null, texts.synopsis ?? null, dir ?? null, vis ?? null, heading ?? null, indent === undefined ? null : Number(indent), blank ?? null, finished === undefined ? null : Number(finished), now, now, id, userId)
     .run();
   if (r.meta.changes === 0) return notFound(c);
   return c.json({ work: await ownWork(c.env.DB, userId, id) });
+});
+
+/**
+ * 期間と、日付との結びつきを変える。書いた文は失わない。
+ * - 結びついたまま期間だけ変える：書いた日付が変わらないよう、第N日の番号をずらす
+ * - 結びつきを外す：書かなかった日を詰めて、第1回から振り直す
+ * - 結びつける：第1回を第1日にする
+ * 番号が変わる頁の版は、どの端末の版よりも新しくする（古い番号のまま書いていた端末は、別の頁を上書きせず「頁が二つあります」になる）
+ */
+meRoutes.put("/works/:id/period", async (c) => {
+  const db = c.env.DB;
+  const userId = uid(c);
+  const work = await ownWork(db, userId, c.req.param("id"));
+  if (!work) return notFound(c);
+  const body = await readJson(c);
+  if (!body) return badRequest(c, "invalid_body");
+  const today = localDate(new Date(), (await getProfile(db, userId))!.timezone);
+  const period = body.period === undefined ? { start: work.start_date, days: work.days } : readPeriod(body, today);
+  if (typeof period === "string") return badRequest(c, period);
+  const dated = body.dated ?? !!work.dated;
+  if (typeof dated !== "boolean") return badRequest(c, "invalid_dated");
+
+  const { results } = await db.prepare(`SELECT day, 1 AS part FROM parts WHERE work_id = ?1 UNION ALL SELECT DISTINCT day, 0 FROM part_versions WHERE work_id = ?1 ORDER BY day`).bind(work.id).all<{ day: number; part: number }>();
+  const days = results.filter((r) => r.part).map((r) => r.day);
+  const map = new Map<number, number>();
+  if (dated && work.dated) {
+    const shift = daysBetween(period.start, work.start_date);
+    for (const r of results) map.set(r.day, r.day + shift);
+  } else if (!dated && work.dated) days.forEach((d, i) => map.set(d, i + 1));
+  else for (const r of results) map.set(r.day, r.day);
+  if (dated && days.length) {
+    const last = Math.min(period.days, daysBetween(period.start, localDate(new Date(), EARLIEST_TZ)) + 1);
+    if (days.some((d) => map.get(d)! < 1 || map.get(d)! > last)) return c.json({ error: "parts_outside" }, 409);
+  }
+  const moved = [...map].some(([a, b]) => a !== b);
+  const now = new Date().toISOString();
+  const json = JSON.stringify(Object.fromEntries([...map].filter(([, to]) => to >= 1)));
+  const to = `json_extract(?1, '$."' || day || '"')`;
+  try {
+    await db.batch([
+      ...(moved
+        ? [
+            // 使っていた番号の、いちばん新しい版を覚えておく
+            db
+              .prepare(
+                `INSERT INTO part_tombstones (work_id, day, last_revision)
+                 SELECT ?1, d.day, m.top + 1 FROM (SELECT day FROM parts WHERE work_id = ?1 UNION SELECT day FROM part_tombstones WHERE work_id = ?1) d,
+                        (SELECT COALESCE(MAX(v), 0) AS top FROM (SELECT MAX(revision) AS v FROM parts WHERE work_id = ?1 UNION ALL SELECT MAX(last_revision) FROM part_tombstones WHERE work_id = ?1)) m
+                 WHERE 1 ON CONFLICT (work_id, day) DO UPDATE SET last_revision = excluded.last_revision`,
+              )
+              .bind(work.id),
+            db.prepare(`DELETE FROM part_versions WHERE work_id = ?2 AND ${to} IS NULL`).bind(json, work.id),
+            // 番号がぶつからないよう、いったん負の数にしてから戻す
+            ...["parts", "part_versions"].map((t) => db.prepare(`UPDATE ${t} SET day = -${to} WHERE work_id = ?2`).bind(json, work.id)),
+            ...["parts", "part_versions"].map((t) => db.prepare(`UPDATE ${t} SET day = -day WHERE work_id = ? AND day < 0`).bind(work.id)),
+            db.prepare(`UPDATE parts SET revision = (SELECT MAX(last_revision) FROM part_tombstones WHERE work_id = ?1) WHERE work_id = ?1`).bind(work.id),
+            db.prepare(`UPDATE reports SET day = ${to} WHERE work_id = ?2 AND day IS NOT NULL`).bind(json, work.id),
+          ]
+        : []),
+      ...(dated ? [] : [db.prepare(`UPDATE parts SET heading = NULL WHERE work_id = ? AND heading IN ('day_date', 'date')`).bind(work.id)]),
+      db
+        .prepare(
+          `UPDATE works SET start_date = ?2, days = ?3, dated = ?4, updated_at = ?5,
+                  heading = CASE WHEN ?4 = dated THEN heading WHEN ?4 THEN 'day' WHEN heading = 'day' THEN 'day' ELSE 'none' END,
+                  released_last = (SELECT COALESCE(MAX(p.day), 0) FROM parts p WHERE p.work_id = ?1 AND p.released_content IS NOT NULL)
+            WHERE id = ?1`,
+        )
+        .bind(work.id, period.start, period.days, Number(dated), now),
+    ]);
+  } catch {
+    // 数えてから変えるまでのあいだに、別の端末が新しい頁を書いた
+    return c.json({ error: "busy" }, 409);
+  }
+  return c.json({ work: await ownWork(db, userId, work.id), moved });
+});
+
+/** まとめて公開する。画面で見た版（revision）と同じ頁だけを出す */
+meRoutes.post("/works/:id/release", async (c) => {
+  const db = c.env.DB;
+  const userId = uid(c);
+  const work = await ownWork(db, userId, c.req.param("id"));
+  if (!work) return notFound(c);
+  const parts = (await readJson(c))?.parts;
+  if (!Array.isArray(parts) || !parts.length || parts.length > CONFIG.maxParts || !parts.every((p) => Number.isInteger(p?.day) && isRevision(p?.revision))) return badRequest(c, "invalid_parts");
+  const r = await db
+    .prepare(
+      `UPDATE parts SET released_content = content, released_chars = char_count, released_at = COALESCE(released_at, ?1)
+        WHERE work_id = ?2 AND content <> '' AND (released_content IS NULL OR released_content <> content)
+          AND revision = json_extract(?3, '$."' || day || '"')
+        RETURNING day`,
+    )
+    .bind(new Date().toISOString(), work.id, JSON.stringify(Object.fromEntries(parts.map((p) => [p.day, p.revision]))))
+    .all<{ day: number }>();
+  return c.json({ released: r.results.length, work: await ownWork(db, userId, work.id) });
 });
 
 /** 作品をまるごと消す（元に戻せない。画面で確かめてから呼ぶ） */
@@ -429,18 +537,22 @@ function loadPart(db: D1Database, workId: string, day: number) {
     .first<PartRow>();
 }
 
+type Bounds = Pick<WorkRow, "id" | "start_date" | "days" | "dated">;
+const lastDay = (w: Bounds) => (w.dated ? w.days : CONFIG.maxParts);
+
 /** 自分の作品と、その中の日番号を確かめる。だめなら応答を返す */
 async function target(c: Context<AppEnv, any>) {
-  const work = await ownWork(c.env.DB, uid(c), c.req.param("id")!);
+  // 保存のたびに通るので、数の多い列は読まない
+  const work = await c.env.DB.prepare(`SELECT id, start_date, days, dated FROM works WHERE id = ? AND user_id = ?`).bind(c.req.param("id")!, uid(c)).first<Bounds>();
   if (!work) return { error: notFound(c) };
   const day = Number(c.req.param("day"));
-  if (!Number.isInteger(day) || day < 1 || day > work.days) return { error: badRequest(c, "invalid_day") };
+  if (!Number.isInteger(day) || day < 1 || day > lastDay(work)) return { error: badRequest(c, "invalid_day") };
   return { work, day };
 }
 
 /** 未来の日はまだ書けない（旅行中などを考え、最も早いタイムゾーンを基準にする） */
-function isFuture(work: WorkRow, day: number): boolean {
-  return day > daysBetween(work.start_date, localDate(new Date(), EARLIEST_TZ)) + 1;
+function isFuture(work: Bounds, day: number): boolean {
+  return !!work.dated && day > daysBetween(work.start_date, localDate(new Date(), EARLIEST_TZ)) + 1;
 }
 
 async function conflict(c: Context, db: D1Database, workId: string, day: number) {
@@ -540,8 +652,10 @@ meRoutes.post("/works/restore", async (c) => {
   if (typeof texts === "string") return badRequest(c, texts);
   const { start_date: start, days, writing_direction: dir, heading, indent, blank_lines: blank } = body;
   const latest = `${yearOf(localDate(new Date(), EARLIEST_TZ)) + 1}-01-01`;
-  if (typeof start !== "string" || !/^\d{4}-\d\d-\d\d$/.test(start) || start < "2020-01-01" || start > latest || new Date(`${start}T00:00:00Z`).toJSON()?.slice(0, 10) !== start)
-    return badRequest(c, "invalid_start_date");
+  // 日付との結びつきができる前のバックアップには dated がない
+  const dated = body.dated ?? true;
+  if (typeof dated !== "boolean") return badRequest(c, "invalid_dated");
+  if (!isDate(start) || start < "2020-01-01" || start > latest) return badRequest(c, "invalid_start_date");
   if (days !== 365 && days !== 366) return badRequest(c, "invalid_days");
   if (!isDirection(dir)) return badRequest(c, "invalid_direction");
   if (!isHeading(heading)) return badRequest(c, "invalid_heading");
@@ -550,10 +664,10 @@ meRoutes.post("/works/restore", async (c) => {
   const id = newId();
   const now = new Date().toISOString();
   const r = await c.env.DB.prepare(
-    `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, heading, indent, blank_lines, created_at, updated_at)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
+    `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, dated, heading, indent, blank_lines, created_at, updated_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
   )
-    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, heading, indent ? 1 : 0, blank, now, now, userId, CONFIG.maxWorksPerUser)
+    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, Number(dated), heading, indent ? 1 : 0, blank, now, now, userId, CONFIG.maxWorksPerUser)
     .run();
   if (r.meta.changes === 0) return badRequest(c, "too_many_works");
   return c.json({ work: await ownWork(c.env.DB, userId, id) }, 201);
@@ -570,7 +684,7 @@ meRoutes.post("/works/:id/restore", async (c) => {
   const inserts: D1PreparedStatement[] = [];
   for (const p of parts as Record<string, unknown>[]) {
     const day = p?.day;
-    if (typeof day !== "number" || !Number.isInteger(day) || day < 1 || day > work.days) return badRequest(c, "invalid_day");
+    if (typeof day !== "number" || !Number.isInteger(day) || day < 1 || day > lastDay(work)) return badRequest(c, "invalid_day");
     if (isFuture(work, day)) return badRequest(c, "future_day");
     if (typeof p.content !== "string") return badRequest(c, "invalid_content");
     if (p.content.length > CONFIG.maxEntryCodeUnits) return badRequest(c, "too_long");

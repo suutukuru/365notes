@@ -6,10 +6,10 @@ import { Gate } from "@/components/Gate";
 import { Shell } from "@/components/Masthead";
 import type { OwnWork, Profile } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
-import { dayNumber, monthDay, todayIn } from "@/lib/dates";
+import { dayNumber, monthDay, todayIn, unitOf } from "@/lib/dates";
 import { useMyWorks, workTitle } from "@/lib/works";
 
-/** 自分の本の一覧。表紙をさわるとその本の目次へ、「書く」ですぐ今日の頁へ */
+/** 自分の本の一覧。表紙をさわるとその本の目次へ、「書く」ですぐ続きの頁へ */
 export default function WorksPage() {
   return (
     <Shell>
@@ -39,19 +39,19 @@ function Works({ profile }: { profile: Profile }) {
                 <Link href={`/w/${w.id}/toc`} className="work">
                   <Cover id={w.id} title={w.title} />
                   <span className="work__body">
-                    <span className="work__title">{workTitle(w)}</span>
+                    <span className="work__title">{workTitle(w)}{w.finished_at && <span className="badge">完結</span>}</span>
                     <span className="work__sub">{progress(w, profile.timezone)}</span>
                     <span className="pile" aria-hidden>
                       <i style={{ width: `${Math.min(100, (w.chars / CONFIG.bookChars) * 100)}%` }} />
                     </span>
                     <span className="work__meta">
-                      {w.chars.toLocaleString()}字・{w.suspended ? "公開は停止中" : w.visibility === "private" ? "非公開" : w.released ? `${w.released}日ぶん公開中` : "公開した日はまだない"}
+                      {w.chars.toLocaleString()}字・{w.suspended ? "公開は停止中" : w.visibility === "private" ? "非公開" : w.released ? `${w.released}${unitOf(w)}ぶん公開中` : "まだ公開していない"}
                       {w.cheers > 0 && `・${w.cheers}人が楽しみに`}
                     </span>
                   </span>
                 </Link>
                 {writable(w, profile.timezone) && (
-                  <Link href={`/w/${w.id}`} className="btn btn--primary btn--small" aria-label={`${workTitle(w)}の今日の分を書く`}>
+                  <Link href={`/w/${w.id}`} className="btn btn--primary btn--small" aria-label={`${workTitle(w)}の続きを書く`}>
                     書く
                   </Link>
                 )}
@@ -68,13 +68,17 @@ function Works({ profile }: { profile: Profile }) {
 }
 
 function writable(w: OwnWork, tz: string) {
+  if (w.finished_at) return false;
+  if (!w.dated) return true;
   const day = dayNumber(w.start_date, todayIn(tz));
   return day >= 1 && day <= w.days;
 }
 
 function progress(w: OwnWork, tz: string) {
+  if (w.finished_at) return `${w.written}${unitOf(w)}で書き終えた`;
   const day = dayNumber(w.start_date, todayIn(tz));
   if (day < 1) return `${monthDay(w.start_date)}にはじまる`;
+  if (!w.dated) return `${day > w.days ? `${w.days}日がたった` : `${w.days}日のうち${day}日目`}・${w.written}回書いた`;
   if (day > w.days) return `${w.days}日を終えた・${w.written}日書いた`;
   return `今日は第${day}日・${w.written}日書いた`;
 }

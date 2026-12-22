@@ -51,12 +51,12 @@ export function TabBar() {
   const path = usePathname();
   const { status, profile, unread, waiting } = useSession();
   const cur = (match: (p: string) => boolean) => (match(path) ? "page" : undefined);
-  const authed = status === "authenticated" && profile;
+  const authed = status === "authenticated";
   return (
     <nav className="tabbar" aria-label="メイン">
       <div className="tabbar__inner">
         {/* 何冊も書いていることがあるので、書く画面ではなく一覧へ。書く画面はアプリを開いたときに出る */}
-        <Link href={authed ? "/works" : "/"} aria-current={cur((p) => p === "/" || p.startsWith("/w"))}>
+        <Link href={authed && profile ? "/works" : "/"} aria-current={cur((p) => p === "/" || p.startsWith("/w"))}>
           {Icon.read}
           {authed ? "自分の本" : "本"}
         </Link>

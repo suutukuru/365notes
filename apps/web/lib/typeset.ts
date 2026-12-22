@@ -5,6 +5,7 @@
  * - 空行：paragraph（新しい作品）は詰める。空けたいところには印を置く。literal は書いたとおりに空ける
  * - 印だけの行（前後の空行は無視する。全角の括弧や、青空文庫の ［＃改ページ］ も同じ）
  *   [改行] 一行空ける／[＊] 場面の切りかえ（真ん中に ＊。上下を一行ずつ空ける）／[改ページ] 次の行から新しい頁
+ *   [見出し：雨の街] 見出しとして刷り、目次に載せる
  * - ルビ ｜親文字《よみ》・漢字《よみ》、傍点 《《文字》》（青空文庫・カクヨムなどと同じ書き方）
  */
 export type BlankLines = "literal" | "paragraph";
@@ -27,15 +28,19 @@ export interface Row {
   indent: boolean;
   /** 場面の切りかえ */
   scene?: boolean;
+  headline?: boolean;
   /** この行から新しい頁にする */
   pageBreak: boolean;
 }
 
 export const MARKS = { blank: "[改行]", scene: "[＊]", page: "[改ページ]" } as const;
-type Mark = keyof typeof MARKS;
+export const HEADLINE = ["[見出し：", "]"] as const;
+type Mark = keyof typeof MARKS | "headline";
 // API の lib/text.ts の countBody にも同じ並びがある
 const markLine = /^[ \t　]*[[［][＃#]?(?:(改行|空行|一行空き|一行あき)|([＊*]|切り替え|切りかえ|切替|場面転換)|改ページ)[\]］][ \t　]*$/;
+const headlineLine = /^[ \t　]*[[［][＃#]?見出し[ 　:：]*([^\]］\n]*)[\]］][ \t　]*$/;
 const markOf = (line: string): Mark | null => {
+  if (headlineLine.test(line)) return "headline";
   const m = markLine.exec(line);
   return m && (m[1] ? "blank" : m[2] ? "scene" : "page");
 };
@@ -103,6 +108,12 @@ export function toRows(text: string, rules: Rules): Row[] {
       blanks = [];
       marked = true;
       if (mark === "page") pageBreak = rows.length > 0;
+      else if (mark === "headline") {
+        const name = headlineLine.exec(raw)![1]!.trimEnd();
+        if (!name) continue; // 書きかけの見出し
+        rows.push({ start, segs: parseLine(name, start + raw.indexOf(name, raw.indexOf("見出し") + 3)), indent: false, headline: true, pageBreak });
+        pageBreak = false;
+      }
       else {
         rows.push({ start, segs: mark === "scene" ? [{ text: "＊", start }] : [], indent: false, scene: mark === "scene", pageBreak });
         pageBreak = false;
@@ -128,6 +139,7 @@ export function plainText(text: string): string {
   return text
     .split("\n")
     .filter((l) => !markLine.test(l))
+    .map((l) => headlineLine.exec(l)?.[1]!.trimEnd() ?? l)
     .join("\n")
     .replace(NOTATION, (_, dots, base, _r, kanji) => dots ?? base ?? kanji);
 }
@@ -161,7 +173,7 @@ export function indentParagraphs(text: string, start: number, end: number): Edit
     const b = a + line.length;
     position = b + 1;
     const inRange = start === end || (b >= start && a <= end);
-    if (!inRange || !line.trim() || markLine.test(line) || noIndentStart.test(line)) return line;
+    if (!inRange || !line.trim() || markOf(line) || noIndentStart.test(line)) return line;
     count++;
     if (start > a) caret++;
     return `　${line}`;
@@ -291,8 +303,19 @@ export function insertMark(text: string, at: number, mark: string): Edit {
   return { text: text.slice(0, at) + ins + text.slice(at), start: caret, end: caret };
 }
 
+/** 見出しの行を入れて、括弧の中にカーソルを置く。行の中の文字を選んでいれば、その文字を見出しにする */
+export function insertHeadline(text: string, a: number, b: number): Edit {
+  const picked = text.slice(a, b);
+  const name = picked.includes("\n") || /[\]］]/.test(picked) ? "" : picked.trim();
+  const at = name ? a : b;
+  const rest = text.slice(name ? b : at);
+  const before = at > 0 && text[at - 1] !== "\n" ? "\n" : "";
+  const head = `${text.slice(0, at)}${before}${HEADLINE[0]}${name}`;
+  return { text: `${head}${HEADLINE[1]}${rest && !rest.startsWith("\n") ? "\n" : ""}${rest}`, start: head.length, end: head.length };
+}
+
 /** 空でない行の数（印の行は数えない） */
-export const countParagraphs = (text: string) => text.split("\n").filter((l) => l.trim() && !markLine.test(l)).length;
+export const countParagraphs = (text: string) => text.split("\n").filter((l) => l.trim() && !markOf(l)).length;
 
 export interface Found {
   starts: number[];

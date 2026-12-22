@@ -102,7 +102,7 @@ describe("第N日を書く", () => {
     expect(pages.at(-1)).toEqual({ day: 19, text: "19日目" });
     const toc = await json(u.req("GET", `/api/me/works/${id}`));
     expect(toc.work.written).toBe(19);
-    expect(toc.parts[0]).toEqual({ day: 1, char_count: 3, opening: "1日目", state: "written" });
+    expect(toc.parts[0]).toEqual({ day: 1, char_count: 3, revision: 1, opening: "1日目", headings: [], state: "written" });
   });
 });
 

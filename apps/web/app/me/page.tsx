@@ -71,7 +71,7 @@ export default function MePage() {
           <span className="profile-head__handle">@{profile.handle}</span>
           {profile.bio && <p className="profile-head__bio">{profile.bio}</p>}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginTop: "1.2rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(9.5rem, 1fr))", gap: "0.6rem", marginTop: "1.2rem" }}>
           <button className="btn btn--ghost" onClick={() => setEditing(true)}>
             名前を書き直す
           </button>
@@ -93,7 +93,7 @@ export default function MePage() {
           </div>
           <div className="settings__row">
             <dt>時間帯</dt>
-            <dd>{profile.timezone}</dd>
+            <dd>{profile.timezone === "Asia/Tokyo" ? "日本時間" : profile.timezone}</dd>
           </div>
           <div className="settings__row">
             <dt>書かなかった日</dt>
@@ -129,7 +129,7 @@ export default function MePage() {
               )}
               {unsent > 0 && (
                 <p className="error" role="alert">
-                  まだ保存できていない頁が{unsent}日ぶん、この端末に残っています。このままログアウトすると、その文は消えます。通信できるところで開き直すと保存されます。
+                  まだ保存できていない頁が{unsent}枚、この端末に残っています。このままログアウトすると、その文は消えます。通信できるところで開き直すと保存されます。
                 </p>
               )}
               <div className="sheet__actions">
@@ -192,6 +192,11 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
         <h1 className="greeting__date">{isNew ? "書き手の名前" : "名前を書き直す"}</h1>
         {isNew && <p className="greeting__sub">作品に添える名前です。</p>}
       </section>
+      <label className="field">
+        <span className="field__label">名前</span>
+        <input className="field__input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+        <span className="field__hint">実名でなくて構いません。</span>
+      </label>
       {isNew && (
         <label className="field">
           <span className="field__label">ユーザーID</span>
@@ -207,11 +212,6 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
           <span className="field__hint">あなたのページの住所になります（/@{handle || "…"}）。あとから変えられません。</span>
         </label>
       )}
-      <label className="field">
-        <span className="field__label">名前</span>
-        <input className="field__input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-        <span className="field__hint">実名でなくて構いません。</span>
-      </label>
       <label className="field">
         <span className="field__label">ひとこと</span>
         <textarea className="field__input" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} />
@@ -240,7 +240,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
 
 /** 本に、書かなかった日も白紙の頁として並べるか（この端末の設定） */
 function BlankDaysSetting() {
-  const [show, setShow] = useState(true);
+  const [show, setShow] = useState(false);
   useEffect(() => setShow(bookShowsBlank()), []);
   const pick = (v: boolean) => {
     setBookShowsBlank(v);
@@ -248,11 +248,11 @@ function BlankDaysSetting() {
   };
   return (
     <div className="segmented" role="group" aria-label="書かなかった日">
-      <button type="button" aria-pressed={show} onClick={() => pick(true)}>
-        白紙で並べる
-      </button>
       <button type="button" aria-pressed={!show} onClick={() => pick(false)}>
         飛ばす
+      </button>
+      <button type="button" aria-pressed={show} onClick={() => pick(true)}>
+        白紙で並べる
       </button>
     </div>
   );

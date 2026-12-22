@@ -67,7 +67,7 @@ describe("書き出しと復元", () => {
     await u.req("PATCH", `/api/me/works/${id}/parts/3`, { heading: "date" });
     const out = await json(u.req("GET", `/api/me/works/${id}/export`));
     expect(out.parts).toHaveLength(2);
-    const r = await u.req("POST", "/api/me/works/restore", { ...out.work, indent: !!out.work.indent });
+    const r = await u.req("POST", "/api/me/works/restore", { ...out.work, indent: !!out.work.indent, dated: !!out.work.dated });
     expect(r.status).toBe(201);
     const copy = (await json(r)).work;
     expect(copy).toMatchObject({ title: "元の本", start_date: out.work.start_date, visibility: "private", writing_direction: "vertical" });

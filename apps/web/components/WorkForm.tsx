@@ -5,6 +5,8 @@ import { api, ApiError, type OwnWork, type Profile } from "@/lib/api";
 import type { Direction } from "@/lib/config";
 import { monthDay, parts, todayIn } from "@/lib/dates";
 
+import { DatedChoice, periodBody, type Period } from "./PeriodForm";
+
 /** 作品をはじめる・表紙（題やあらすじ）を書き直す */
 export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: OwnWork; onDone: (w: OwnWork) => void }) {
   const today = todayIn(profile.timezone);
@@ -12,12 +14,13 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
   const [title, setTitle] = useState(work?.title ?? "");
   const [synopsis, setSynopsis] = useState(work?.synopsis ?? "");
   const [dir, setDir] = useState<Direction>(work?.writing_direction ?? profile.default_direction);
-  const [period, setPeriod] = useState<"from_today" | "this_year" | "next_year">("from_today");
+  const [period, setPeriod] = useState<Period>("from_today");
+  const [dated, setDated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const periods = [
-    { id: "from_today" as const, label: "今日から365日", hint: `${monthDay(today)}が第1日` },
+    { id: "from_today" as const, label: "今日から365日", hint: `${monthDay(today)}から` },
     { id: "this_year" as const, label: `${y}年の一年`, hint: "1月1日から12月31日まで" },
     // 年の終わりには、来年の作品も用意できる
     ...(m >= 11 ? [{ id: "next_year" as const, label: `${y + 1}年の一年`, hint: "来年の1月1日にはじまる" }] : []),
@@ -33,8 +36,8 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
         ? await api<{ work: OwnWork }>("PATCH", `/api/me/works/${work.id}`, body)
         : await api<{ work: OwnWork }>("POST", "/api/me/works", {
             ...body,
-            period: period === "from_today" ? "from_today" : "calendar",
-            ...(period === "from_today" ? {} : { year: period === "this_year" ? y : y + 1 }),
+            ...periodBody(period, y),
+            dated,
           });
       onDone(r.work);
     } catch (err) {
@@ -66,9 +69,10 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
               </button>
             ))}
           </div>
-          <span className="field__hint">はじめたあとは変えられません。</span>
+          <span className="field__hint">あとから変えられます。</span>
         </div>
       )}
+      {!work && <DatedChoice dated={dated} onPick={setDated} />}
       <div className="field">
         <span className="field__label">本の向き</span>
         <div className="segmented" role="group" aria-label="本の向き">

@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { unitOf } from "@/lib/dates";
+import { setAfterLogin } from "@/lib/entry";
 import { REASONS } from "@/lib/reports";
 import { useSession } from "@/lib/session";
 
 /** 作品の扉のいちばん下：この作品を運営に知らせる。書き手には伝わらない */
-export function ReportButton({ workId, authorHandle, days }: { workId: string; authorHandle: string | null; days: number[] }) {
+export function ReportButton({ workId, authorHandle, days, dated }: { workId: string; authorHandle: string | null; days: number[]; dated: number }) {
   const { status, profile } = useSession();
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState("");
@@ -16,7 +18,7 @@ export function ReportButton({ workId, authorHandle, days }: { workId: string; a
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  if (profile?.handle === authorHandle) return null;
+  if (profile && profile.handle === authorHandle) return null;
 
   const close = () => {
     setOpen(false);
@@ -58,14 +60,14 @@ export function ReportButton({ workId, authorHandle, days }: { workId: string; a
                   </button>
                 </div>
               </>
-            ) : status !== "authenticated" || !profile ? (
+            ) : status !== "authenticated" ? (
               <>
                 <h2 id="report-title" className="sheet__title">
                   この作品を通報する
                 </h2>
                 <p className="muted small">いたずらを防ぐため、通報にはログインが要ります。</p>
                 <div className="sheet__actions">
-                  <Link href={status === "authenticated" ? "/me" : "/login"} className="btn btn--primary">
+                  <Link href="/login" className="btn btn--primary" onClick={() => setAfterLogin({ to: `/read/${workId}`, why: "ログインすると、元の作品に戻ります。" })}>
                     ログインする
                   </Link>
                   <button type="button" className="btn btn--ghost" onClick={close}>
@@ -94,7 +96,7 @@ export function ReportButton({ workId, authorHandle, days }: { workId: string; a
                     <option value="">作品ぜんたい</option>
                     {days.map((d) => (
                       <option key={d} value={d}>
-                        第{d}日
+                        第{d}{unitOf({ dated })}
                       </option>
                     ))}
                   </select>

@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type OwnWork } from "@/lib/api";
 import { Gate } from "./Gate";
+import type { Spot } from "@/lib/works";
 import { MyBook } from "./MyBook";
 
 /** 自分の作品を ID で開く。day があればその日の頁を、なければ表紙から今日の頁を */
-export function OpenWork({ id, day }: { id: string; day?: number }) {
-  return <Gate>{({ userId, profile }) => <Load id={id}>{(work) => <MyBook userId={userId} profile={profile} work={work} startDay={day} />}</Load>}</Gate>;
+export function OpenWork({ id, spot }: { id: string; spot?: Spot }) {
+  return <Gate>{({ userId, profile }) => <Load id={id}>{(work) => <MyBook userId={userId} profile={profile} work={work} start={spot} />}</Load>}</Gate>;
 }
 
 export function Load({ id, children }: { id: string; children: (w: OwnWork) => React.ReactNode }) {
