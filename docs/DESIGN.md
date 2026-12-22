@@ -164,7 +164,8 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 | PUT / DELETE | `/api/me/cheers/:id` | 「続きを楽しみにしてる」を付ける／外す |
 | DELETE | `/api/me` | 退会（`confirm: true`）。登録は消し、作品は書き手との結びつきを切って残す |
 | PUT | `/api/me/reports/:id` | 見える作品を通報する（一人一作品につき一つ。二度目は書きかえ） |
-| GET / PUT / DELETE | `/api/admin/works…` | 管理。公開している文だけを返し、だれが通報したかは返さない。`DELETE /works/:id`（`confirm: true`）は作品を消す。非公開の作品には手を出せない |
+| GET / PUT / DELETE | `/api/admin/works…` | 管理。公開している文だけを返し、だれが通報したかは返さない。`DELETE /works/:id`（`confirm: true`）は作品を消す。非公開の作品には手を出せない（退会した人の非公開の作品だけは、`GET /departed` で題も文も見せずに量だけを返し、手で消せる）。非表示・表示に戻す・削除は書き手に知らせる。`POST /works/:id/notices` で知らせるだけもできる |
+| GET / PUT | `/api/me/notices` `/api/me/notices/read` | 運営からのお知らせ。未読の数は `/api/me` の `unread` |
 | GET | `/api/works?offset=` | みんなの本棚（新しい日が出た順） |
 | GET | `/api/works/:id` | 作品と、出した日の目次 |
 | GET | `/api/works/:id/parts/:day` | 出した文と、前後の日、頁の頭に刷るもの。日付は、書き手が刷ると決めた頁だけ |
@@ -213,6 +214,7 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 | 本の見え方・書き方 | `/settings` | 見本を見ながら決める（端末ごと） |
 | ログイン | `/login` | |
 | 管理 | `/admin` | 通報された作品を確かめ、非表示にする・戻す・消す。通報のない作品は、管理者にだけ出る、作品の扉のいちばん下から。環境変数 `ADMIN_USER_IDS`（user.id をカンマ区切り）の人だけ。ほかの人には 404 |
+| 運営からのお知らせ | `/notices` | 作品の非表示・削除などの知らせ。未読があれば「私」のタブに朱の点（管理者には、確かめていない通報があるときも） |
 | 案内 | `/about` `/help` `/terms` `/privacy` `/contact` | ヘッダー右のメニューから。書く画面・読む画面には置かない |
 
 ---

@@ -13,7 +13,7 @@ import { useSession } from "@/lib/session";
 import { sendLeftovers } from "@/lib/usePart";
 
 export default function MePage() {
-  const { status, userId, profile, admin, refresh, signOut } = useSession();
+  const { status, userId, profile, admin, unread, waiting, refresh, signOut } = useSession();
   const [unsent, setUnsent] = useState(0);
   const [stuck, setStuck] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -80,6 +80,11 @@ export default function MePage() {
           </Link>
         </div>
 
+        <Link href="/notices" className="btn btn--ghost btn--block" style={{ marginTop: "0.6rem" }}>
+          運営からのお知らせ
+          {unread > 0 && <span className="dot" role="img" aria-label={`新しいお知らせが${unread}件`} />}
+        </Link>
+
         <h2 className="section-title">設定<Link href="/settings">本の見え方・書き方 ›</Link></h2>
         <dl className="panel settings">
           <div className="settings__row">
@@ -101,6 +106,7 @@ export default function MePage() {
         {admin && (
           <Link href="/admin" className="btn btn--ghost btn--block" style={{ marginTop: "1.4rem" }}>
             管理（通報の確認）
+            {waiting > 0 && <span className="dot" role="img" aria-label={`確かめていない通報が${waiting}件`} />}
           </Link>
         )}
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: "1.6rem" }}>

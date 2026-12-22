@@ -79,7 +79,7 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
         <>
           <h2 className="section-title">管理</h2>
           <div className="row-actions">
-            <AdminActions work={work} onDone={() => router.replace("/discover")} />
+            <AdminActions work={{ ...work, departed: !work.author.handle }} onDone={() => router.replace("/discover")} />
           </div>
         </>
       )}

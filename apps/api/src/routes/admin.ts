@@ -3,7 +3,9 @@ import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
 import { isAdmin } from "../lib/admin";
 import { badRequest, notFound, readJson } from "../lib/http";
-import { deleteWork } from "../lib/works";
+import { newId } from "../lib/ids";
+import { countChars } from "../lib/text";
+import { deletingWork, DEPARTED } from "../lib/works";
 import { VISIBLE_WORK } from "./public";
 
 /**
@@ -24,6 +26,39 @@ adminRoutes.use("*", async (c, next) => {
 const REACHABLE = `(w.suspended_at IS NOT NULL OR (${VISIBLE_WORK}))`;
 /** 管理のページに並べる作品：通報が残っているものと、非表示にしてあるもの */
 const LISTED = `${REACHABLE} AND (w.suspended_at IS NOT NULL OR EXISTS (SELECT 1 FROM reports r WHERE r.work_id = w.id AND r.closed_at IS NULL))`;
+
+/** 退会した人の、だれからも見えない作品。題も文も管理者に見せず、残っている量だけを伝えて、消せるようにする */
+const LEFT_BEHIND = `w.user_id = '${DEPARTED}' AND NOT ${REACHABLE}`;
+
+/** 通報が残っている作品の数（「私」の入口に出す） */
+export const waitingReports = async (db: D1Database) =>
+  (await db.prepare(`SELECT COUNT(DISTINCT w.id) AS n FROM works w JOIN reports r ON r.work_id = w.id AND r.closed_at IS NULL WHERE ${REACHABLE}`).first<{ n: number }>())!.n;
+
+/** 書き手へのひとこと（なくてもよい）。長すぎるなら null */
+function readMessage(body: Record<string, unknown> | null): string | null {
+  const m = body?.message ?? "";
+  if (typeof m !== "string" || m.length > CONFIG.maxNoticeChars * 8 || countChars(m.trim()) > CONFIG.maxNoticeChars) return null;
+  return m.trim();
+}
+
+/** 書き手に知らせる。退会した書き手には送らない。作品を変える文より先に、同じ条件で並べる */
+const notify = (db: D1Database, id: string, kind: "hidden" | "shown" | "deleted" | "message", message: string, now: string, where = "1") =>
+  db
+    .prepare(
+      `INSERT INTO notices (id, user_id, kind, title, message, created_at)
+       SELECT ?, w.user_id, ?, w.title, ?, ? FROM works w WHERE w.id = ? AND w.user_id <> '${DEPARTED}' AND ${where}`,
+    )
+    .bind(newId(), kind, message, now, id);
+
+/** 退会した人の、だれからも見えない作品 */
+adminRoutes.get("/departed", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT w.id, w.departed_at, COUNT(p.day) AS written, COALESCE(SUM(p.char_count), 0) AS chars
+       FROM works w LEFT JOIN parts p ON p.work_id = w.id AND p.content <> ''
+      WHERE ${LEFT_BEHIND} GROUP BY w.id ORDER BY w.departed_at, w.id LIMIT 500`,
+  ).all();
+  return c.json({ works: results });
+});
 
 adminRoutes.get("/works", async (c) => {
   const db = c.env.DB;
@@ -72,28 +107,49 @@ const closeReports = (db: D1Database, id: string, now: string) =>
 
 /** 非表示にする（残っている通報は見終わったことにする） */
 adminRoutes.put("/works/:id/suspension", async (c) => {
+  const db = c.env.DB;
   const now = new Date().toISOString();
   const id = c.req.param("id");
-  const [r] = await c.env.DB.batch([
-    c.env.DB.prepare(`UPDATE works AS w SET suspended_at = ? WHERE w.id = ? AND w.suspended_at IS NULL AND ${REACHABLE}`).bind(now, id),
-    closeReports(c.env.DB, id, now),
+  const message = readMessage(await readJson(c));
+  if (message === null) return badRequest(c, "invalid_message");
+  const where = `w.suspended_at IS NULL AND ${REACHABLE}`;
+  const [, r] = await db.batch([
+    notify(db, id, "hidden", message, now, where),
+    db.prepare(`UPDATE works AS w SET suspended_at = ? WHERE w.id = ? AND ${where}`).bind(now, id),
+    closeReports(db, id, now),
   ]);
   return r!.meta.changes ? c.body(null, 204) : notFound(c);
 });
 
-/** 表示に戻す */
-adminRoutes.delete("/works/:id/suspension", async (c) => {
-  const r = await c.env.DB.prepare(`UPDATE works SET suspended_at = NULL WHERE id = ? AND suspended_at IS NOT NULL`).bind(c.req.param("id")).run();
+/** 見える作品について、書き手に知らせるだけ */
+adminRoutes.post("/works/:id/notices", async (c) => {
+  const message = readMessage(await readJson(c));
+  if (!message) return badRequest(c, "invalid_message");
+  const r = await notify(c.env.DB, c.req.param("id"), "message", message, new Date().toISOString(), REACHABLE).run();
   return r.meta.changes ? c.body(null, 204) : notFound(c);
 });
 
-/** 作品を消す。書き手の手元からも消え、元に戻せない */
+/** 表示に戻す */
+adminRoutes.delete("/works/:id/suspension", async (c) => {
+  const db = c.env.DB;
+  const id = c.req.param("id");
+  const [, r] = await db.batch([
+    notify(db, id, "shown", "", new Date().toISOString(), "w.suspended_at IS NOT NULL"),
+    db.prepare(`UPDATE works SET suspended_at = NULL WHERE id = ? AND suspended_at IS NOT NULL`).bind(id),
+  ]);
+  return r!.meta.changes ? c.body(null, 204) : notFound(c);
+});
+
+/** 作品を消す。書き手の手元からも消え、元に戻せない。退会した人の作品は、非公開でも消せる */
 adminRoutes.delete("/works/:id", async (c) => {
   const db = c.env.DB;
-  const work = await db.prepare(`SELECT w.id FROM works w WHERE w.id = ? AND ${REACHABLE}`).bind(c.req.param("id")).first<{ id: string }>();
-  if (!work) return notFound(c);
-  if ((await readJson(c))?.confirm !== true) return badRequest(c, "not_confirmed");
-  await deleteWork(db, work.id);
+  const id = c.req.param("id");
+  if (!(await db.prepare(`SELECT 1 FROM works w WHERE w.id = ? AND (${REACHABLE} OR w.user_id = '${DEPARTED}')`).bind(id).first())) return notFound(c);
+  const body = await readJson(c);
+  if (body?.confirm !== true) return badRequest(c, "not_confirmed");
+  const message = readMessage(body);
+  if (message === null) return badRequest(c, "invalid_message");
+  await db.batch([notify(db, id, "deleted", message, new Date().toISOString()), ...deletingWork(db, id)]);
   return c.body(null, 204);
 });
 

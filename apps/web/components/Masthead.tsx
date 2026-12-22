@@ -49,7 +49,7 @@ const Icon = {
 /** 下のタブ */
 export function TabBar() {
   const path = usePathname();
-  const { status, profile } = useSession();
+  const { status, profile, unread, waiting } = useSession();
   const cur = (match: (p: string) => boolean) => (match(path) ? "page" : undefined);
   const authed = status === "authenticated" && profile;
   return (
@@ -65,9 +65,10 @@ export function TabBar() {
           みんなの本棚
         </Link>
         {authed ? (
-          <Link href="/me" aria-current={cur((p) => p.startsWith("/me"))}>
+          <Link href="/me" aria-current={cur((p) => p.startsWith("/me") || p.startsWith("/notices") || p.startsWith("/admin"))}>
             {Icon.me}
             私
+            {unread + waiting > 0 && <span className="dot" role="img" aria-label="お知らせがあります" />}
           </Link>
         ) : (
           <Link href="/login" aria-current={cur((p) => p.startsWith("/login"))}>

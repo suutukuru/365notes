@@ -65,6 +65,8 @@ describe("管理", () => {
     // 通報がなければ、一覧には並ばない
     expect(await find()).toBeUndefined();
     await r.req("PUT", `/api/me/reports/${id}`, { reason: "harassment", day: 1, note: "困っています" });
+    expect((await json(a.req("GET", "/api/me"))).waiting).toBeGreaterThan(0);
+    expect(await json(u.req("GET", "/api/me"))).not.toHaveProperty("waiting");
     const w = await find();
     expect(w.reports).toMatchObject([{ day: 1, reason: "harassment", note: "困っています" }]);
     expect(JSON.stringify(w)).not.toContain(await uidOf(r));
@@ -127,6 +129,59 @@ describe("管理者による非表示と削除", () => {
     expect((await u.req("GET", `/api/me/works/${id}`)).status).toBe(404);
     expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM parts WHERE work_id = ?`).bind(id).first<any>()).n).toBe(0);
     expect((await anon().req("GET", `/api/works/${keep.id}`)).status).toBe(200);
+  });
+});
+
+describe("運営からのお知らせ", () => {
+  it("非表示・表示・削除・ひとことが、その作品の書き手だけに届く", async () => {
+    const { u, id } = await shown();
+    const other = await shown();
+    const a = await admin();
+    const secret = await newWork(u);
+    expect((await a.req("POST", `/api/admin/works/${secret}/notices`, { message: "見えないはず" })).status).toBe(404);
+    expect((await a.req("POST", `/api/admin/works/${id}/notices`, { message: " " })).status).toBe(400);
+    expect((await u.req("POST", `/api/admin/works/${id}/notices`, { message: "にせもの" })).status).toBe(404);
+    await a.req("POST", `/api/admin/works/${id}/notices`, { message: "確かめてください" });
+    expect((await a.req("PUT", `/api/admin/works/${id}/suspension`, { message: "あ".repeat(401) })).status).toBe(400);
+    await a.req("PUT", `/api/admin/works/${id}/suspension`, { message: "転載のため" });
+    expect((await a.req("PUT", `/api/admin/works/${id}/suspension`, { message: "二度目" })).status).toBe(404);
+    await a.req("DELETE", `/api/admin/works/${id}/suspension`);
+    await a.req("DELETE", `/api/admin/works/${id}`, { confirm: true });
+    const { notices } = await json(u.req("GET", "/api/me/notices"));
+    expect(notices.map((n: any) => [n.kind, n.title, n.message]).sort()).toEqual(
+      [["message", "見える本", "確かめてください"], ["hidden", "見える本", "転載のため"], ["shown", "見える本", ""], ["deleted", "見える本", ""]].sort(),
+    );
+    expect(JSON.stringify(notices)).not.toContain(await uidOf(a));
+    expect((await json(other.u.req("GET", "/api/me/notices"))).notices).toEqual([]);
+    expect((await json(u.req("GET", "/api/me"))).unread).toBe(4);
+    await other.u.req("PUT", "/api/me/notices/read", { until: "9999" });
+    expect((await json(u.req("GET", "/api/me"))).unread).toBe(4);
+    await u.req("PUT", "/api/me/notices/read", { until: notices[0].created_at });
+    expect((await json(u.req("GET", "/api/me"))).unread).toBe(0);
+    expect((await anon().req("GET", "/api/me/notices")).status).toBe(401);
+  });
+
+  it("退会した人の非公開の作品は、中身を見せずに量だけを伝え、手で消せる", async () => {
+    const { u, id } = await shown();
+    const secret = await newWork(u, { title: "ひみつの題" });
+    await write(u, secret, 1, "ひみつの文");
+    const alive = await newWork(await newUser(), { title: "在籍" });
+    const a = await admin();
+    const left = async () => (await json(a.req("GET", "/api/admin/departed"))).works;
+    expect((await left()).map((w: any) => w.id)).not.toContain(secret);
+    await u.req("DELETE", "/api/me", { confirm: true });
+    const list = await left();
+    const ids = list.map((w: any) => w.id);
+    expect(ids).toContain(secret);
+    expect(ids).not.toContain(id); // 公開中のものは、ふつうに見える
+    expect(ids).not.toContain(alive);
+    const it = list.find((w: any) => w.id === secret);
+    expect(Object.keys(it).sort()).toEqual(["chars", "departed_at", "id", "written"]);
+    expect(it).toMatchObject({ written: 1, chars: 5 });
+    expect((await u.req("GET", "/api/admin/departed")).status).toBe(404);
+    expect((await a.req("DELETE", `/api/admin/works/${alive}`, { confirm: true })).status).toBe(404);
+    expect((await a.req("DELETE", `/api/admin/works/${secret}`, { confirm: true })).status).toBe(204);
+    expect((await left()).map((w: any) => w.id)).not.toContain(secret);
   });
 });
 

@@ -12,6 +12,9 @@ interface SessionState {
   profile: Profile | null;
   /** 管理の入口を見せるか（できることはサーバが決める） */
   admin: boolean;
+  /** まだ読んでいないお知らせと、（管理者なら）確かめていない通報の数 */
+  unread: number;
+  waiting: number;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -23,10 +26,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [counts, setCounts] = useState({ unread: 0, waiting: 0 });
 
   const refresh = useCallback(async () => {
     try {
-      const me = await api<{ user: { id: string }; profile: Profile | null; admin?: boolean }>("GET", "/api/me");
+      const me = await api<{ user: { id: string }; profile: Profile | null; admin?: boolean; unread?: number; waiting?: number }>("GET", "/api/me");
       // 別のユーザーでログインし直した場合、前のユーザーの退避原稿を消す
       const last = localStorage.getItem("365notes:last-user");
       if (last && last !== me.user.id) {
@@ -36,8 +40,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       localStorage.setItem("365notes:last-user", me.user.id);
       setUserId(me.user.id);
-      setProfile(me.profile);
+      // 中身が同じなら入れかえない（本棚などが読み直されないように）
+      setProfile((p) => (JSON.stringify(p) === JSON.stringify(me.profile) ? p : me.profile));
       setAdmin(me.admin === true);
+      setCounts({ unread: me.unread ?? 0, waiting: me.waiting ?? 0 });
       setStatus("authenticated");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -62,12 +68,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setUserId(null);
     setProfile(null);
     setAdmin(false);
+    setCounts({ unread: 0, waiting: 0 });
     setStatus("anonymous");
   }, [userId]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // 開いたままにしていても、アプリに戻ってきたときにお知らせに気づけるように
+  useEffect(() => {
+    if (!userId) return;
+    const look = () => document.visibilityState === "visible" && void refresh();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [userId, refresh]);
 
   // 送れないまま残っている文があれば送り直す
   useEffect(() => {
@@ -78,7 +93,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("online", send);
   }, [userId]);
 
-  return <Ctx.Provider value={{ status, userId, profile, admin, refresh, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ status, userId, profile, admin, ...counts, refresh, signOut }}>{children}</Ctx.Provider>;
 }
 
 export function useSession() {

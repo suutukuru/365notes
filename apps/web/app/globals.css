@@ -1486,3 +1486,27 @@ a.cal__cell:active {
   line-height: 1.85;
   white-space: pre-wrap;
 }
+
+/* お知らせ */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline: 0.4rem;
+  border-radius: 50%;
+  background: var(--shu);
+}
+.tabbar a {
+  position: relative;
+}
+.tabbar .dot {
+  position: absolute;
+  top: 0.55rem;
+  left: calc(50% + 0.7rem);
+  margin: 0;
+}
+.notice__message {
+  margin: 0.7rem 0;
+  white-space: pre-wrap;
+}

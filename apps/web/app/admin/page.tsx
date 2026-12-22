@@ -5,6 +5,7 @@ import { AdminActions } from "@/components/AdminActions";
 import { Shell } from "@/components/Masthead";
 import { api, ApiError, type TocPart } from "@/lib/api";
 import { reasonLabel } from "@/lib/reports";
+import { useSession } from "@/lib/session";
 import { workTitle } from "@/lib/works";
 
 interface Report {
@@ -37,6 +38,9 @@ export default function AdminPage() {
     [],
   );
   useEffect(() => void load(), [load]);
+  const { refresh } = useSession();
+  // 確かめ終えたら、「私」の印も合わせる
+  const reload = useCallback(() => load().then(refresh), [load, refresh]);
   if (works === "none")
     return (
       <Shell>
@@ -66,21 +70,102 @@ export default function AdminPage() {
             <h2 className="section-title">
               通報された作品<small>{reported.length}件</small>
             </h2>
-            {reported.length ? reported.map((w) => <Case key={w.id} work={w} reload={load} />) : <p className="empty-note">いま、確かめるものはありません</p>}
+            {reported.length ? reported.map((w) => <Case key={w.id} work={w} reload={reload} />) : <p className="empty-note">いま、確かめるものはありません</p>}
             {stopped.length > 0 && (
               <>
                 <h2 className="section-title">
                   非表示にしている作品<small>{stopped.length}件</small>
                 </h2>
                 {stopped.map((w) => (
-                  <Case key={w.id} work={w} reload={load} />
+                  <Case key={w.id} work={w} reload={reload} />
                 ))}
               </>
             )}
+            <LeftBehind />
           </>
         )}
       </main>
     </Shell>
+  );
+}
+
+interface Left {
+  id: string;
+  departed_at: string | null;
+  written: number;
+  chars: number;
+}
+
+/** 退会した人の非公開の作品。中身は見せず、残っている量だけを見て、手で消す */
+function LeftBehind() {
+  const [works, setWorks] = useState<Left[]>([]);
+  const [target, setTarget] = useState<Left | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => api<{ works: Left[] }>("GET", "/api/admin/departed").then((r) => setWorks(r.works)), []);
+  useEffect(() => void load().catch(() => {}), [load]);
+  if (!works.length) return null;
+  const about = (w: Left) => `${w.departed_at ? `${new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(w.departed_at))}に退会` : "退会"}・${w.written}日分・${w.chars.toLocaleString()}字`;
+  const close = () => {
+    if (busy) return;
+    setTarget(null);
+    setFailed(false);
+  };
+  const remove = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await api("DELETE", `/api/admin/works/${target!.id}`, { confirm: true });
+      await load();
+      setTarget(null);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <h2 className="section-title">
+        退会した人の非公開の作品<small>{works.length}件</small>
+      </h2>
+      <p className="muted small">だれにも見えないまま残っています。題も文も、ここには出しません。</p>
+      <dl className="panel settings">
+        {works.map((w) => (
+          <div key={w.id} className="settings__row">
+            <dt className="small">{about(w)}</dt>
+            <dd>
+              <button type="button" className="text-btn" style={{ color: "var(--shu-ink)" }} onClick={() => setTarget(w)}>
+                削除する
+              </button>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {target && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="left-title" onClick={close}>
+          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
+            <h2 id="left-title" className="sheet__title">
+              この作品を削除しますか
+            </h2>
+            <p className="muted small">{about(target)}。元には戻せません。</p>
+            {failed && (
+              <p className="error" role="alert">
+                うまくいきませんでした。もう一度お試しください
+              </p>
+            )}
+            <div className="sheet__actions">
+              <button type="button" className="btn btn--shu" disabled={busy} onClick={remove}>
+                削除する
+              </button>
+              <button type="button" className="btn btn--ghost" disabled={busy} onClick={close}>
+                やめる
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -156,7 +241,7 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
         </p>
       )}
       <div className="row-actions" style={{ marginTop: "0.9rem" }}>
-        <AdminActions work={{ ...work, suspended: !!work.suspended_at }} onDone={reload} />
+        <AdminActions work={{ ...work, suspended: !!work.suspended_at, departed: !work.handle }} onDone={reload} />
         {!work.suspended_at && (
           <button type="button" className="btn btn--ghost btn--small" disabled={busy} onClick={() => act(() => api("DELETE", `${url}/reports`))}>
             問題なし

@@ -13,6 +13,7 @@ import worksMigration from "../../api/migrations/0003_works.sql";
 import typesetting from "../../api/migrations/0004_typesetting.sql";
 import partVersions from "../../api/migrations/0005_part_versions.sql";
 import reports from "../../api/migrations/0006_reports.sql";
+import notices from "../../api/migrations/0008_notices.sql";
 import departed from "../../api/migrations/0007_departed.sql";
 import type { AppEnv } from "../../api/src/env";
 import { adminRoutes } from "../../api/src/routes/admin";
@@ -31,7 +32,7 @@ const VERSIONS_KEY = "365notes-demo:versions";
 
 type Row = Record<string, unknown>;
 /** 残しておく表（自分の分だけ） */
-const TABLES = ["works", "parts", "part_tombstones", "cheers"] as const;
+const TABLES = ["works", "parts", "part_tombstones", "cheers", "notices"] as const;
 export type Saved = { v: 2; savedAt: number; signedIn: boolean; profile: Row | null } & Record<(typeof TABLES)[number], Row[]>;
 /** 日記だったころの形 */
 type SavedV1 = { v: 1; savedAt: number; signedIn: boolean; profile: Row | null; books: Row[]; entries: Row[]; drafts: Row[] };
@@ -65,8 +66,8 @@ function insert(d: Database, table: string, r: Row) {
 
 /** 自分の作品と、退会して手放した作品 */
 const OWN = `user_id IN (?, 'departed')`;
-const mine = (t: string) => (t === "cheers" ? `user_id = ?` : t === "works" ? OWN : `work_id IN (SELECT id FROM works WHERE ${OWN})`);
-const dump = (d: Database) => Object.fromEntries(TABLES.map((t) => [t, rows(d, `SELECT * FROM ${t} WHERE ${mine(t)}`, ME)])) as Pick<Saved, (typeof TABLES)[number]>;
+const mine = (t: string) => (t === "cheers" || t === "notices" ? `user_id = ?` : t === "works" ? OWN : `work_id IN (SELECT id FROM works WHERE ${OWN})`);
+const dump = (d: Database) => Object.fromEntries(TABLES.map((t) => [t, rows(d, `SELECT 1 FROM sqlite_master WHERE name = ?`, t).length ? rows(d, `SELECT * FROM ${t} WHERE ${mine(t)}`, ME) : []])) as Pick<Saved, (typeof TABLES)[number]>;
 
 export function snapshot(): Saved {
   return { v: 2, savedAt: Date.now(), signedIn, profile: rows(db, `SELECT * FROM profiles WHERE user_id = ?`, ME)[0] ?? null, ...dump(db) };
@@ -248,6 +249,7 @@ export async function boot() {
   db.exec(partVersions);
   db.exec(reports);
   db.exec(departed);
+  db.exec(notices);
   seedOthers();
   seedMe();
   const local = loadLocal();

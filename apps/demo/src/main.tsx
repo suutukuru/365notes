@@ -7,6 +7,7 @@ import "../../web/app/book.css";
 import "./demo.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import NoticesPage from "../../web/app/notices/page";
 import AdminPage from "../../web/app/admin/page";
 import AboutPage from "../../web/app/about/page";
 import HelpPage from "../../web/app/help/page";
@@ -49,6 +50,7 @@ const PAGES: Record<string, () => React.ReactNode> = {
   user: UserPage,
   about: AboutPage,
   admin: AdminPage,
+  notices: NoticesPage,
   help: HelpPage,
   terms: TermsPage,
   privacy: PrivacyPage,

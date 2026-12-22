@@ -2,12 +2,13 @@ import { Hono, type Context } from "hono";
 import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
 import { isAdmin } from "../lib/admin";
-import { deleteWork, DEPARTED } from "../lib/works";
+import { deletingWork, DEPARTED } from "../lib/works";
 import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId } from "../lib/ids";
 import { countBody, countChars, normalizeContent } from "../lib/text";
 import { type Heading, HEADINGS, listVisibleWorks, VISIBLE_WORK } from "./public";
+import { waitingReports } from "./admin";
 
 /** 世界で最も早く日付が変わるタイムゾーン。これより先の日付は誰にとっても未来 */
 const EARLIEST_TZ = "Etc/GMT-14";
@@ -96,13 +97,18 @@ async function getProfile(db: D1Database, userId: string) {
 
 meRoutes.get("/", async (c) => {
   const userId = uid(c);
-  const [user, profile] = await Promise.all([
+  const admin = isAdmin(c.env, c.get("viewer"));
+  const [user, profile, unread, waiting] = await Promise.all([
     c.env.DB.prepare(`SELECT id, email FROM "user" WHERE id = ?`).bind(userId).first<{ id: string; email: string }>(),
     getProfile(c.env.DB, userId),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM notices WHERE user_id = ? AND read_at IS NULL`).bind(userId).first<{ n: number }>(),
+    admin ? waitingReports(c.env.DB) : 0,
   ]);
   return c.json({
     user,
-    ...(isAdmin(c.env, c.get("viewer")) ? { admin: true } : {}),
+    /** まだ読んでいない、運営からのお知らせの数 */
+    unread: unread!.n,
+    ...(admin ? { admin: true, waiting } : {}),
     profile: profile && {
       handle: profile.handle,
       display_name: profile.display_name,
@@ -111,6 +117,22 @@ meRoutes.get("/", async (c) => {
       default_direction: profile.default_direction,
     },
   });
+});
+
+/** 運営からのお知らせ。新しい順 */
+meRoutes.get("/notices", async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT id, kind, title, message, created_at, read_at FROM notices WHERE user_id = ? ORDER BY created_at DESC, id LIMIT 100`)
+    .bind(uid(c))
+    .all();
+  return c.json({ notices: results });
+});
+
+/** 見せた分（until まで）を読んだことにする */
+meRoutes.put("/notices/read", async (c) => {
+  const until = (await readJson(c))?.until;
+  if (typeof until !== "string") return badRequest(c, "invalid_until");
+  await c.env.DB.prepare(`UPDATE notices SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND created_at <= ?`).bind(new Date().toISOString(), uid(c), until).run();
+  return c.body(null, 204);
 });
 
 const handleHash = async (handle: string) =>
@@ -132,9 +154,10 @@ meRoutes.delete("/", async (c) => {
     ...(profile ? [db.prepare(`INSERT INTO retired_handles (handle_hash) VALUES (?) ON CONFLICT DO NOTHING`).bind(await handleHash(profile.handle))] : []),
     // 書き直す前の文は、書き手が戻すためのものなので残さない
     ...["part_versions", "part_tombstones"].map((t) => del(`DELETE FROM ${t} WHERE ${mine}`)),
-    db.prepare(`UPDATE works SET user_id = ? WHERE user_id = ?`).bind(DEPARTED, userId),
+    db.prepare(`UPDATE works SET user_id = ?, departed_at = ? WHERE user_id = ?`).bind(DEPARTED, new Date().toISOString(), userId),
     del(`DELETE FROM cheers WHERE user_id = ?`),
     del(`UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?`),
+    del(`DELETE FROM notices WHERE user_id = ?`),
     del(`DELETE FROM legacy_drafts WHERE user_id = ?`),
     del(`DELETE FROM profiles WHERE user_id = ?`),
     del(`DELETE FROM session WHERE "userId" = ?`),
@@ -376,7 +399,7 @@ meRoutes.delete("/works/:id", async (c) => {
   const db = c.env.DB;
   const work = await ownWork(db, uid(c), c.req.param("id"));
   if (!work) return notFound(c);
-  await deleteWork(db, work.id);
+  await db.batch(deletingWork(db, work.id));
   return c.body(null, 204);
 });
 

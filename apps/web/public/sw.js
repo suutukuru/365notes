@@ -9,7 +9,7 @@ const NAV_WAIT_MS = 4000;
 /** 作品ごと・日ごとの画面は、仮の番号で一つだけ控え、開くときに本当の番号へ置きかえる */
 const W = "TPLWORK0";
 const D = "TPLDAY0";
-const PAGES = ["/", "/works", "/works/new", "/me", "/settings", "/discover", "/about", "/help", "/terms", "/privacy", "/contact", `/w/${W}`, `/w/${W}/edit`, `/w/${W}/toc`, `/w/${W}/${D}`];
+const PAGES = ["/", "/works", "/works/new", "/me", "/notices", "/settings", "/discover", "/about", "/help", "/terms", "/privacy", "/contact", `/w/${W}`, `/w/${W}/edit`, `/w/${W}/toc`, `/w/${W}/${D}`];
 
 const assetsOf = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+?\.(?:js|css)/g) ?? [])];
 

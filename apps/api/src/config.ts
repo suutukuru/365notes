@@ -19,6 +19,8 @@ export const CONFIG = {
   maxRestoreParts: 60,
   /** 通報：添える言葉の長さと、1人が一日に送れる数 */
   maxReportNoteChars: 400,
+  /** 運営から書き手へのひとこと */
+  maxNoticeChars: 400,
   maxReportsPerDay: 20,
   /** みんなの本棚：1回に返す件数 */
   shelfLimit: 30,
