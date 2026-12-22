@@ -10,8 +10,3 @@ export function countChars(s: string): number {
 export function normalizeContent(s: string): string {
   return s.replace(/\r\n?/g, "\n").trimEnd();
 }
-
-export function excerpt(s: string, n: number): string {
-  const chars = Array.from(s);
-  return chars.length <= n ? s : chars.slice(0, n).join("") + "…";
-}

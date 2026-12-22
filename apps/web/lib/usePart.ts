@@ -1,0 +1,438 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, ApiError, type OwnPart } from "./api";
+import { CONFIG } from "./config";
+import { clearLocal, clearLocalIf, dirtyPages, loadLocal, saveLocal } from "./draftStore";
+
+/**
+ * 第N日の頁の保存。書いた文字はそのまま手元の文として残る。
+ * 読者に見えるのは「出した」ときの写しだけなので、自動保存が読者に見えることはない。
+ *
+ * 保存は二層：
+ *   1. 入力のたびに端末へ退避（localStorage）   … 通信できなくても、閉じても消えない
+ *   2. 入力が止まったらサーバへ（PUT parts/N）   … 版番号（revision）が一致するときだけ
+ * 頁を空にして書き終えたら白紙に戻す（出してある日は、空の文として残す）。
+ *
+ * 約束：
+ * - 通信はすべて頁ごとに一本の列に並べて順に実行する。
+ * - 端末どうしの競合は版番号で検出し、時刻では判断しない。中身が同じなら黙って版を取り込む。
+ * - 外から textarea の値を書き換えるのは、読み込み・競合の解決のときだけ。
+ */
+
+export type SaveStatus = "loading" | "clean" | "local" | "saving" | "saved" | "offline" | "conflict" | "error";
+
+export interface Side {
+  label: string;
+  text: string;
+}
+
+export interface PartConflict {
+  mine: Side;
+  theirs: Side;
+  part: OwnPart | null;
+}
+
+export const STATUS_LABEL: Record<SaveStatus, string> = {
+  loading: "",
+  clean: "",
+  local: "この端末に保存",
+  saving: "保存しています",
+  saved: "保存しました",
+  offline: "この端末に保存（オフライン）",
+  conflict: "別の端末で書かれています",
+  error: "保存できませんでした",
+};
+
+type Neighbors = { prev: number | null; next: number | null };
+type Loaded = Neighbors & { part: OwnPart | null };
+type Mine = { text: string; baseRevision: number };
+
+/**
+ * 通信の列は頁ごとに一本（画面の部品ではなくモジュールに持つ）。
+ * 頁をめくってすぐ戻ったとき、閉じた頁の保存が終わってから新しい頁が読み込むようにする。
+ */
+const queues = new Map<string, Promise<unknown>>();
+/** いま開いている頁（送り直しは、開いている頁には手を出さない） */
+const openPages = new Set<string>();
+
+function enqueueOn<T>(qkey: string, op: () => Promise<T>): Promise<T | undefined> {
+  const prev = queues.get(qkey) ?? Promise.resolve();
+  const p = prev.then(op, op);
+  const tail = p.catch(() => undefined);
+  queues.set(qkey, tail);
+  void tail.then(() => queues.get(qkey) === tail && queues.delete(qkey));
+  return tail;
+}
+
+/**
+ * 送れないまま閉じた頁を送り直す（アプリを開いたとき・オンラインに戻ったとき・ログアウトの前）。
+ * 食い違いがあれば端末に残し、その頁を開いたときに選んでもらう。まだ残っている頁の数を返す
+ */
+export async function sendLeftovers(userId: string): Promise<number> {
+  await Promise.all(
+    dirtyPages(userId).map((page) =>
+      enqueueOn(`${userId}:${page}`, async () => {
+        const local = loadLocal(userId, page);
+        if (openPages.has(`${userId}:${page}`) || !local?.dirty || !local.content.trim()) return;
+        const [workId, day] = page.split(":");
+        await api("PUT", `/api/me/works/${workId}/parts/${day}`, { content: local.content, base_revision: local.baseRevision });
+        clearLocalIf(userId, page, local.content);
+      }),
+    ),
+  );
+  return dirtyPages(userId).length;
+}
+
+export function usePart({ userId, workId, day }: { userId: string; workId: string; day: number }) {
+  const page = `${workId}:${day}`;
+  const url = `/api/me/works/${workId}/parts/${day}`;
+  const [text, setText] = useState("");
+  const [part, setPart] = useState<OwnPart | null>(null);
+  const [status, setStatus] = useState<SaveStatus>("loading");
+  const [conflict, setConflict] = useState<PartConflict | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [neighbors, setNeighbors] = useState<Neighbors>({ prev: null, next: null });
+
+  /** 非同期処理から常に最新を読むための値 */
+  const s = useRef({
+    text: "",
+    baseRevision: 0,
+    dirty: false,
+    blocked: true, // 突き合わせ前・競合中はサーバへ送らない
+    part: null as OwnPart | null,
+    loaded: false,
+  });
+  const qkey = `${userId}:${page}`;
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const localTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const enqueue = useCallback(
+    <T,>(op: () => Promise<T>) => enqueueOn(qkey, op),
+    [qkey],
+  );
+  /** 保存の予約（reconcile から呼ぶため、後で定義する scheduleSave を指す） */
+  const scheduleRef = useRef<(ms?: number) => void>(() => {});
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryDelay = useRef(2000);
+  const alive = useRef(true);
+
+  // ------------------------------------------------------------ 端末への退避
+  const persistLocalNow = useCallback(() => {
+    if (localTimer.current) {
+      clearTimeout(localTimer.current);
+      localTimer.current = null;
+    }
+    const v = s.current;
+    if (!v.dirty) return;
+    saveLocal(userId, page, {
+      content: v.text,
+      baseRevision: v.baseRevision,
+      dirty: true,
+      savedAt: Date.now(),
+    });
+  }, [userId, page]);
+
+  const persistLocalSoon = useCallback(() => {
+    if (localTimer.current) return;
+    localTimer.current = setTimeout(persistLocalNow, 150);
+  }, [persistLocalNow]);
+
+  const setPartBoth = (p: OwnPart | null) => {
+    s.current.part = p;
+    setPart(p);
+  };
+
+  // ------------------------------------------------------------ 突き合わせ
+  /** サーバの状態と、手元の未送信の原稿（mine）を一つにする。読み込み・409 のときに使う */
+  const reconcile = useCallback(
+    (server: OwnPart | null, mine: Mine | null) => {
+      const v = s.current;
+      setPartBoth(server);
+      const rev = server?.revision ?? 0;
+
+      const adopt = (t: string, dirty: boolean) => {
+        Object.assign(v, { text: t, baseRevision: rev, dirty, blocked: false });
+        setText(t);
+        setConflict(null);
+        if (dirty) {
+          persistLocalNow();
+          setStatus("local");
+          scheduleRef.current(300);
+        } else {
+          clearLocal(userId, page);
+          setStatus(server ? "saved" : "clean");
+        }
+      };
+
+      // サーバは末尾の空白・改行を落として持つ。その違いだけなら、画面の文はそのままにする（書いている途中の空行を消さない）
+      const same = (t: string) => (server ? server.content === t.trimEnd() : !t.trim());
+      if (!mine) return adopt(same(v.text) ? v.text : (server?.content ?? ""), false);
+      if (same(mine.text)) return adopt(mine.text, false);
+      // 手元の原稿が、いまのサーバの版を前提に書かれている（未送信なだけ）
+      if (mine.baseRevision === rev) return adopt(mine.text, true);
+      Object.assign(v, { ...mine, dirty: true, blocked: true });
+      setText(mine.text);
+      setConflict({
+        mine: { label: "この端末で書いた文", text: mine.text },
+        theirs: server ? { label: "別の端末で書かれた文", text: server.content } : { label: "別の端末で消された（白紙）", text: "" },
+        part: server,
+      });
+      setStatus("conflict");
+    },
+    [userId, page, persistLocalNow],
+  );
+
+  // ------------------------------------------------------------ 読み込み
+  const load = useCallback(
+    () =>
+      enqueue(async () => {
+        const v = s.current;
+        let data: Loaded;
+        try {
+          data = await api<Loaded>("GET", url);
+        } catch {
+          // オフライン：端末の退避があれば書き続けられる。基準の版が分からないので送らない
+          // （もう書きはじめていれば、画面の文のほうが新しいので触らない）
+          if (!v.loaded && !v.dirty) {
+            const local = loadLocal(userId, page);
+            Object.assign(v, local ? { text: local.content, baseRevision: local.baseRevision, dirty: local.dirty } : {});
+            setText(v.text);
+          }
+          v.blocked = true;
+          setStatus("offline");
+          // 通信の失敗が一時的なこともあるので、間をあけて読み直す
+          if (alive.current) {
+            if (retryTimer.current) clearTimeout(retryTimer.current);
+            retryTimer.current = setTimeout(() => alive.current && void load(), retryDelay.current);
+            retryDelay.current = Math.min(retryDelay.current * 2, 30000);
+          }
+          return;
+        }
+        retryDelay.current = 2000;
+        setNeighbors({ prev: data.prev, next: data.next });
+        let mine: Mine | null = null;
+        if (v.dirty) mine = { text: v.text, baseRevision: v.baseRevision };
+        else {
+          const local = loadLocal(userId, page);
+          if (local?.dirty) mine = { text: local.content, baseRevision: local.baseRevision };
+        }
+        v.loaded = true;
+        reconcile(data.part, mine);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [enqueue, page, userId, reconcile],
+  );
+
+  useEffect(() => {
+    alive.current = true;
+    openPages.add(qkey);
+    void load();
+    return () => {
+      alive.current = false;
+      openPages.delete(qkey);
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ------------------------------------------------------------ サーバへ保存
+  const save = useCallback(
+    /** final：完了・頁を離れるとき。頁を空にしたときに文を消すのはこのときだけ（全選択して消した直後に消えないように） */
+    (opts: { keepalive?: boolean; final?: boolean } = {}) =>
+      enqueue(async () => {
+        const v = s.current;
+        if (v.blocked || !v.dirty) return;
+        const sent = v.text;
+        const init = opts.keepalive ? { keepalive: true } : undefined;
+        const emptying = !sent.trim();
+        if (emptying && !opts.final) {
+          setStatus("local");
+          return;
+        }
+        setStatus("saving");
+        try {
+          if (emptying && !v.part?.released) {
+            // 頁を空にした：その版の文を消して白紙に戻す
+            if (v.baseRevision > 0) await api("DELETE", `${url}?revision=${v.baseRevision}`, undefined, init);
+            v.baseRevision = 0;
+            setPartBoth(null);
+          } else {
+            const r = await api<{ part: OwnPart }>("PUT", url, { content: emptying ? "" : sent, base_revision: v.baseRevision }, init);
+            v.baseRevision = r.part.revision;
+            setPartBoth(r.part);
+          }
+          retryDelay.current = 2000;
+          if (v.text === sent) {
+            v.dirty = false;
+            // 同じ日を別に開き直していれば、そちらの退避を消さない
+            clearLocalIf(userId, page, sent);
+            setStatus(v.part ? "saved" : "clean");
+          } else {
+            setStatus("local");
+            persistLocalNow();
+          }
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) {
+            reconcile((e.body as { part: OwnPart | null }).part, { text: v.text, baseRevision: v.baseRevision });
+          } else if (e instanceof ApiError && e.status === 400) {
+            setStatus("error");
+            setNotice(e.code === "too_long" ? `${CONFIG.maxEntryChars.toLocaleString()}字までです` : "保存できない内容です");
+          } else {
+            setStatus("offline");
+            // 一時的な失敗なら、間をあけて送り直す（頁を離れたあとは sendLeftovers が引き受ける）
+            if (alive.current) {
+              if (retryTimer.current) clearTimeout(retryTimer.current);
+              retryTimer.current = setTimeout(() => alive.current && void save(opts.final ? { final: true } : {}), retryDelay.current);
+              retryDelay.current = Math.min(retryDelay.current * 2, 30000);
+            }
+          }
+        }
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [enqueue, page, userId, reconcile, persistLocalNow],
+  );
+
+  const scheduleSave = useCallback(
+    (ms: number = CONFIG.draftDebounceMs) => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        saveTimer.current = null;
+        void save();
+      }, ms);
+    },
+    [save],
+  );
+  scheduleRef.current = scheduleSave;
+
+  /** すぐに保存する（頁をめくる・閉じるとき） */
+  const flush = useCallback(
+    (keepalive = false) => {
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      persistLocalNow();
+      if (s.current.dirty && !s.current.blocked) void save({ keepalive, final: true });
+    },
+    [persistLocalNow, save],
+  );
+
+  // 画面に戻った・オンラインに戻った：未送信なら送り、そうでなければ最新を読み直す。離れるときは送る
+  const conflictOpen = useRef(false);
+  conflictOpen.current = conflict !== null;
+  useEffect(() => {
+    const resume = () => {
+      if (conflictOpen.current) return;
+      const v = s.current;
+      if (v.blocked || !v.dirty) void load();
+      else void save();
+    };
+    const onVis = () => (document.visibilityState === "visible" ? resume() : flush(true));
+    const onHide = () => flush(true);
+    window.addEventListener("online", resume);
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVis);
+      flush(true);
+    };
+  }, [load, save, flush]);
+
+  // ------------------------------------------------------------ 操作
+  const onInput = useCallback(
+    (value: string) => {
+      setText(value);
+      setNotice(null);
+      const v = s.current;
+      v.text = value;
+      v.dirty = true;
+      persistLocalSoon();
+      if (!v.blocked) {
+        setStatus("local");
+        scheduleSave();
+      }
+    },
+    [persistLocalSoon, scheduleSave],
+  );
+
+  /**
+   * 出す（release）・ひっこめる（withdraw）。
+   * 出すのは、いま画面にある文がサーバに保存されたことを確かめてから。成功したら true
+   */
+  const setReleased = useCallback(
+    async (released: boolean): Promise<boolean> => {
+      flush();
+      const ok = await enqueue(async () => {
+        const v = s.current;
+        if (released && (v.blocked || v.dirty || !v.part)) {
+          setNotice("保存できてから、もう一度お試しください");
+          return false;
+        }
+        try {
+          const r = released
+            ? await api<{ part: OwnPart }>("POST", `${url}/release`, { revision: v.baseRevision })
+            : await api<{ part: OwnPart | null }>("DELETE", `${url}/release`);
+          const mine = v.dirty ? { text: v.text, baseRevision: v.baseRevision } : null;
+          if (r.part?.revision === v.baseRevision) setPartBoth(r.part);
+          else if (!r.part && v.part?.content === "") {
+            // 空にしてあった日をひっこめた：白紙に戻る。押したあとに書いた分は、新しい頁として続ける
+            reconcile(null, mine && { ...mine, baseRevision: 0 });
+          }
+          // 別の端末で書き直されていた：版だけ進めると次の保存で上書きしてしまうので、突き合わせる
+          else reconcile(r.part, mine);
+          setNotice(null);
+          return true;
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) {
+            // 別の端末で書き直されていた：最新の文を見せて、出すかどうかを選び直してもらう
+            reconcile((e.body as { part: OwnPart | null }).part, v.dirty ? { text: v.text, baseRevision: v.baseRevision } : null);
+            setNotice("別の端末で書き直されていました。確かめてから、もう一度出してください");
+          } else setNotice(released ? "出せませんでした" : "ひっこめられませんでした");
+          return false;
+        }
+      });
+      return ok === true;
+    },
+    [enqueue, flush, url, reconcile],
+  );
+
+  /** 競合の解決：mine = この端末の文を残す（サーバの最新版の上に送り直す） */
+  const resolve = useCallback(
+    (keep: "mine" | "theirs") => {
+      const c = conflictOpen.current ? conflict : null;
+      if (!c) return;
+      const v = s.current;
+      const rev = c.part?.revision ?? 0;
+      const pick = keep === "mine" ? c.mine : c.theirs;
+      Object.assign(v, { text: pick.text, baseRevision: rev, blocked: false, dirty: keep === "mine" });
+      setText(pick.text);
+      setConflict(null);
+      if (keep === "mine") {
+        persistLocalNow();
+        setStatus("local");
+        scheduleSave(0);
+      } else {
+        clearLocal(userId, page);
+        setStatus(c.part ? "saved" : "clean");
+      }
+    },
+    [conflict, persistLocalNow, scheduleSave, userId, page],
+  );
+
+  return {
+    text,
+    part,
+    status,
+    notice,
+    conflict,
+    neighbors,
+    loaded: status !== "loading",
+    onInput,
+    setReleased,
+    resolve,
+    flush,
+  };
+}

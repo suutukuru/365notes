@@ -1,17 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { api } from "@/lib/api";
-import { addDays, dayOfYear, daysOfYear, kanjiMonthDay, kanjiYear, weekday } from "@/lib/dates";
-import type { Direction } from "@/lib/config";
+import Link from "next/link";
+import { api, type OwnWork } from "@/lib/api";
+import { CONFIG } from "@/lib/config";
+import { addDays, dayLabel, kanjiMonthDay, monthDay, weekday } from "@/lib/dates";
+import { coverColor, workTitle } from "@/lib/works";
 
 /** 書いた頁の頭（本人のものだけ。サーバが本人にだけ返す） */
-interface Glimpse {
-  date: string;
-  text: string;
-  writing_direction: Direction;
-}
-type Sheet = { date: string; text: string; direction: Direction };
+type Sheet = { day: number; text: string };
 
 const MAX_SHEETS = 9; // これより多いと一枚が速すぎて、文字がちらっとも見えない
 const COVER_MS = 620; // 表紙が開く
@@ -19,69 +16,71 @@ const FLIP_MS = 420; // 一枚がめくれる
 const FADE_MS = 220; // 本物の頁へ溶ける
 const WAIT_MS = 400; // さわってから文字を待つ上限。間に合わなければ日付だけでめくる
 
-let played = false; // アプリを開いたとき一度だけ（タブを行き来しても繰り返さない）
+const played = new Set<string>(); // 作品ごとに、アプリを開いたとき一度だけ（タブを行き来しても繰り返さない）
 
-export function shouldPlayOpening(): boolean {
-  return !played && typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export function shouldPlayOpening(workId: string): boolean {
+  return !played.has(workId) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** めくる枚数：元日は 0（表紙を開けばその頁）、年末に近いほど多い */
-export function sheetCount(today: string): number {
-  const passed = dayOfYear(today) - 1;
-  return Math.min(passed, 2 + Math.round((passed / 365) * (MAX_SHEETS - 2)));
+/** めくる枚数：第1日は 0（表紙を開けばその頁）、終わりに近いほど多い */
+export function sheetCount(today: number, days: number): number {
+  const passed = today - 1;
+  return Math.min(passed, 2 + Math.round((passed / days) * (MAX_SHEETS - 2)));
 }
 
-/** 書いた頁を優先して入れ、足りない分は元日から昨日までの日付で均等に埋める */
-export function buildSheets(today: string, glimpses: Glimpse[], fallback: Direction): Sheet[] {
-  const n = sheetCount(today);
-  const passed = dayOfYear(today) - 1;
-  const jan1 = `${today.slice(0, 4)}-01-01`;
-  const byDate = new Map<string, Sheet>();
+/** 書いた頁を優先して入れ、足りない分は第1日から前の日までで均等に埋める */
+export function buildSheets(today: number, days: number, glimpses: Sheet[]): Sheet[] {
+  const n = sheetCount(today, days);
+  const passed = today - 1;
+  const byDay = new Map<number, Sheet>();
   const g = Math.min(n, glimpses.length);
   for (let i = 0; i < g; i++) {
     const p = glimpses[Math.floor(((i + 1) * glimpses.length) / g) - 1]!;
-    byDate.set(p.date, { date: p.date, text: p.text, direction: p.writing_direction });
+    byDay.set(p.day, p);
   }
-  for (let i = 0; i < n && byDate.size < n; i++) {
+  for (let i = 0; i < n && byDay.size < n; i++) {
     let d = Math.floor((i * passed) / n);
-    while (byDate.has(addDays(jan1, d))) d = (d + 1) % passed;
-    const date = addDays(jan1, d);
-    byDate.set(date, { date, text: "", direction: fallback });
+    while (byDay.has(d + 1)) d = (d + 1) % passed;
+    byDay.set(d + 1, { day: d + 1, text: "" });
   }
-  return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  return [...byDay.values()].sort((a, b) => a.day - b.day);
 }
 
 /**
- * 閉じた本が置いてあり、さわると開く。元日から今日までの頁がめくれて、今日の頁で止まる。
+ * 閉じた本が置いてあり、さわると開く。第1日から今日までの頁がめくれて、今日の頁で止まる。
  * めくれている途中でもう一度さわると飛ばせる。
  */
 export function BookOpening({
+  work,
   today: liveToday,
-  binding,
+  auto,
   onOpen,
   onDone,
 }: {
-  today: string;
-  binding: Direction;
-  /** 開きはじめたとき。閉じたまま日付が変わっていることもあるので、開く頁の日付を渡す */
-  onOpen: (date: string) => void;
+  work: OwnWork;
+  today: number;
+  /** さわるのを待たずに開く（棚から表紙をさわって来たとき） */
+  auto: boolean;
+  /** 開きはじめたとき。閉じたまま日付が変わっていることもあるので、開く日を渡す */
+  onOpen: (day: number) => void;
   onDone: () => void;
 }) {
-  const [opened, setOpened] = useState<{ date: string; sheets: Sheet[] } | null>(null);
+  const binding = work.writing_direction;
+  const [opened, setOpened] = useState<{ day: number; sheets: Sheet[] } | null>(null);
   const [touched, setTouched] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
-  const today = opened?.date ?? liveToday;
+  const today = opened?.day ?? liveToday;
   const sheets = opened?.sheets ?? null;
 
   // ちらっと見せる文字は、閉じているあいだに取っておく
-  const glimpses = useRef<Promise<Glimpse[]>>(Promise.resolve([]));
+  const glimpses = useRef<Promise<Sheet[]>>(Promise.resolve([]));
   useEffect(() => {
-    glimpses.current = api<{ pages: Glimpse[] }>("GET", `/api/me/glimpses/${liveToday}`)
+    glimpses.current = api<{ pages: Sheet[] }>("GET", `/api/me/works/${work.id}/glimpses/${liveToday}`)
       .then((r) => r.pages)
       .catch(() => []);
-  }, [liveToday]);
+  }, [work.id, liveToday]);
 
   const alive = useRef(true);
   useEffect(() => {
@@ -94,13 +93,20 @@ export function BookOpening({
   const open = async () => {
     if (touched) return onDone(); // 二度目は飛ばす
     setTouched(true);
-    played = true;
-    const date = liveToday;
-    onOpen(date);
-    const limit = new Promise<Glimpse[]>((r) => setTimeout(() => r([]), WAIT_MS));
+    played.add(work.id);
+    const day = liveToday;
+    onOpen(day);
+    const limit = new Promise<Sheet[]>((r) => setTimeout(() => r([]), WAIT_MS));
     const g = await Promise.race([glimpses.current, limit]);
-    if (alive.current) setOpened({ date, sheets: buildSheets(date, g, binding) });
+    if (alive.current) setOpened({ day, sheets: buildSheets(day, work.days, g) });
   };
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    if (!auto) return;
+    const t = setTimeout(() => void openRef.current(), 250); // 閉じた表紙がひと呼吸見えてから
+    return () => clearTimeout(t);
+  }, [auto]);
 
   // はじめと終わりはゆっくり、途中は速く。年末の9枚でも、開きはじめからめくり終わりまで 1.7 秒ほど
   const delays = useMemo(() => {
@@ -127,39 +133,52 @@ export function BookOpening({
   return (
     <div
       className={`opening opening--${binding} ${sheets ? "is-open" : ""} ${leaving ? "is-leaving" : ""}`}
-      style={{ "--cover-ms": `${COVER_MS}ms`, "--flip-ms": `${FLIP_MS}ms`, "--fade-ms": `${FADE_MS}ms` } as CSSProperties}
+      style={{ "--cover-ms": `${COVER_MS}ms`, "--flip-ms": `${FLIP_MS}ms`, "--fade-ms": `${FADE_MS}ms`,
+        "--c": coverColor(work.id),
+        // 本の厚み：書いた字数が文庫本一冊ぶんに近づくほど厚くなる
+        "--thick": `${(2 + 16 * Math.min(1, work.chars / CONFIG.bookChars)).toFixed(1)}px`,
+      } as CSSProperties}
       onClick={open}
     >
       <div className="opening__book" aria-hidden>
-        <SheetFace sheet={{ date: today, text: "", direction: binding }} />
-        {sheets?.map((s, i) => (
-          <SheetFace key={s.date} sheet={s} turning style={{ zIndex: n - i, animationDelay: `${delays[i]}ms` }} />
+        <div className="opening__block" />
+        <SheetFace work={work} sheet={{ day: today, text: "" }} />
+        {sheets?.map((p, i) => (
+          <SheetFace key={p.day} work={work} sheet={p} turning style={{ zIndex: n - i, animationDelay: `${delays[i]}ms` }} />
         ))}
         <div className="opening__cover" style={{ zIndex: n + 1 }}>
-          <span className="opening__label">{kanjiYear(Number(today.slice(0, 4)))}年</span>
+          <span className="opening__label">{workTitle(work)}</span>
         </div>
       </div>
+      {!auto && (
+        <Link href="/works" className={`opening__others ${touched ? "is-gone" : ""}`} onClick={(e) => e.stopPropagation()}>
+          作品をえらぶ
+        </Link>
+      )}
       {/* 画面のどこをさわっても開く。ボタンはキーボードと読み上げのため（押すと外側の onClick に届く） */}
-      <button type="button" className={`opening__hint ${touched ? "is-gone" : ""}`} aria-label={touched ? "演出を飛ばす" : undefined}>
+      <button type="button" className={`opening__hint ${touched || auto ? "is-gone" : ""}`} aria-label={touched ? "演出を飛ばす" : undefined}>
         本を開く
       </button>
     </div>
   );
 }
 
-function SheetFace({ sheet, turning, style }: { sheet: Sheet; turning?: boolean; style?: CSSProperties }) {
-  const vertical = sheet.direction === "vertical";
+function SheetFace({ work, sheet, turning, style }: { work: OwnWork; sheet: Sheet; turning?: boolean; style?: CSSProperties }) {
+  const vertical = work.writing_direction === "vertical";
+  const date = addDays(work.start_date, sheet.day - 1);
   return (
     <div className={`opening__sheet ${turning ? "is-turning" : ""}`} style={style}>
       <div className={`leaf ${vertical ? "leaf--vertical" : ""}`}>
         <div className="leaf__head">
-          <span className="leaf__date">{kanjiMonthDay(sheet.date)}</span>
-          <span className="leaf__sub">{weekday(sheet.date)}曜日</span>
+          <span className="leaf__date">{dayLabel(sheet.day)}</span>
+          <span className="leaf__sub">
+            {vertical ? kanjiMonthDay(date) : monthDay(date)}（{weekday(date)}）
+          </span>
         </div>
         <div className={`prose opening__text ${vertical ? "prose--vertical" : ""}`}>{sheet.text}</div>
       </div>
       <span className="opening__folio">
-        {dayOfYear(sheet.date)} ／ {daysOfYear(Number(sheet.date.slice(0, 4)))}
+        {sheet.day} ／ {work.days}
       </span>
     </div>
   );

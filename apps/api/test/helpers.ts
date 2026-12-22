@@ -1,4 +1,4 @@
-import { SELF } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 
 export const ORIGIN = "http://localhost:3000";
 
@@ -50,18 +50,22 @@ export async function newUser(handle?: string, opts: { profile?: boolean } = {})
   return { ...c, handle: h };
 }
 
-/** 綴じる（新規） */
-export async function commit(
-  c: Client,
-  date: string,
-  content: string,
-  extra: Record<string, unknown> = {},
-): Promise<Response> {
-  return c.req("PUT", `/api/me/entries/${date}`, {
-    content,
-    writing_direction: "horizontal",
-    base_revision: 0,
-    timezone: "Asia/Tokyo",
-    ...extra,
-  });
+export const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const tokyoToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+
+/**
+ * 作品をはじめて id を返す。started を渡すと、その日数だけ前に始めたことにする
+ * （年の初めに走らせても過去の日に書けるよう、DB を直接ずらす）
+ */
+export async function newWork(c: Client, body: Record<string, unknown> = {}, started = 30): Promise<string> {
+  const r = await c.req("POST", "/api/me/works", { title: "題", period: "from_today", ...body });
+  if (r.status !== 201) throw new Error(`work failed: ${r.status} ${await r.text()}`);
+  const { work } = await r.json<any>();
+  await env.DB.prepare("UPDATE works SET start_date = ? WHERE id = ?").bind(addDays(work.start_date, -started), work.id).run();
+  return work.id;
 }
+
+export const write = (c: Client, id: string, day: number, content: string, base = 0) =>
+  c.req("PUT", `/api/me/works/${id}/parts/${day}`, { content, base_revision: base });
+export const release = (c: Client, id: string, day: number, revision = 1) => c.req("POST", `/api/me/works/${id}/parts/${day}/release`, { revision });
+export const publish = (c: Client, id: string, visibility = "public") => c.req("PATCH", `/api/me/works/${id}`, { visibility });

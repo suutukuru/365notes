@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, ApiError, type Profile } from "./api";
 import { clearAllLocal } from "./draftStore";
+import { sendLeftovers } from "./usePart";
 
 interface SessionState {
   status: "loading" | "anonymous" | "authenticated";
@@ -52,6 +53,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // 送れないまま残っている文があれば送り直す
+  useEffect(() => {
+    if (!userId) return;
+    const send = () => void sendLeftovers(userId);
+    send();
+    window.addEventListener("online", send);
+    return () => window.removeEventListener("online", send);
+  }, [userId]);
 
   return <Ctx.Provider value={{ status, userId, profile, refresh, signOut }}>{children}</Ctx.Provider>;
 }

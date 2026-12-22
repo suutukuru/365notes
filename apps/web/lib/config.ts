@@ -6,8 +6,8 @@ export const CONFIG = {
   maxEntryChars: 20_000,
   /** 入力が止まってから下書きをサーバへ送るまで */
   draftDebounceMs: 1500,
-  /** 入力中に周囲の UI を薄くし、止まってから戻すまで */
-  focusFadeMs: 1400,
+  /** 文庫本一冊のおよその字数（積み上がりの目安） */
+  bookChars: 100_000,
   /** #7 ページ送りのアニメーション時間 */
   pageTurnMs: 320,
 } as const;

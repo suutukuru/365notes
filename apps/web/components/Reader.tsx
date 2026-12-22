@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CONFIG, type Direction } from "@/lib/config";
-import { kanjiNumber } from "@/lib/dates";
 import { pageOfOffset, paginate } from "@/lib/paginate";
 
 /**
  * 読書画面：1画面1ページ。実測でページを分け、縦書きは右から左へ（和書と同じ）めくる。
- * 最後のページの次に「奥付」（colophon）を置く。
+ * 本文を読み終えてさらにめくると onEdge を呼ぶ（次の日へ）。続きがまだない日は、最後に奥付（colophon）を置く。
  */
 export function Reader({
   content,
@@ -15,14 +14,21 @@ export function Reader({
   heading,
   colophon,
   topBar,
+  enter = "first",
+  onEdge,
+  folio,
 }: {
   content: string;
   direction: Direction;
-  /** 1ページ目の見出し（日付など） */
+  /** 1ページ目の見出し（日番号など） */
   heading: React.ReactNode;
-  /** 奥付 */
-  colophon: React.ReactNode;
+  /** 奥付。null なら置かない */
+  colophon: React.ReactNode | null;
   topBar?: React.ReactNode;
+  /** 前の日へ戻ってきたときは最後の頁から */
+  enter?: "first" | "last";
+  onEdge?: (delta: 1 | -1) => void;
+  folio?: React.ReactNode;
 }) {
   const vertical = direction === "vertical";
   const stageRef = useRef<HTMLDivElement>(null);
@@ -82,21 +88,28 @@ export function Reader({
   }, [measure]);
 
   const textPages = layout ? layout.breaks.length - 1 : 0;
-  const total = textPages + 1; // + 奥付
-  const isColophon = page >= textPages;
+  const total = textPages + (colophon ? 1 : 0);
+  const isColophon = !!colophon && !!layout && page >= textPages;
+  const entered = useRef(false);
+  useLayoutEffect(() => {
+    if (!layout || entered.current) return;
+    entered.current = true;
+    if (enter === "last") {
+      setPage(textPages - 1);
+      anchorRef.current = layout.breaks[textPages - 1] ?? 0;
+    }
+  }, [layout, enter, textPages]);
 
   const go = useCallback(
     (delta: 1 | -1) => {
-      setPage((p) => {
-        const n = Math.min(total - 1, Math.max(0, p + delta));
-        if (n !== p) {
-          setTurn(delta > 0 ? "next" : "prev");
-          if (layout) anchorRef.current = layout.breaks[Math.min(n, layout.breaks.length - 1)] ?? 0;
-        }
-        return n;
-      });
+      if (!layout) return;
+      const n = page + delta;
+      if (n < 0 || n >= total) return onEdge?.(delta);
+      setTurn(delta > 0 ? "next" : "prev");
+      anchorRef.current = layout.breaks[Math.min(n, layout.breaks.length - 1)] ?? 0;
+      setPage(n);
     },
-    [total, layout],
+    [total, layout, page, onEdge],
   );
 
   // キーボード：縦書きは ← が次、横書きは → が次
@@ -141,9 +154,6 @@ export function Reader({
     if (!layout || isColophon) return "";
     return content.slice(layout.breaks[page], layout.breaks[page + 1]);
   }, [layout, page, content, isColophon]);
-
-  const pageNumber = vertical ? kanjiNumber(page + 1) : String(page + 1);
-  const totalNumber = vertical ? kanjiNumber(total) : String(total);
 
   return (
     <div className={`reader ${vertical ? "reader--vertical" : "reader--horizontal"}`}>
@@ -196,8 +206,12 @@ export function Reader({
       </div>
       <div className="reader__foot" aria-live="polite">
         <span className="reader__folio">
-          {pageNumber}
-          <span className="faint"> ／ {totalNumber}</span>
+          {folio}
+          {textPages > 1 && !isColophon && (
+            <span className="faint">
+              （{page + 1}／{textPages}）
+            </span>
+          )}
         </span>
       </div>
     </div>

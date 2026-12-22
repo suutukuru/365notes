@@ -5,24 +5,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Masthead";
 import { bookShowsBlank, setBookShowsBlank } from "@/components/MyBook";
-import { Shelf, type ShelfBook } from "@/components/Shelf";
 import { api, ApiError, browserTimeZone } from "@/lib/api";
 import type { Direction } from "@/lib/config";
 import { useSession } from "@/lib/session";
+import { sendLeftovers } from "@/lib/usePart";
 
 export default function MePage() {
-  const { status, profile, refresh, signOut } = useSession();
+  const { status, userId, profile, refresh, signOut } = useSession();
+  const [unsent, setUnsent] = useState(0);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [books, setBooks] = useState<ShelfBook[] | null>(null);
 
   useEffect(() => {
     if (status === "anonymous") router.replace("/login");
   }, [status, router]);
-
-  useEffect(() => {
-    if (profile) api<{ books: ShelfBook[] }>("GET", "/api/me/books").then((r) => setBooks(r.books)).catch(() => setBooks([]));
-  }, [profile]);
 
   if (status !== "authenticated") return <div className="loading">ひらいています</div>;
 
@@ -54,20 +50,17 @@ export default function MePage() {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginTop: "1.2rem" }}>
           <button className="btn btn--ghost" onClick={() => setEditing(true)}>
-            表紙を書き直す
+            名前を書き直す
           </button>
           <Link className="btn btn--ghost" href={`/@${profile.handle}`}>
             公開ページを見る
           </Link>
         </div>
 
-        <h2 className="section-title">本棚</h2>
-        {books && <Shelf books={books} hrefFor={(y) => `/book/${y}`} />}
-
         <h2 className="section-title">設定</h2>
         <dl className="panel settings">
           <div className="settings__row">
-            <dt>本の向き</dt>
+            <dt>新しい作品の向き</dt>
             <dd>{profile.default_direction === "vertical" ? "縦書き" : "横書き"}</dd>
           </div>
           <div className="settings__row">
@@ -85,12 +78,18 @@ export default function MePage() {
           className="text-btn"
           style={{ marginTop: "1.6rem" }}
           onClick={async () => {
+            // 離れると端末の退避は消える。まだ送れていない文があれば、先に送り、だめなら確かめる
+            if (!unsent && userId) {
+              const left = await sendLeftovers(userId);
+              if (left > 0) return setUnsent(left);
+            }
             await signOut();
             router.replace("/");
           }}
         >
-          この端末から離れる
+          {unsent ? "それでも離れる（送れていない文は消えます）" : "この端末から離れる"}
         </button>
+        {unsent > 0 && <p className="error">まだ保存できていない頁が{unsent}日ぶん、この端末に残っています。通信できるところで開き直すと保存されます。</p>}
       </main>
     </Shell>
   );
@@ -137,8 +136,8 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
   return (
     <form onSubmit={submit} style={{ marginTop: "0.8rem" }}>
       <section className="greeting">
-        <h1 className="greeting__date">{isNew ? "本の表紙をつくる" : "表紙を書き直す"}</h1>
-        {isNew && <p className="greeting__sub">あなたの本の、名前と住所です。</p>}
+        <h1 className="greeting__date">{isNew ? "書き手の名前" : "名前を書き直す"}</h1>
+        {isNew && <p className="greeting__sub">作品に添える名前です。</p>}
       </section>
       {isNew && (
         <label className="field">
@@ -152,7 +151,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
             spellCheck={false}
             placeholder="yuki_no_hi"
           />
-          <span className="field__hint">本の住所になります（365notes/@{handle || "…"}）。あとから変えられません。</span>
+          <span className="field__hint">あなたのページの住所になります（365notes/@{handle || "…"}）。あとから変えられません。</span>
         </label>
       )}
       <label className="field">
@@ -165,7 +164,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
         <textarea className="field__input" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} />
       </label>
       <div className="field">
-        <span className="field__label">本の向き</span>
+        <span className="field__label">新しい作品の文字の向き</span>
         <div className="segmented" role="group">
           <button type="button" aria-pressed={dir === "horizontal"} onClick={() => setDir("horizontal")}>
             横書き
@@ -174,7 +173,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
             縦書き
           </button>
         </div>
-        <span className="field__hint">縦書きの本は、和書と同じく右から左へめくります。文字の向きは一日ごとにも変えられます。</span>
+        <span className="field__hint">縦書きの本は、和書と同じく右から左へめくります。作品ごとに変えられます。</span>
       </div>
       {error && <p className="error">{error}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "2rem" }}>

@@ -1,13 +1,14 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
-import { isValidDate, isValidTimeZone, isValidYear, localDate, yearOf } from "../lib/dates";
+import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
+import { badRequest, notFound, readJson } from "../lib/http";
+import { newId } from "../lib/ids";
+import { countChars, normalizeContent } from "../lib/text";
+import { listVisibleWorks, VISIBLE_WORK } from "./public";
 
 /** 世界で最も早く日付が変わるタイムゾーン。これより先の日付は誰にとっても未来 */
 const EARLIEST_TZ = "Etc/GMT-14";
-import { badRequest, notFound, readJson } from "../lib/http";
-import { newId, randomUnit } from "../lib/ids";
-import { countChars, normalizeContent } from "../lib/text";
 
 type Direction = "vertical" | "horizontal";
 type Visibility = "public" | "private";
@@ -21,24 +22,26 @@ interface ProfileRow {
   default_direction: Direction;
 }
 
-interface EntryRow {
-  entry_date: string;
-  content: string;
-  char_count: number;
-  visibility: Visibility;
+interface WorkRow {
+  id: string;
+  title: string;
+  synopsis: string;
+  start_date: string;
+  days: number;
   writing_direction: Direction;
-  revision: number;
-  created_at: string;
-  recorded_date: string;
-  updated_at: string;
+  visibility: Visibility;
+  written: number;
+  chars: number;
+  released: number;
+  cheers: number;
 }
 
-interface DraftRow {
-  entry_date: string;
+interface PartRow {
+  day: number;
   content: string;
-  writing_direction: Direction;
-  base_revision: number;
-  draft_revision: number;
+  char_count: number;
+  revision: number;
+  released_content: string | null;
   updated_at: string;
 }
 
@@ -46,29 +49,17 @@ const isDirection = (v: unknown): v is Direction => v === "vertical" || v === "h
 const isVisibility = (v: unknown): v is Visibility => v === "public" || v === "private";
 const isRevision = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
-function entryView(e: EntryRow) {
+function partView(p: PartRow) {
   return {
-    date: e.entry_date,
-    content: e.content,
-    char_count: e.char_count,
-    visibility: e.visibility,
-    writing_direction: e.writing_direction,
-    revision: e.revision,
-    created_at: e.created_at,
-    recorded_date: e.recorded_date,
-    late: e.recorded_date !== e.entry_date,
-    updated_at: e.updated_at,
-  };
-}
-
-function draftView(d: DraftRow) {
-  return {
-    date: d.entry_date,
-    content: d.content,
-    writing_direction: d.writing_direction,
-    base_revision: d.base_revision,
-    draft_revision: d.draft_revision,
-    updated_at: d.updated_at,
+    day: p.day,
+    content: p.content,
+    char_count: p.char_count,
+    revision: p.revision,
+    /** 読者に出してあるか */
+    released: p.released_content !== null,
+    /** 出したあとに書き直していて、読者に見えている文と違うか */
+    changed: p.released_content !== null && p.released_content !== p.content,
+    updated_at: p.updated_at,
   };
 }
 
@@ -175,339 +166,344 @@ meRoutes.use("*", async (c, next) => {
   await next();
 });
 
-/** 本棚：本（年）ごとの投稿数 */
-meRoutes.get("/books", async (c) => {
-  const { results } = await c.env.DB.prepare(
-    `SELECT b.year AS year,
-            COUNT(e.id) AS entries,
-            COALESCE(SUM(e.visibility = 'public'), 0) AS public_entries,
-            COALESCE(SUM(e.char_count), 0) AS chars
-       FROM books b LEFT JOIN entries e ON e.book_id = b.id
-      WHERE b.user_id = ?
-      GROUP BY b.year
-      ORDER BY b.year DESC`,
-  )
-    .bind(uid(c))
-    .all<{ year: number; entries: number; public_entries: number; chars: number }>();
-  return c.json({ books: results });
-});
+// ============================================================ 作品
 
-/** 自分の年間カレンダー：公開・非公開・下書きの日付 */
-meRoutes.get("/calendar/:year", async (c) => {
-  const year = Number(c.req.param("year"));
-  if (!isValidYear(year)) return badRequest(c, "invalid_year");
-  const userId = uid(c);
-  const from = `${year}-01-01`;
-  const to = `${year}-12-31`;
-  const [entries, drafts] = await c.env.DB.batch<{ entry_date: string; visibility?: Visibility }>([
-    c.env.DB.prepare(
-      `SELECT entry_date, visibility FROM entries
-        WHERE user_id = ? AND entry_date BETWEEN ? AND ? ORDER BY entry_date`,
-    ).bind(userId, from, to),
-    c.env.DB.prepare(
-      `SELECT entry_date FROM entry_drafts
-        WHERE user_id = ? AND entry_date BETWEEN ? AND ? ORDER BY entry_date`,
-    ).bind(userId, from, to),
-  ]);
-  return c.json({
-    year,
-    days: entries!.results.map((r) => ({ date: r.entry_date, visibility: r.visibility })),
-    drafts: drafts!.results.map((r) => r.entry_date),
-  });
-});
+const WORK_COLUMNS = `w.id, w.title, w.synopsis, w.start_date, w.days, w.writing_direction, w.visibility,
+  (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS written,
+  (SELECT COALESCE(SUM(p.char_count), 0) FROM parts p WHERE p.work_id = w.id) AS chars,
+  (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.released_content IS NOT NULL) AS released,
+  (SELECT COUNT(*) FROM cheers ch WHERE ch.work_id = w.id) AS cheers`;
 
-async function loadOwnEntry(db: D1Database, userId: string, date: string) {
-  return db
-    .prepare(
-      `SELECT entry_date, content, char_count, visibility, writing_direction, revision,
-              created_at, recorded_date, updated_at
-         FROM entries WHERE user_id = ? AND entry_date = ?`,
-    )
-    .bind(userId, date)
-    .first<EntryRow>();
+function ownWork(db: D1Database, userId: string, id: string) {
+  return db.prepare(`SELECT ${WORK_COLUMNS} FROM works w WHERE w.id = ? AND w.user_id = ?`).bind(id, userId).first<WorkRow>();
 }
 
-async function loadOwnDraft(db: D1Database, userId: string, date: string) {
-  return db
-    .prepare(
-      `SELECT entry_date, content, writing_direction, base_revision, draft_revision, updated_at
-         FROM entry_drafts WHERE user_id = ? AND entry_date = ?`,
-    )
-    .bind(userId, date)
-    .first<DraftRow>();
-}
-
-/**
- * 本を開く演出でちらっと見せる頁：その年の、date より前に書いた日から均等に最大12日。
- * 本人だけの情報（非公開も含む）。本文は頭だけを返す。
- */
-meRoutes.get("/glimpses/:date", async (c) => {
-  const date = c.req.param("date");
-  if (!isValidDate(date)) return badRequest(c, "invalid_date");
-  const { results } = await c.env.DB.prepare(
-    `WITH r AS (
-       SELECT entry_date, substr(content, 1, 160) AS text, writing_direction,
-              ROW_NUMBER() OVER (ORDER BY entry_date) AS i, COUNT(*) OVER () AS n
-         FROM entries WHERE user_id = ? AND entry_date >= ? AND entry_date < ?
-     )
-     SELECT entry_date AS date, text, writing_direction FROM r
-      WHERE n <= 12 OR (i * 12) / n <> ((i - 1) * 12) / n
-      ORDER BY entry_date`,
-  )
-    .bind(uid(c), `${yearOf(date)}-01-01`, date)
-    .all<{ date: string; text: string; writing_direction: Direction }>();
-  return c.json({ pages: results });
-});
-
-/** 自分の投稿（本文・下書き・前後） */
-meRoutes.get("/entries/:date", async (c) => {
-  const date = c.req.param("date");
-  if (!isValidDate(date)) return badRequest(c, "invalid_date");
-  const userId = uid(c);
-  const db = c.env.DB;
-  const [entry, draft, prev, next] = await Promise.all([
-    loadOwnEntry(db, userId, date),
-    loadOwnDraft(db, userId, date),
-    db.prepare(`SELECT entry_date FROM entries WHERE user_id = ? AND entry_date < ? ORDER BY entry_date DESC LIMIT 1`)
-      .bind(userId, date).first<{ entry_date: string }>(),
-    db.prepare(`SELECT entry_date FROM entries WHERE user_id = ? AND entry_date > ? ORDER BY entry_date ASC LIMIT 1`)
-      .bind(userId, date).first<{ entry_date: string }>(),
-  ]);
-  return c.json({
-    entry: entry && entryView(entry),
-    draft: draft && draftView(draft),
-    prev: prev?.entry_date ?? null,
-    next: next?.entry_date ?? null,
-  });
-});
-
-/** 未来の日付には書けない（旅行中などを考え、最も早いタイムゾーンを基準にする） */
-function isFuture(date: string): boolean {
-  return date > localDate(new Date(), EARLIEST_TZ);
-}
-
-function validateContent(raw: unknown): { content: string; chars: number } | string {
-  if (typeof raw !== "string") return "invalid_content";
-  if (raw.length > CONFIG.maxEntryCodeUnits) return "too_long";
-  const content = normalizeContent(raw);
-  const chars = countChars(content);
-  if (chars > CONFIG.maxEntryChars) return "too_long";
-  return { content, chars };
-}
-
-/**
- * 下書きの自動保存。
- * base_draft_revision が一致しないときは別端末で書かれているので 409 を返す（上書きしない）。
- */
-meRoutes.put("/drafts/:date", async (c) => {
-  const date = c.req.param("date");
-  if (!isValidDate(date)) return badRequest(c, "invalid_date");
-  const body = await readJson(c);
-  if (!body) return badRequest(c, "invalid_body");
-  const userId = uid(c);
-  if (isFuture(date)) return badRequest(c, "future_date");
-
-  const v = validateContent(body.content);
-  if (typeof v === "string") return badRequest(c, v);
-  const dir = body.writing_direction;
-  if (!isDirection(dir)) return badRequest(c, "invalid_direction");
-  const baseRev = body.base_revision;
-  const baseDraftRev = body.base_draft_revision;
-  if (!isRevision(baseRev) || !isRevision(baseDraftRev)) return badRequest(c, "invalid_revision");
-
-  const now = new Date().toISOString();
-  const db = c.env.DB;
-  const r =
-    baseDraftRev === 0
-      ? await db
-          .prepare(
-            `INSERT INTO entry_drafts (user_id, entry_date, content, writing_direction, base_revision, draft_revision, updated_at)
-             VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT DO NOTHING`,
-          )
-          .bind(userId, date, v.content, dir, baseRev, now)
-          .run()
-      : await db
-          .prepare(
-            `UPDATE entry_drafts
-                SET content = ?, writing_direction = ?, base_revision = ?, draft_revision = draft_revision + 1, updated_at = ?
-              WHERE user_id = ? AND entry_date = ? AND draft_revision = ?`,
-          )
-          .bind(v.content, dir, baseRev, now, userId, date, baseDraftRev)
-          .run();
-
-  if (r.meta.changes === 0) {
-    const [entry, draft] = await Promise.all([loadOwnEntry(db, userId, date), loadOwnDraft(db, userId, date)]);
-    return c.json({ error: "conflict", entry: entry && entryView(entry), draft: draft && draftView(draft) }, 409);
+/** 題とあらすじの検査。だめなら理由を返す */
+function workTexts(body: Record<string, unknown>): { title?: string; synopsis?: string } | string {
+  const out: { title?: string; synopsis?: string } = {};
+  if (body.title !== undefined) {
+    if (typeof body.title !== "string" || body.title.length > CONFIG.maxTitleChars * 8) return "invalid_title";
+    out.title = body.title.replace(/\s+/g, " ").trim();
+    if (countChars(out.title) > CONFIG.maxTitleChars) return "invalid_title";
   }
-  return c.json({ draft_revision: baseDraftRev + 1, updated_at: now, char_count: v.chars });
-});
+  if (body.synopsis !== undefined) {
+    if (typeof body.synopsis !== "string" || body.synopsis.length > CONFIG.maxSynopsisChars * 8) return "invalid_synopsis";
+    out.synopsis = normalizeContent(body.synopsis);
+    if (countChars(out.synopsis) > CONFIG.maxSynopsisChars) return "invalid_synopsis";
+  }
+  return out;
+}
 
-/** 下書きを破棄 */
-meRoutes.delete("/drafts/:date", async (c) => {
-  const date = c.req.param("date");
-  if (!isValidDate(date)) return badRequest(c, "invalid_date");
-  await c.env.DB.prepare(`DELETE FROM entry_drafts WHERE user_id = ? AND entry_date = ?`).bind(uid(c), date).run();
-  return c.body(null, 204);
+meRoutes.get("/works", async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT ${WORK_COLUMNS} FROM works w WHERE w.user_id = ? ORDER BY w.created_at DESC, w.id`)
+    .bind(uid(c))
+    .all<WorkRow>();
+  return c.json({ works: results });
 });
 
 /**
- * 綴じる（本文の作成・更新）。
- * - base_revision = 0 は新規。既にあれば 409。
- * - それ以外は revision が一致するときだけ更新（別端末での更新を上書きしない）。
- * - created_at / recorded_date は最初に綴じたときに確定し、以後変えない。
+ * 作品をはじめる。
+ * period = "from_today"：今日を第1日として365日 / "calendar"：year の1月1日〜12月31日（今年か来年）
  */
-meRoutes.put("/entries/:date", async (c) => {
-  const date = c.req.param("date");
-  if (!isValidDate(date)) return badRequest(c, "invalid_date");
+meRoutes.post("/works", async (c) => {
   const body = await readJson(c);
   if (!body) return badRequest(c, "invalid_body");
   const userId = uid(c);
   const db = c.env.DB;
   const profile = (await getProfile(db, userId))!;
-  // 記録日はプロフィールのタイムゾーンで確定する（リクエストで操作させない）
-  const tz = profile.timezone;
-  const nowDate = new Date();
-  const today = localDate(nowDate, tz);
-  if (isFuture(date)) return badRequest(c, "future_date");
-
-  const v = validateContent(body.content);
-  if (typeof v === "string") return badRequest(c, v);
-  if (v.chars === 0) return badRequest(c, "empty_content");
-  const dir = body.writing_direction;
+  const texts = workTexts(body);
+  if (typeof texts === "string") return badRequest(c, texts);
+  const dir = body.writing_direction ?? profile.default_direction;
   if (!isDirection(dir)) return badRequest(c, "invalid_direction");
-  const baseRev = body.base_revision;
-  if (!isRevision(baseRev)) return badRequest(c, "invalid_revision");
-  const baseDraftRev = body.base_draft_revision ?? 0;
-  if (!isRevision(baseDraftRev)) return badRequest(c, "invalid_revision");
-  // 公開設定は新規作成時のみ受け付ける。既存投稿の切り替えは PATCH /visibility に限定し、
-  // 古い端末からの保存が「とじた」投稿を再びひらいてしまうことを防ぐ
-  const vis = body.visibility;
-  if (vis !== undefined && !isVisibility(vis)) return badRequest(c, "invalid_visibility");
-  if (vis !== undefined && baseRev !== 0) return badRequest(c, "visibility_on_update");
 
-  const now = nowDate.toISOString();
-  // 新規のとき：以前この日の頁を消していれば、版番号はその続きから（古い端末の版番号と重ならないように）
-  const tomb =
-    baseRev === 0
-      ? await db
-          .prepare(`SELECT last_revision FROM entry_tombstones WHERE user_id = ? AND entry_date = ?`)
-          .bind(userId, date)
-          .first<{ last_revision: number }>()
-      : null;
-  const newRev = baseRev === 0 ? (tomb?.last_revision ?? 0) + 1 : baseRev + 1;
-  // 綴じた下書きだけを消す。別端末で更に書き進められた下書き（draft_revision が違う）は残す。
-  // 本文の更新に成功したときだけ消えるよう、同じ batch 内で結果を確かめる
-  const deleteDraft = db
+  const now = new Date();
+  const today = localDate(now, profile.timezone);
+  let start: string;
+  let days = 365;
+  if (body.period === "from_today") start = today;
+  else if (body.period === "calendar") {
+    const thisYear = yearOf(today);
+    const year = body.year ?? thisYear;
+    if (year !== thisYear && year !== thisYear + 1) return badRequest(c, "invalid_year");
+    start = `${year}-01-01`;
+    days = daysBetween(start, `${year + 1}-01-01`);
+  } else return badRequest(c, "invalid_period");
+
+  const id = newId();
+  const at = now.toISOString();
+  const r = await db
     .prepare(
-      `DELETE FROM entry_drafts
-        WHERE user_id = ? AND entry_date = ? AND draft_revision = ?
-          AND EXISTS (SELECT 1 FROM entries WHERE user_id = ? AND entry_date = ? AND revision = ? AND updated_at = ?)`,
+      `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, created_at, updated_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
     )
-    .bind(userId, date, baseDraftRev, userId, date, newRev, now);
-  let changed: number;
-
-  if (baseRev === 0) {
-    const visibility: Visibility = vis ?? "private";
-    const results = await db.batch([
-      db.prepare(`INSERT INTO books (id, user_id, year, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-        .bind(newId(), userId, yearOf(date), now),
-      db.prepare(
-        `INSERT INTO entries (id, book_id, user_id, entry_date, content, char_count, visibility, writing_direction,
-                              revision, rand, created_at, recorded_date, recorded_tz, updated_at, published_at)
-         SELECT ?, b.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-           FROM books b WHERE b.user_id = ? AND b.year = ?
-         ON CONFLICT DO NOTHING`,
-      ).bind(
-        newId(), userId, date, v.content, v.chars, visibility, dir, newRev, randomUnit(),
-        now, today, tz, now, visibility === "public" ? now : null,
-        userId, yearOf(date),
-      ),
-      deleteDraft,
-    ]);
-    changed = results[1]!.meta.changes;
-  } else {
-    const [r] = await db.batch([
-      db.prepare(
-        `UPDATE entries
-            SET content = ?, char_count = ?, writing_direction = ?, revision = ?, updated_at = ?
-          WHERE user_id = ? AND entry_date = ? AND revision = ?`,
-      ).bind(v.content, v.chars, dir, newRev, now, userId, date, baseRev),
-      deleteDraft,
-    ]);
-    changed = r!.meta.changes;
-  }
-
-  if (changed === 0) {
-    const [entry, draft] = await Promise.all([loadOwnEntry(db, userId, date), loadOwnDraft(db, userId, date)]);
-    return c.json({ error: "conflict", entry: entry && entryView(entry), draft: draft && draftView(draft) }, 409);
-  }
-
-  const [entry, draft] = await Promise.all([loadOwnEntry(db, userId, date), loadOwnDraft(db, userId, date)]);
-  return c.json({ entry: entryView(entry!), draft: draft && draftView(draft) });
+    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, at, at, userId, CONFIG.maxWorksPerUser)
+    .run();
+  if (r.meta.changes === 0) return badRequest(c, "too_many_works");
+  return c.json({ work: await ownWork(db, userId, id) }, 201);
 });
 
-/** ひらく／とじる */
-meRoutes.patch("/entries/:date/visibility", async (c) => {
-  const date = c.req.param("date");
-  if (!isValidDate(date)) return badRequest(c, "invalid_date");
+/** 作品と、書いた日の目次 */
+meRoutes.get("/works/:id", async (c) => {
+  const db = c.env.DB;
+  const work = await ownWork(db, uid(c), c.req.param("id"));
+  if (!work) return notFound(c);
+  const { results } = await db
+    .prepare(
+      `SELECT day, char_count, substr(content, 1, ?) AS opening,
+              CASE WHEN released_content IS NULL THEN 'written'
+                   WHEN released_content <> content THEN 'changed' ELSE 'released' END AS state
+         FROM parts WHERE work_id = ? ORDER BY day`,
+    )
+    .bind(CONFIG.openingChars, work.id)
+    .all<{ day: number; char_count: number; opening: string; state: string }>();
+  return c.json({ work, parts: results });
+});
+
+/** 題・あらすじ・文字の向き・公開設定。始まる日は変えられない（第N日がずれるため） */
+meRoutes.patch("/works/:id", async (c) => {
   const body = await readJson(c);
-  const vis = body?.visibility;
-  if (!isVisibility(vis)) return badRequest(c, "invalid_visibility");
+  if (!body) return badRequest(c, "invalid_body");
+  const texts = workTexts(body);
+  if (typeof texts === "string") return badRequest(c, texts);
+  const dir = body.writing_direction;
+  if (dir !== undefined && !isDirection(dir)) return badRequest(c, "invalid_direction");
+  const vis = body.visibility;
+  if (vis !== undefined && !isVisibility(vis)) return badRequest(c, "invalid_visibility");
   const userId = uid(c);
-  const now = new Date().toISOString();
+  const id = c.req.param("id");
   const r = await c.env.DB.prepare(
-    `UPDATE entries
-        SET published_at = CASE WHEN ? = 'public' AND visibility <> 'public' THEN ? ELSE published_at END,
-            visibility = ?
-      WHERE user_id = ? AND entry_date = ?`,
+    `UPDATE works SET title = COALESCE(?, title), synopsis = COALESCE(?, synopsis),
+            writing_direction = COALESCE(?, writing_direction), visibility = COALESCE(?, visibility), updated_at = ?
+      WHERE id = ? AND user_id = ?`,
   )
-    .bind(vis, now, vis, userId, date)
+    .bind(texts.title ?? null, texts.synopsis ?? null, dir ?? null, vis ?? null, new Date().toISOString(), id, userId)
     .run();
   if (r.meta.changes === 0) return notFound(c);
-  const entry = (await loadOwnEntry(c.env.DB, userId, date))!;
-  return c.json({ entry: entryView(entry) });
+  return c.json({ work: await ownWork(c.env.DB, userId, id) });
+});
+
+/** 作品をまるごと消す（元に戻せない。画面で確かめてから呼ぶ） */
+meRoutes.delete("/works/:id", async (c) => {
+  const db = c.env.DB;
+  const work = await ownWork(db, uid(c), c.req.param("id"));
+  if (!work) return notFound(c);
+  await db.batch([
+    ...["cheers", "part_tombstones", "parts"].map((t) => db.prepare(`DELETE FROM ${t} WHERE work_id = ?`).bind(work.id)),
+    db.prepare(`DELETE FROM works WHERE id = ?`).bind(work.id),
+  ]);
+  return c.body(null, 204);
+});
+
+/** 本を開く演出でちらっと見せる頁：day より前に書いた日から均等に最大12日。本文は頭だけ */
+meRoutes.get("/works/:id/glimpses/:day", async (c) => {
+  const work = await ownWork(c.env.DB, uid(c), c.req.param("id"));
+  const day = Number(c.req.param("day"));
+  if (!work || !Number.isInteger(day)) return notFound(c);
+  const { results } = await c.env.DB.prepare(
+    `WITH r AS (
+       SELECT day, substr(content, 1, 160) AS text, ROW_NUMBER() OVER (ORDER BY day) AS i, COUNT(*) OVER () AS n
+         FROM parts WHERE work_id = ? AND day < ? AND content <> ''
+     )
+     SELECT day, text FROM r WHERE n <= 12 OR (i * 12) / n <> ((i - 1) * 12) / n ORDER BY day`,
+  )
+    .bind(work.id, day)
+    .all<{ day: number; text: string }>();
+  return c.json({ pages: results });
+});
+
+// ============================================================ 第N日の分
+
+function loadPart(db: D1Database, workId: string, day: number) {
+  return db
+    .prepare(`SELECT day, content, char_count, revision, released_content, updated_at FROM parts WHERE work_id = ? AND day = ?`)
+    .bind(workId, day)
+    .first<PartRow>();
+}
+
+/** 自分の作品と、その中の日番号を確かめる。だめなら応答を返す */
+async function target(c: Context<AppEnv, any>) {
+  const work = await ownWork(c.env.DB, uid(c), c.req.param("id")!);
+  if (!work) return { error: notFound(c) };
+  const day = Number(c.req.param("day"));
+  if (!Number.isInteger(day) || day < 1 || day > work.days) return { error: badRequest(c, "invalid_day") };
+  return { work, day };
+}
+
+/** 未来の日はまだ書けない（旅行中などを考え、最も早いタイムゾーンを基準にする） */
+function isFuture(work: WorkRow, day: number): boolean {
+  return day > daysBetween(work.start_date, localDate(new Date(), EARLIEST_TZ)) + 1;
+}
+
+async function conflict(c: Context, db: D1Database, workId: string, day: number) {
+  const part = await loadPart(db, workId, day);
+  return c.json({ error: "conflict", part: part && partView(part) }, 409);
+}
+
+meRoutes.get("/works/:id/parts/:day", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const db = c.env.DB;
+  const [part, near] = await Promise.all([
+    loadPart(db, t.work.id, t.day),
+    db
+      .prepare(
+        `SELECT (SELECT MAX(day) FROM parts WHERE work_id = ?1 AND day < ?2 AND content <> '') AS prev,
+                (SELECT MIN(day) FROM parts WHERE work_id = ?1 AND day > ?2 AND content <> '') AS next`,
+      )
+      .bind(t.work.id, t.day)
+      .first<{ prev: number | null; next: number | null }>(),
+  ]);
+  return c.json({ part: part && partView(part), prev: near?.prev ?? null, next: near?.next ?? null });
 });
 
 /**
- * 削除（本文と下書き）。本（年）は残す。
- * ?revision=N を付けると、その版のときだけ消す（頁を空にした自動保存が、別端末の新しい本文を消さないように）。
+ * 手元の文の保存（自動保存もここ）。読者に見える文は変わらない。
+ * - base_revision = 0 は新規。既にあれば 409。それ以外は版が一致するときだけ更新する。
+ * - 空の文は、出してある日だけ受け付ける（出していない日を空にするのは DELETE）。
  */
-meRoutes.delete("/entries/:date", async (c) => {
-  const date = c.req.param("date");
-  if (!isValidDate(date)) return badRequest(c, "invalid_date");
-  const userId = uid(c);
+meRoutes.put("/works/:id/parts/:day", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const { work, day } = t;
   const db = c.env.DB;
-  const revParam = c.req.query("revision");
-  if (revParam !== undefined) {
-    const rev = Number(revParam);
-    if (!isRevision(rev) || rev === 0) return badRequest(c, "invalid_revision");
-    const [, r] = await db.batch([
-      db.prepare(
-        `INSERT INTO entry_tombstones (user_id, entry_date, last_revision)
-         SELECT user_id, entry_date, revision FROM entries WHERE user_id = ? AND entry_date = ? AND revision = ?
-         ON CONFLICT (user_id, entry_date) DO UPDATE SET last_revision = excluded.last_revision`,
-      ).bind(userId, date, rev),
-      db.prepare(`DELETE FROM entries WHERE user_id = ? AND entry_date = ? AND revision = ?`).bind(userId, date, rev),
-      db.prepare(
-        `DELETE FROM entry_drafts WHERE user_id = ? AND entry_date = ?
-           AND NOT EXISTS (SELECT 1 FROM entries WHERE user_id = ? AND entry_date = ?)`,
-      ).bind(userId, date, userId, date),
-    ]);
-    if (r!.meta.changes === 0) {
-      const [entry, draft] = await Promise.all([loadOwnEntry(db, userId, date), loadOwnDraft(db, userId, date)]);
-      // 既に無いなら、消えている状態は同じなので成功とする
-      if (entry) return c.json({ error: "conflict", entry: entryView(entry), draft: draft && draftView(draft) }, 409);
-    }
-    return c.body(null, 204);
+  const body = await readJson(c);
+  if (!body) return badRequest(c, "invalid_body");
+  if (isFuture(work, day)) return badRequest(c, "future_day");
+
+  if (typeof body.content !== "string") return badRequest(c, "invalid_content");
+  if (body.content.length > CONFIG.maxEntryCodeUnits) return badRequest(c, "too_long");
+  const content = normalizeContent(body.content);
+  const chars = countChars(content);
+  if (chars > CONFIG.maxEntryChars) return badRequest(c, "too_long");
+  const baseRev = body.base_revision;
+  if (!isRevision(baseRev)) return badRequest(c, "invalid_revision");
+  if (chars === 0 && baseRev === 0) return badRequest(c, "empty_content");
+
+  const now = new Date().toISOString();
+  let changed: number;
+  if (baseRev === 0) {
+    // 以前この日を消していれば、版番号はその続きから（古い端末の版番号と重ならないように）
+    const r = await db
+      .prepare(
+        `INSERT INTO parts (work_id, day, content, char_count, revision, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4,
+                 COALESCE((SELECT last_revision FROM part_tombstones WHERE work_id = ?1 AND day = ?2), 0) + 1, ?5, ?5)
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(work.id, day, content, chars, now)
+      .run();
+    changed = r.meta.changes;
+  } else {
+    const r = await db
+      .prepare(
+        `UPDATE parts SET content = ?, char_count = ?, revision = revision + 1, updated_at = ?
+          WHERE work_id = ? AND day = ? AND revision = ? AND (? > 0 OR released_content IS NOT NULL)`,
+      )
+      .bind(content, chars, now, work.id, day, baseRev, chars)
+      .run();
+    changed = r.meta.changes;
   }
-  await db.batch([
-    db.prepare(
-      `INSERT INTO entry_tombstones (user_id, entry_date, last_revision)
-       SELECT user_id, entry_date, revision FROM entries WHERE user_id = ? AND entry_date = ?
-       ON CONFLICT (user_id, entry_date) DO UPDATE SET last_revision = excluded.last_revision`,
-    ).bind(userId, date),
-    db.prepare(`DELETE FROM entries WHERE user_id = ? AND entry_date = ?`).bind(userId, date),
-    db.prepare(`DELETE FROM entry_drafts WHERE user_id = ? AND entry_date = ?`).bind(userId, date),
+  if (changed === 0) {
+    if (chars === 0) {
+      const cur = await loadPart(db, work.id, day);
+      if (cur?.revision === baseRev && cur.released_content === null) return badRequest(c, "empty_content");
+    }
+    return conflict(c, db, work.id, day);
+  }
+  return c.json({ part: partView((await loadPart(db, work.id, day))!) });
+});
+
+const buryPart = (db: D1Database, where: string) =>
+  db.prepare(
+    `INSERT INTO part_tombstones (work_id, day, last_revision) SELECT work_id, day, revision FROM parts WHERE ${where}
+     ON CONFLICT (work_id, day) DO UPDATE SET last_revision = excluded.last_revision`,
+  );
+
+/** 白紙に戻す。その版のときだけ、まだ出していないときだけ消す */
+meRoutes.delete("/works/:id/parts/:day", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const rev = Number(c.req.query("revision"));
+  if (!isRevision(rev) || rev === 0) return badRequest(c, "invalid_revision");
+  const db = c.env.DB;
+  const where = `work_id = ? AND day = ? AND revision = ? AND released_content IS NULL`;
+  const [, r] = await db.batch([
+    buryPart(db, where).bind(t.work.id, t.day, rev),
+    db.prepare(`DELETE FROM parts WHERE ${where}`).bind(t.work.id, t.day, rev),
   ]);
+  // 既に無いなら、消えている状態は同じなので成功とする
+  if (r!.meta.changes === 0 && (await loadPart(db, t.work.id, t.day))) return conflict(c, db, t.work.id, t.day);
   return c.body(null, 204);
+});
+
+/** 出す：手元の文を読者に見せる。画面で見ている版（revision）と同じときだけ */
+meRoutes.post("/works/:id/parts/:day/release", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const body = await readJson(c);
+  if (!isRevision(body?.revision)) return badRequest(c, "invalid_revision");
+  const db = c.env.DB;
+  const r = await db
+    .prepare(
+      `UPDATE parts SET released_content = content, released_chars = char_count, released_at = COALESCE(released_at, ?)
+        WHERE work_id = ? AND day = ? AND revision = ? AND content <> ''`,
+    )
+    .bind(new Date().toISOString(), t.work.id, t.day, body.revision)
+    .run();
+  if (r.meta.changes === 0) return conflict(c, db, t.work.id, t.day);
+  return c.json({ part: partView((await loadPart(db, t.work.id, t.day))!) });
+});
+
+/** ひっこめる：読者から見えなくする。手元の文は残る（手元が空なら白紙に戻る） */
+meRoutes.delete("/works/:id/parts/:day/release", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const db = c.env.DB;
+  const emptied = `work_id = ? AND day = ? AND content = '' AND released_content IS NULL`;
+  await db.batch([
+    db.prepare(`UPDATE parts SET released_content = NULL, released_chars = NULL, released_at = NULL WHERE work_id = ? AND day = ?`).bind(t.work.id, t.day),
+    buryPart(db, emptied).bind(t.work.id, t.day),
+    db.prepare(`DELETE FROM parts WHERE ${emptied}`).bind(t.work.id, t.day),
+  ]);
+  const part = await loadPart(db, t.work.id, t.day);
+  return c.json({ part: part && partView(part) });
+});
+
+// ============================================================ 続きを楽しみにしてる
+
+/** 自分が楽しみにしている作品（いま他人から見えるものだけ） */
+meRoutes.get("/cheers", async (c) => {
+  const works = await listVisibleWorks(c.env.DB, {
+    join: `JOIN cheers mine ON mine.work_id = w.id AND mine.user_id = ?`,
+    args: [uid(c)],
+    limit: 200,
+  });
+  return c.json({ works });
+});
+
+async function cheerCount(db: D1Database, id: string) {
+  return (await db.prepare(`SELECT COUNT(*) AS n FROM cheers WHERE work_id = ?`).bind(id).first<{ n: number }>())!.n;
+}
+
+meRoutes.put("/cheers/:id", async (c) => {
+  const db = c.env.DB;
+  const id = c.req.param("id");
+  const w = await db.prepare(`SELECT w.user_id FROM works w WHERE w.id = ? AND ${VISIBLE_WORK}`).bind(id).first<{ user_id: string }>();
+  if (!w) return notFound(c);
+  if (w.user_id === uid(c)) return badRequest(c, "own_work");
+  await db
+    .prepare(`INSERT INTO cheers (work_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`)
+    .bind(id, uid(c), new Date().toISOString())
+    .run();
+  return c.json({ cheers: await cheerCount(db, id), cheered: true });
+});
+
+meRoutes.delete("/cheers/:id", async (c) => {
+  const db = c.env.DB;
+  const id = c.req.param("id");
+  // 非公開になった作品の数を、取り消しの応答から知られないように、見える作品のときだけ数を返す
+  await db.prepare(`DELETE FROM cheers WHERE work_id = ? AND user_id = ?`).bind(id, uid(c)).run();
+  const w = await db.prepare(`SELECT 1 FROM works w WHERE w.id = ? AND ${VISIBLE_WORK}`).bind(id).first();
+  if (!w) return notFound(c);
+  return c.json({ cheers: await cheerCount(db, id), cheered: false });
 });

@@ -33,35 +33,49 @@ export interface Profile {
   default_direction: Direction;
 }
 
-export interface OwnEntry {
-  date: string;
-  content: string;
-  char_count: number;
+export interface OwnWork {
+  id: string;
+  title: string;
+  synopsis: string;
+  start_date: string;
+  days: number;
+  writing_direction: Direction;
   visibility: Visibility;
-  writing_direction: Direction;
-  revision: number;
-  created_at: string;
-  recorded_date: string;
-  late: boolean;
-  updated_at: string;
+  /** 書いた日数・字数・出した日数・楽しみにしている人の数 */
+  written: number;
+  chars: number;
+  released: number;
+  cheers: number;
 }
 
-export interface OwnDraft {
-  date: string;
-  content: string;
-  writing_direction: Direction;
-  base_revision: number;
-  draft_revision: number;
-  updated_at: string;
-}
-
-export interface PublicEntry {
-  date: string;
+export interface OwnPart {
+  day: number;
   content: string;
   char_count: number;
+  revision: number;
+  /** 読者に出してあるか／出したあとに書き直しているか */
+  released: boolean;
+  changed: boolean;
+  updated_at: string;
+}
+
+export interface PublicWork {
+  id: string;
+  title: string;
+  synopsis: string;
+  days: number;
   writing_direction: Direction;
-  recorded_date: string | null;
+  released: number;
+  chars: number;
+  last_day: number;
+  cheers: number;
   author: { handle: string; display_name: string };
+}
+
+export interface TocPart {
+  day: number;
+  char_count: number;
+  opening: string;
 }
 
 export function browserTimeZone(): string {

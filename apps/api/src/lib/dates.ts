@@ -1,24 +1,10 @@
-import { CONFIG } from "../config";
-
-const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** 'YYYY-MM-DD' として妥当な暦日か */
-export function isValidDate(s: string): boolean {
-  const m = DATE_RE.exec(s);
-  if (!m) return false;
-  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-  if (y < CONFIG.minYear || y > CONFIG.maxYear) return false;
-  if (mo < 1 || mo > 12 || d < 1) return false;
-  const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  return d <= dim;
-}
-
 export function yearOf(date: string): number {
   return Number(date.slice(0, 4));
 }
 
-export function isValidYear(y: number): boolean {
-  return Number.isInteger(y) && y >= CONFIG.minYear && y <= CONFIG.maxYear;
+/** a から b まで何日あるか（同じ日なら 0） */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }
 
 export function isValidTimeZone(tz: string): boolean {

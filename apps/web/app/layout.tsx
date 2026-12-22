@@ -21,7 +21,7 @@ const gothic = Zen_Kaku_Gothic_New({
 
 export const metadata: Metadata = {
   title: { default: "365notes", template: "%s ― 365notes" },
-  description: "一日にひとつ綴る。一年で、一冊の本になる。",
+  description: "365日かけて、小説やエッセイを一冊書く。",
   robots: { index: false }, // 暫定：検索エンジンへの掲載は本人が選べるようにするまで控える
 };
 

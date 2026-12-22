@@ -2,32 +2,33 @@
  * お試し版の「サーバー」。本番と同じ API のルート（apps/api/src/routes）を、
  * ブラウザの中の SQLite（sql.js）の上で動かす。
  * - ログインは仮のもの（いつでも「あなた」としてログインできる）
- * - 自分の頁・下書き・プロフィールだけを、この端末（と、使えればアーティファクトの保存場所）に残す
+ * - 自分の作品とプロフィールだけを、この端末（と、使えればアーティファクトの保存場所）に残す
  */
 import { Hono } from "hono";
-import initSqlJs, { type Database } from "sql.js/dist/sql-wasm-browser.js";
+import initSqlJs, { type Database, type SqlJsStatic } from "sql.js/dist/sql-wasm-browser.js";
 import wasm from "sql.js/dist/sql-wasm-browser.wasm";
 import schema from "../../api/migrations/0001_init.sql";
 import tombstones from "../../api/migrations/0002_entry_tombstones.sql";
+import worksMigration from "../../api/migrations/0003_works.sql";
 import type { AppEnv } from "../../api/src/env";
 import { meRoutes } from "../../api/src/routes/me";
 import { publicRoutes } from "../../api/src/routes/public";
 import { d1 } from "./d1";
-import { daysAgo, PEOPLE } from "./seed";
+import { PEOPLE } from "./seed";
 
 export const ME = "demo-me";
-const LS_KEY = "365notes-demo:v1";
+const LS_KEY = "365notes-demo:v2";
+/** 日記だったころの保存。読むだけで、書きかえない */
+const OLD_KEY = "365notes-demo:v1";
 
-export type Saved = {
-  v: 1;
-  savedAt: number;
-  signedIn: boolean;
-  profile: Record<string, unknown> | null;
-  books: Record<string, unknown>[];
-  entries: Record<string, unknown>[];
-  drafts: Record<string, unknown>[];
-};
+type Row = Record<string, unknown>;
+/** 残しておく表（自分の分だけ） */
+const TABLES = ["works", "parts", "part_tombstones", "cheers"] as const;
+export type Saved = { v: 2; savedAt: number; signedIn: boolean; profile: Row | null } & Record<(typeof TABLES)[number], Row[]>;
+/** 日記だったころの形 */
+type SavedV1 = { v: 1; savedAt: number; signedIn: boolean; profile: Row | null; books: Row[]; entries: Row[]; drafts: Row[] };
 
+let SQL: SqlJsStatic;
 let db: Database;
 let signedIn = true;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -36,44 +37,57 @@ const listeners = new Set<(s: Saved) => void>();
 /** 保存が必要になったときに呼ばれる先（アーティファクトの保存場所への同期など） */
 export const onSaved = (f: (s: Saved) => void) => listeners.add(f);
 
-function rows(sql: string, ...args: (string | number)[]) {
-  const st = db.prepare(sql);
+function rows(d: Database, sql: string, ...args: (string | number)[]) {
+  const st = d.prepare(sql);
   st.bind(args);
-  const out: Record<string, unknown>[] = [];
-  while (st.step()) out.push(st.getAsObject() as Record<string, unknown>);
+  const out: Row[] = [];
+  while (st.step()) out.push(st.getAsObject() as Row);
   st.free();
   return out;
 }
 
-function insert(table: string, r: Record<string, unknown>) {
+function insert(d: Database, table: string, r: Row) {
   const keys = Object.keys(r);
-  db.run(
+  d.run(
     `INSERT OR REPLACE INTO ${table} (${keys.map((k) => `"${k}"`).join(",")}) VALUES (${keys.map(() => "?").join(",")})`,
     keys.map((k) => r[k] as never),
   );
 }
 
+const mine = (t: string) => (t === "works" || t === "cheers" ? `user_id = ?` : `work_id IN (SELECT id FROM works WHERE user_id = ?)`);
+const dump = (d: Database) => Object.fromEntries(TABLES.map((t) => [t, rows(d, `SELECT * FROM ${t} WHERE ${mine(t)}`, ME)])) as Pick<Saved, (typeof TABLES)[number]>;
+
 export function snapshot(): Saved {
-  return {
-    v: 1,
-    savedAt: Date.now(),
-    signedIn,
-    profile: rows(`SELECT * FROM profiles WHERE user_id = ?`, ME)[0] ?? null,
-    books: rows(`SELECT * FROM books WHERE user_id = ?`, ME),
-    entries: rows(`SELECT * FROM entries WHERE user_id = ?`, ME),
-    drafts: rows(`SELECT * FROM entry_drafts WHERE user_id = ?`, ME),
-  };
+  return { v: 2, savedAt: Date.now(), signedIn, profile: rows(db, `SELECT * FROM profiles WHERE user_id = ?`, ME)[0] ?? null, ...dump(db) };
+}
+
+/** 保存してあった文字列を読む。日記だったころのものは、本番と同じ移行の SQL で作品に直す */
+export function parseSaved(json: string): Saved {
+  const s = JSON.parse(json) as Saved | SavedV1;
+  if (s.v === 2) return s;
+  const old = new SQL.Database();
+  try {
+    old.exec(schema);
+    old.exec(tombstones);
+    if (s.profile) insert(old, "profiles", s.profile);
+    s.books.forEach((r) => insert(old, "books", r));
+    s.entries.forEach((r) => insert(old, "entries", r));
+    s.drafts.forEach((r) => insert(old, "entry_drafts", r));
+    old.exec(worksMigration);
+    return { v: 2, savedAt: s.savedAt, signedIn: s.signedIn, profile: s.profile, ...dump(old) };
+  } finally {
+    old.close();
+  }
 }
 
 /** 自分のデータを置き換える（別の保存場所のほうが新しかったとき） */
 export function restore(s: Saved) {
   db.exec("BEGIN");
   try {
-    for (const t of ["entry_drafts", "entries", "books"]) db.run(`DELETE FROM ${t} WHERE user_id = ?`, [ME]);
-    if (s.profile) insert("profiles", s.profile);
-    s.books.forEach((r) => insert("books", r));
-    s.entries.forEach((r) => insert("entries", r));
-    s.drafts.forEach((r) => insert("entry_drafts", r));
+    // works は最後に消す（ほかの表の「自分の分」を works から決めているため）
+    for (const t of [...TABLES].reverse()) db.run(`DELETE FROM ${t} WHERE ${mine(t)}`, [ME]);
+    if (s.profile) insert(db, "profiles", s.profile);
+    for (const t of TABLES) (s[t] ?? []).forEach((r) => insert(db, t, r));
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
@@ -83,10 +97,17 @@ export function restore(s: Saved) {
 }
 
 export function loadLocal(): Saved | null {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(LS_KEY);
-    return raw ? (JSON.parse(raw) as Saved) : null;
-  } catch {
+    raw = localStorage.getItem(LS_KEY) ?? localStorage.getItem(OLD_KEY);
+    return raw ? parseSaved(raw) : null;
+  } catch (e) {
+    console.warn("saved", e);
+    try {
+      if (raw) localStorage.setItem("365notes-demo:unreadable", raw); // 読めなかったものも捨てない
+    } catch {
+      /* 無視 */
+    }
     return null;
   }
 }
@@ -106,7 +127,7 @@ export function flush() {
   listeners.forEach((f) => f(s));
 }
 
-/** はじめからやり直す（自分の頁をすべて消す） */
+/** はじめからやり直す（自分の作品をすべて消す） */
 export function resetAll() {
   try {
     localStorage.removeItem(LS_KEY);
@@ -117,32 +138,34 @@ export function resetAll() {
   } catch {
     /* 無視 */
   }
-  restore({ v: 1, savedAt: Date.now(), signedIn: true, profile: null, books: [], entries: [], drafts: [] });
+  restore({ v: 2, savedAt: Date.now(), signedIn: true, profile: null, works: [], parts: [], part_tombstones: [], cheers: [] });
   seedMe();
   flush();
 }
 
 function seedMe() {
   const now = new Date().toISOString();
-  insert("user", { id: ME, name: "あなた", email: "you@example.invalid", emailVerified: 0, createdAt: now, updatedAt: now });
-  insert("profiles", {
+  insert(db, "user", { id: ME, name: "あなた", email: "you@example.invalid", emailVerified: 0, createdAt: now, updatedAt: now });
+  insert(db, "profiles", {
     user_id: ME,
     handle: "anata",
     display_name: "あなた",
     bio: "",
     timezone: "Asia/Tokyo",
-    default_direction: "horizontal",
+    default_direction: "vertical",
     created_at: now,
     updated_at: now,
   });
 }
 
+/** Asia/Tokyo での今日から n 日前 */
+const daysAgo = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(Date.now() - n * 86400000));
+
 function seedOthers() {
   const now = new Date().toISOString();
-  let n = 0;
   for (const p of PEOPLE) {
-    insert("user", { id: p.id, name: p.name, email: `${p.handle}@example.invalid`, emailVerified: 0, createdAt: now, updatedAt: now });
-    insert("profiles", {
+    insert(db, "user", { id: p.id, name: p.name, email: `${p.handle}@example.invalid`, emailVerified: 0, createdAt: now, updatedAt: now });
+    insert(db, "profiles", {
       user_id: p.id,
       handle: p.handle,
       display_name: p.name,
@@ -152,37 +175,48 @@ function seedOthers() {
       created_at: now,
       updated_at: now,
     });
-    for (const e of p.entries) {
-      const date = daysAgo(e.daysAgo);
-      const year = Number(date.slice(0, 4));
-      const bookId = `${p.id}-${year}`;
-      insert("books", { id: bookId, user_id: p.id, year, title: null, created_at: now });
-      insert("entries", {
-        id: `${p.id}-${date}`,
-        book_id: bookId,
+    p.works.forEach((w, i) => {
+      const id = `${p.id}-${i + 1}`;
+      insert(db, "works", {
+        id,
         user_id: p.id,
-        entry_date: date,
-        content: e.text,
-        char_count: Array.from(e.text).length,
-        visibility: e.vis,
-        writing_direction: e.dir,
-        revision: 1,
-        rand: (n++ * 0.618) % 1,
+        title: w.title,
+        synopsis: w.synopsis,
+        start_date: daysAgo(w.started),
+        days: 365,
+        writing_direction: w.dir,
+        visibility: w.vis,
         created_at: now,
-        recorded_date: date,
-        recorded_tz: "Asia/Tokyo",
         updated_at: now,
-        published_at: e.vis === "public" ? now : null,
       });
-    }
+      for (const e of w.parts) {
+        const at = new Date(Date.now() - (w.started - e.day + 1) * 86400000).toISOString();
+        const n = Array.from(e.text).length;
+        const out = !e.held;
+        insert(db, "parts", {
+          work_id: id,
+          day: e.day,
+          content: e.text,
+          char_count: n,
+          revision: 1,
+          released_content: out ? e.text : null,
+          released_chars: out ? n : null,
+          released_at: out ? at : null,
+          created_at: at,
+          updated_at: at,
+        });
+      }
+      for (const c of w.cheers) insert(db, "cheers", { work_id: id, user_id: c, created_at: now });
+    });
   }
 }
 
 export async function boot() {
-  const SQL = await initSqlJs({ wasmBinary: wasm as unknown as ArrayBuffer });
+  SQL = await initSqlJs({ wasmBinary: wasm as unknown as ArrayBuffer });
   db = new SQL.Database();
   db.exec(schema);
   db.exec(tombstones);
+  db.exec(worksMigration);
   seedOthers();
   seedMe();
   const local = loadLocal();

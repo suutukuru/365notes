@@ -1,6 +1,6 @@
 /**
  * お試し版の道順。アーティファクトの中では URL のパスを使えないので、
- * 画面のパス（/write/2026-12-21 など）を英数字とハイフンだけの #名前 に置き換えて持つ。
+ * 画面のパス（/read/作品ID/12 など）を英数字とハイフンだけの #名前 に置き換えて持つ。
  */
 import { useSyncExternalStore } from "react";
 
@@ -64,14 +64,14 @@ export const ROUTES: Route[] = [
   route("/login", "login"),
   route("/me", "me"),
   route("/discover", "discover"),
-  route("/random", "random"),
-  route("/book/:year", "book"),
-  route("/d/:date", "dayInBook"),
-  route("/write/:date", "write"),
-  route("/read/:date", "read"),
-  route("/day/:date", "day"),
-  route("/@:handle/year/:year", "userYear"),
-  route("/@:handle/:date", "userDate"),
+  route("/works", "works"),
+  route("/works/new", "newWork"),
+  route("/w/:id", "work"),
+  route("/w/:id/edit", "editWork"),
+  route("/w/:id/:day", "workDay"),
+  route("/toc", "toc"),
+  route("/read/:id", "readWork"),
+  route("/read/:id/:day", "readDay"),
   route("/@:handle", "user"),
 ];
 

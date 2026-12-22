@@ -1,0 +1,102 @@
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { Gate } from "@/components/Gate";
+import { Shell } from "@/components/Masthead";
+import { Load } from "@/components/OpenWork";
+import { WorkForm } from "@/components/WorkForm";
+import { api, type OwnWork } from "@/lib/api";
+import { workTitle } from "@/lib/works";
+
+/** 表紙と設定：題・あらすじ・向き・公開・削除 */
+export default function EditWorkPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  return (
+    <Shell>
+      <Gate>
+        {({ profile }) => (
+          <Load id={id}>
+            {(work) => (
+              <main className="page fade-in">
+                <section className="greeting">
+                  <h1 className="greeting__date">表紙と設定</h1>
+                </section>
+                <WorkForm profile={profile} work={work} onDone={() => router.replace("/works")} />
+                <Settings work={work} />
+              </main>
+            )}
+          </Load>
+        )}
+      </Gate>
+    </Shell>
+  );
+}
+
+function Settings({ work }: { work: OwnWork }) {
+  const router = useRouter();
+  const [vis, setVis] = useState(work.visibility);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const change = async (visibility: "public" | "private") => {
+    if (visibility === vis) return;
+    setError(null);
+    try {
+      setVis((await api<{ work: OwnWork }>("PATCH", `/api/me/works/${work.id}`, { visibility })).work.visibility);
+    } catch {
+      setError("公開の設定を変えられませんでした");
+    }
+  };
+  const remove = async () => {
+    try {
+      await api("DELETE", `/api/me/works/${work.id}`);
+      router.replace("/works");
+    } catch {
+      setAsking(false);
+      setError("消せませんでした");
+    }
+  };
+  return (
+    <>
+      <h2 className="section-title">公開</h2>
+      <div className="segmented" role="group" aria-label="作品の公開">
+        <button type="button" aria-pressed={vis === "private"} onClick={() => change("private")}>
+          非公開
+        </button>
+        <button type="button" aria-pressed={vis === "public"} onClick={() => change("public")}>
+          公開
+        </button>
+      </div>
+      <p className="field__hint">
+        {vis === "public"
+          ? work.released > 0
+            ? `出した${work.released}日ぶんが読まれています。まだ出していない日は、ほかの人には見えません。`
+            : "まだ一日も出していないので、ほかの人には見えていません。頁の足もとの「この日を出す」で出せます。"
+          : "作品があることも、ほかの人には分かりません。"}
+      </p>
+      {error && <p className="error">{error}</p>}
+      <button type="button" className="text-btn" style={{ marginTop: "2.4rem", color: "var(--shu-ink)" }} onClick={() => setAsking(true)}>
+        この作品を消す
+      </button>
+      {asking && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="del-title" onClick={() => setAsking(false)}>
+          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
+            <h2 id="del-title" className="sheet__title">
+              『{workTitle(work)}』を消しますか
+            </h2>
+            <p className="muted small">書いた{work.written}日ぶん、{work.chars.toLocaleString()}字がすべて消えます。元に戻せません。</p>
+            <div className="sheet__actions">
+              <button type="button" className="btn btn--shu" onClick={remove}>
+                すべて消す
+              </button>
+              <button type="button" className="btn btn--ghost" onClick={() => setAsking(false)}>
+                やめる
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

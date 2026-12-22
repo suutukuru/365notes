@@ -6,21 +6,21 @@ import "../../web/app/globals.css";
 import "./demo.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import BookPage from "../../web/app/book/[year]/page";
-import DayInBookPage from "../../web/app/d/[date]/page";
-import SameDayPage from "../../web/app/day/[date]/page";
 import DiscoverPage from "../../web/app/discover/page";
 import LoginPage from "../../web/app/login/page";
 import MePage from "../../web/app/me/page";
 import Home from "../../web/app/page";
-import RandomPage from "../../web/app/random/page";
-import ReadOwnPage from "../../web/app/read/[date]/page";
-import UserEntryPage from "../../web/app/u/[handle]/[date]/page";
+import ReadDayPage from "../../web/app/read/[id]/[day]/page";
+import ReadWorkPage from "../../web/app/read/[id]/page";
+import TocPage from "../../web/app/toc/page";
 import UserPage from "../../web/app/u/[handle]/page";
-import UserYearPage from "../../web/app/u/[handle]/year/[year]/page";
-import WritePage from "../../web/app/write/[date]/page";
+import WorkDayPage from "../../web/app/w/[id]/[day]/page";
+import EditWorkPage from "../../web/app/w/[id]/edit/page";
+import WorkPage from "../../web/app/w/[id]/page";
+import NewWorkPage from "../../web/app/works/new/page";
+import WorksPage from "../../web/app/works/page";
 import { SessionProvider } from "../../web/lib/session";
-import { boot, flush, installFetch, loadLocal, onSaved, resetAll, restore, type Saved } from "./backend";
+import { boot, flush, installFetch, loadLocal, onSaved, parseSaved, resetAll, restore, type Saved } from "./backend";
 import { match, usePath } from "./shim/router";
 
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -28,15 +28,15 @@ const PAGES: Record<string, () => React.ReactNode> = {
   login: LoginPage,
   me: MePage,
   discover: DiscoverPage,
-  random: RandomPage,
-  book: BookPage,
-  dayInBook: DayInBookPage,
-  write: WritePage,
-  read: ReadOwnPage,
-  day: SameDayPage,
+  works: WorksPage,
+  newWork: NewWorkPage,
+  work: WorkPage,
+  workDay: WorkDayPage,
+  editWork: EditWorkPage,
+  toc: TocPage,
+  readWork: ReadWorkPage,
+  readDay: ReadDayPage,
   user: UserPage,
-  userDate: UserEntryPage,
-  userYear: UserYearPage,
 };
 
 let bump: () => void = () => {};
@@ -45,10 +45,10 @@ function Notice() {
   const [asking, setAsking] = useState(false);
   return (
     <div className="demo-note">
-      <span>お試し版です。書いたものはこの中にだけ保存され、ほかの人には届きません。ほかの人の頁は見本です。</span>
+      <span>お試し版です。書いたものはこの中にだけ保存され、ほかの人には届きません。ほかの人の作品は見本です。</span>
       {asking ? (
         <span className="demo-note__ask">
-          自分の頁と下書きをすべて消しますか？
+          自分の作品をすべて消しますか？
           <button type="button" onClick={() => (resetAll(), setAsking(false), bump())}>
             消す
           </button>
@@ -90,12 +90,18 @@ async function connectStore() {
   if (!store || !user) return;
   const id = await user.id();
   if (!id) return;
-  const doc = store.doc(`data/users/${id}/365notes/state`);
+  // 日記だったころの保存（state）は読むだけ。古い画面が開いたままでも、作品を上書きされないように場所を分ける
+  const doc = store.doc(`data/users/${id}/365notes/works`);
+  const oldDoc = store.doc(`data/users/${id}/365notes/state`);
   const local = loadLocal();
   try {
-    const snap = await doc.get();
+    let snap = await doc.get();
+    if (!snap.exists) {
+      const old = await oldDoc.get();
+      if (old.exists) snap = old;
+    }
     const remote = snap.exists ? (snap.data() as { json?: string }) : null;
-    const saved: Saved | null = remote?.json ? JSON.parse(remote.json) : null;
+    const saved: Saved | null = remote?.json ? parseSaved(remote.json) : null;
     if (saved && (!local || saved.savedAt > local.savedAt)) {
       restore(saved);
       flush();

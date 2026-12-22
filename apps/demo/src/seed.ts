@@ -1,92 +1,93 @@
 /**
- * お試し版の見本データ。ほかの人の一年として、いくつかの頁を入れておく。
- * 日付は「今日」から数えて置くので、いつ開いても最近の頁として読める。
- * 非公開の頁も混ぜてある（公開されていないものは、どの画面にも出ないことを確かめられる）。
+ * お試し版の見本データ。ほかの人が連載している途中の作品。
+ * 始まった日は「今日」から数えて置くので、いつ開いても連載中に見える。
+ * 出していない日と非公開の作品も混ぜてある（どの画面にも出ないことを確かめられる）。
  */
-
-type Sample = { daysAgo: number; vis: "public" | "private"; dir: "vertical" | "horizontal"; text: string };
-type Person = { id: string; handle: string; name: string; bio: string; entries: Sample[] };
+export type Sample = {
+  title: string;
+  synopsis: string;
+  dir: "vertical" | "horizontal";
+  vis: "public" | "private";
+  /** 何日前に始めたか */
+  started: number;
+  /** 楽しみにしている見本の人 */
+  cheers: string[];
+  parts: { day: number; text: string; held?: true }[];
+};
+export type Person = { id: string; handle: string; name: string; bio: string; works: Sample[] };
 
 export const PEOPLE: Person[] = [
+  {
+    id: "seed-yoimachi",
+    handle: "yoimachi",
+    name: "宵町",
+    bio: "夜の話を書いています。",
+    works: [
+      {
+        title: "夜の停留所",
+        synopsis: "終バスのあとにだけ来るバスがある。乗れるのは、忘れ物をした人だけ。",
+        dir: "vertical",
+        vis: "public",
+        started: 6,
+        cheers: ["seed-haru", "seed-kumo"],
+        parts: [
+          {
+            day: 1,
+            text: "終バスを逃したのは、その夜がはじめてではなかった。\n\n時刻表の硝子は曇っていて、指でこすると、二十三時十二分の下にもう一行、見たことのない数字があった。二十五時四十分。\n\n誰かの落書きだろうと思った。それでも私は、ベンチに腰をおろした。帰っても、することはなかったからだ。",
+          },
+          {
+            day: 2,
+            text: "二十五時四十分ちょうどに、バスは来た。\n\n灯りの色が少しだけ古い。運転手は前を向いたまま「忘れ物ですか」と言った。\n\n「いえ、終バスを」と言いかけて、私は手袋が片方しかないことに気がついた。",
+          },
+          {
+            day: 3,
+            text: "座席には先客が三人いた。\n\n傘を持たない老人。鍵の束を握った女の人。それから、名札だけを胸につけた小さな男の子。\n\n名札には何も書かれていなかった。「なまえを忘れたんだ」と、その子は言った。",
+          },
+          {
+            day: 5,
+            text: "最初の停留所は、雨の中にあった。\n\n老人は立ちあがり、傘立てに一本だけ残っていた黒い傘を抜いた。柄のところを親指でなでて、「これを借りたまま、返す相手が先に逝ってしまってね」と笑った。\n\n扉が閉まると、雨の音もいっしょに閉まった。",
+          },
+          { day: 6, text: "（まだ出していない日の下書き。ほかの人には見えない）", held: true },
+        ],
+      },
+    ],
+  },
   {
     id: "seed-haru",
     handle: "haru",
     name: "はる",
     bio: "朝に書くことが多いです。",
-    entries: [
+    works: [
       {
-        daysAgo: 0,
+        title: "台所の窓",
+        synopsis: "北向きの台所から見えるものだけで、一年を書いてみるエッセイ。",
+        dir: "horizontal",
         vis: "public",
-        dir: "vertical",
-        text: "朝、窓の結露を指でなぞって、小さな円をいくつも描いた。\n\n湯を沸かしているあいだに、円はゆっくり流れて線になった。冬の朝は、何もしないうちに少しずつ形が変わっていく。",
+        started: 4,
+        cheers: ["seed-kumo"],
+        parts: [
+          {
+            day: 1,
+            text: "うちの台所の窓は北を向いている。\n\n日が差さないかわりに、光がいつも同じ顔をしている。隣の家の壁と、電線が二本と、空が少し。書けることはそれだけしかないので、それだけを書いてみようと思う。",
+          },
+          {
+            day: 2,
+            text: "電線に鳥が来た。\n\n名前を調べようとして、やめた。今日のところは「灰色で、首をかしげるのが上手な鳥」でいい。湯が沸くまでの三分間、鳥は三回首をかしげて、三回とも私のほうを見なかった。",
+          },
+          {
+            day: 4,
+            text: "隣の壁に、はしごが立てかけられていた。\n\n塗り替えるのだという。十年見てきたしみが、来週にはなくなる。犬の横顔に似ていると、ずっと思っていた。誰にも言ったことはなかった。",
+          },
+        ],
       },
       {
-        daysAgo: 1,
-        vis: "public",
+        title: "だれにも見せない話",
+        synopsis: "",
         dir: "vertical",
-        text: "冬至。一年でいちばん夜が長い日だというので、早めに灯りを落として、柚子を浮かべた湯に浸かった。\n\n湯気の向こうで、柚子がゆっくり回っている。去年の今ごろは何を考えていたのだろう、と思い出そうとしたけれど、うまく思い出せなかった。だから書いておくのだと思う。忘れてしまうことを、忘れないために。\n\n夕方、駅前の八百屋で南瓜を買った。四分の一に切られたものが、ラップに包まれて並んでいた。店のおばあさんが「煮るなら皮を少し剥いて」と教えてくれた。言われたとおりにしたら、角が崩れずにきれいに煮えた。\n\n夜は短い本を一冊読み終えた。最後の頁をめくったあと、しばらく表紙を眺めていた。",
-      },
-      {
-        daysAgo: 3,
         vis: "private",
-        dir: "horizontal",
-        text: "（これは非公開の頁。ほかの人には見えない）",
-      },
-      {
-        daysAgo: 5,
-        vis: "public",
-        dir: "horizontal",
-        text: "図書館の返却ポストに本を落とす音が、思ったより大きかった。\n\n誰もいない夕方の玄関で、その音だけがしばらく残っていた。",
-      },
-      {
-        daysAgo: 9,
-        vis: "public",
-        dir: "vertical",
-        text: "初めて自分で餅を焼いた。網の上でふくらんで、ぷつりと割れる。その瞬間を見逃さないように、ずっとしゃがんで見ていた。",
-      },
-      {
-        daysAgo: 14,
-        vis: "public",
-        dir: "horizontal",
-        text: "古いノートを整理していたら、三年前の買い物メモが出てきた。牛乳、電池、封筒、それから「勇気」。\n\n何に使うつもりだったのかは、もう覚えていない。",
-      },
-    ],
-  },
-  {
-    id: "seed-yoimachi",
-    handle: "yoimachi",
-    name: "宵待",
-    bio: "夜に一行だけ。",
-    entries: [
-      {
-        daysAgo: 0,
-        vis: "public",
-        dir: "horizontal",
-        text: "帰り道、商店街の時計がまた五分遅れていた。直されないまま、もう何年もこの町の時間を少しだけ遅らせている。",
-      },
-      {
-        daysAgo: 1,
-        vis: "public",
-        dir: "horizontal",
-        text: "いちばん長い夜なので、いちばん長く起きていようと思ったのに、十一時には眠くなった。長い夜は、眠る人のためにあるのかもしれない。",
-      },
-      {
-        daysAgo: 2,
-        vis: "private",
-        dir: "vertical",
-        text: "（非公開の頁）",
-      },
-      {
-        daysAgo: 6,
-        vis: "public",
-        dir: "vertical",
-        text: "月が細い。爪の先で引っかいたような月だった。",
-      },
-      {
-        daysAgo: 11,
-        vis: "public",
-        dir: "horizontal",
-        text: "銭湯の富士山の絵が描き直されていた。前よりも雪が多い。番台の人に聞いたら、絵師さんが「冬だから」と言っていたそうだ。",
+        started: 10,
+        cheers: [],
+        parts: [{ day: 1, text: "（非公開の作品。ほかの人には、あることも分からない）" }],
       },
     ],
   },
@@ -95,31 +96,25 @@ export const PEOPLE: Person[] = [
     handle: "kumo_no_ue",
     name: "くもの上",
     bio: "",
-    entries: [
+    works: [
       {
-        daysAgo: 1,
-        vis: "public",
+        title: "郵便飛行船ツバメ号",
+        synopsis: "雲の上の町へ手紙を届ける、見習い配達員ナギの一年。",
         dir: "vertical",
-        text: "冬至の夕焼けは、ほかの季節より低いところで燃える。\n\n屋上で洗濯物を取りこみながら、隣の家の屋根が橙色から灰色に変わるまでを見ていた。指先が冷たくなって、ようやく部屋に戻った。",
-      },
-      {
-        daysAgo: 4,
         vis: "public",
-        dir: "horizontal",
-        text: "電車で隣に座った子どもが、窓の外の看板の文字をひとつずつ読み上げていた。「は、み、が、き」。降りる駅まで、知らない町の名前をたくさん教わった。",
-      },
-      {
-        daysAgo: 8,
-        vis: "private",
-        dir: "horizontal",
-        text: "（非公開の頁）",
+        started: 2,
+        cheers: [],
+        parts: [
+          {
+            day: 1,
+            text: "見習いの朝は、雲を掃くことから始まる。\n\n甲板にたまった夜の雲を、竹ぼうきで空へ返す。強く掃くと雨になるから、そっとやれ、と船長は言った。\n\nナギは一度だけ強く掃いた。下の町の誰かが、傘をひらくのが見えた。",
+          },
+          {
+            day: 2,
+            text: "最初の配達先は、住所のない家だった。\n\n封筒には「いちばん高い煙突の、となり」とだけある。「煙突のほうが動いたらどうするんです」とナギが聞くと、船長は地図をたたんだ。「だから、毎朝見て行くんだ」",
+          },
+        ],
       },
     ],
   },
 ];
-
-/** Asia/Tokyo での今日から n 日前の日付 */
-export function daysAgo(n: number, tz = "Asia/Tokyo") {
-  const now = new Date(Date.now() - n * 86400000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}

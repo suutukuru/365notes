@@ -1,42 +1,72 @@
 "use client";
 
-import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Bookshelf } from "@/components/Bookshelf";
 import { Shell } from "@/components/Masthead";
-import { monthDay, todayIn } from "@/lib/dates";
+import { api, type PublicWork } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-/** 読む：誰かの文章に出会う入口 */
+type Page = { works: PublicWork[]; next_offset: number | null };
+
+/** 読む：楽しみにしている作品と、みんなの本棚（新しい日が出た順。人気順はない） */
 export default function DiscoverPage() {
-  const { profile } = useSession();
-  const today = todayIn(profile?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const { status, profile } = useSession();
+  const [mine, setMine] = useState<PublicWork[]>([]);
+  const [shelf, setShelf] = useState<Page | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (status === "authenticated" && profile)
+      api<{ works: PublicWork[] }>("GET", "/api/me/cheers")
+        .then((r) => setMine(r.works))
+        .catch(() => {});
+  }, [status, profile]);
+
+  const load = (offset: number) => {
+    setFailed(false);
+    api<Page>("GET", `/api/works?offset=${offset}`)
+      .then((r) =>
+        setShelf((s) => {
+          const had = offset ? (s?.works ?? []) : [];
+          const ids = new Set(had.map((w) => w.id));
+          return { works: [...had, ...r.works.filter((w) => !ids.has(w.id))], next_offset: r.next_offset };
+        }),
+      )
+      .catch(() => setFailed(true));
+  };
+  useEffect(() => load(0), []);
+
   return (
     <Shell>
       <main className="page fade-in">
         <section className="greeting">
-          <h1 className="greeting__date">誰かの一年を読む</h1>
-          <p className="greeting__sub">人ではなく、文章から出会う。</p>
+          <h1 className="greeting__date">みんなの本棚</h1>
+          <p className="greeting__sub">いま、書かれている途中の本。</p>
         </section>
-        <div className="encounters">
-          <Link href={`/day/${today}`} className="encounter">
-            <span className="encounter__icon">同</span>
-            <span className="encounter__body">
-              <span className="encounter__title">今日と同じ日の文章</span>
-              <span className="encounter__desc">{monthDay(today)}を、ほかの誰かはどう過ごしたか</span>
-            </span>
-            <span className="encounter__arrow">›</span>
-          </Link>
-          <Link href="/random" className="encounter">
-            <span className="encounter__icon">偶</span>
-            <span className="encounter__body">
-              <span className="encounter__title">偶然の一頁</span>
-              <span className="encounter__desc">知らない誰かの、ある一日をひらく</span>
-            </span>
-            <span className="encounter__arrow">›</span>
-          </Link>
-        </div>
-        <p className="faint small" style={{ marginTop: "2rem", lineHeight: 2 }}>
-          気になった文章の奥付から、書いた人の本へ。その人の一年を、暦から辿れます。
-        </p>
+        {mine.length > 0 && (
+          <>
+            <h2 className="section-title">続きを楽しみにしている</h2>
+            <Bookshelf works={mine} />
+            <h2 className="section-title">
+              すべて<small>新しい日が出た順</small>
+            </h2>
+          </>
+        )}
+        {shelf &&
+          (shelf.works.length ? <Bookshelf works={shelf.works} /> : <p className="empty-note">公開された作品は、まだありません</p>)}
+        {failed ? (
+          <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => load(shelf?.next_offset ?? 0)}>
+            ひらけませんでした。もう一度
+          </button>
+        ) : !shelf ? (
+          <div className="loading">ひらいています</div>
+        ) : (
+          shelf.next_offset !== null && (
+            <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => load(shelf.next_offset!)}>
+              さらに見る
+            </button>
+          )
+        )}
       </main>
     </Shell>
   );

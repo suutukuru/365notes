@@ -17,17 +17,14 @@ export function Masthead({ aside }: { aside?: React.ReactNode }) {
 }
 
 const Icon = {
-  others: (
+  shelf: (
     <svg viewBox="0 0 24 24" aria-hidden>
-      <circle cx="11" cy="11" r="6" />
-      <path d="M15.5 15.5L20 20" />
+      <path d="M5 5v14M9.5 5v14M5 5h4.5M5 19h4.5M9.5 7.5H14V19H9.5M15.2 7.6l3.9-1 3 11.3-3.9 1z" />
     </svg>
   ),
-  calendar: (
+  toc: (
     <svg viewBox="0 0 24 24" aria-hidden>
-      <rect x="3.5" y="5" width="17" height="15" rx="2" />
-      <path d="M3.5 9.5h17M8 3v4M16 3v4" />
-      <circle cx="12" cy="14.5" r="1.6" />
+      <path d="M9 6.5h11M9 12h11M9 17.5h11M4 6.5h1M4 12h1M4 17.5h1" />
     </svg>
   ),
   read: (
@@ -55,23 +52,22 @@ export function TabBar() {
   const path = usePathname();
   const { status, profile } = useSession();
   const cur = (match: (p: string) => boolean) => (match(path) ? "page" : undefined);
-  const year = new Date().getFullYear();
   const authed = status === "authenticated" && profile;
   return (
     <nav className="tabbar" aria-label="メイン">
       <div className="tabbar__inner" style={authed ? undefined : { gridTemplateColumns: "repeat(3, 1fr)" }}>
-        <Link href="/" aria-current={cur((p) => p === "/" || p.startsWith("/d/"))}>
+        <Link href="/" aria-current={cur((p) => p === "/" || p.startsWith("/w"))}>
           {Icon.read}
           本
         </Link>
         {authed && (
-          <Link href={`/book/${year}`} aria-current={cur((p) => p.startsWith("/book"))}>
-            {Icon.calendar}
+          <Link href="/toc" aria-current={cur((p) => p.startsWith("/toc"))}>
+            {Icon.toc}
             目次
           </Link>
         )}
-        <Link href="/discover" aria-current={cur((p) => p.startsWith("/discover") || p.startsWith("/day") || p.startsWith("/random"))}>
-          {Icon.others}
+        <Link href="/discover" aria-current={cur((p) => p.startsWith("/discover") || p.startsWith("/read") || p.startsWith("/u/") || p.startsWith("/@"))}>
+          {Icon.shelf}
           読む
         </Link>
         {authed ? (

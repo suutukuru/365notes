@@ -93,10 +93,6 @@ button {
   border-radius: 4px;
 }
 
-.serif {
-  font-family: var(--font-body);
-}
-
 /* --------------------------------------------------------------------------
    骨組み：上の見出し・下のタブ
    -------------------------------------------------------------------------- */
@@ -186,9 +182,6 @@ button {
 .tabbar a[aria-current="page"] svg {
   stroke-width: 1.8;
 }
-.tabbar a.tabbar__write {
-  color: var(--shu-ink);
-}
 
 /* --------------------------------------------------------------------------
    部品
@@ -205,8 +198,7 @@ button {
   margin-top: 0.75rem;
 }
 
-.section-title,
-.rubric {
+.section-title {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -217,16 +209,14 @@ button {
   font-weight: 600;
   letter-spacing: 0.08em;
 }
-.section-title small,
-.rubric small {
+.section-title small {
   font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 400;
   color: var(--ink-faint);
   letter-spacing: 0.04em;
 }
-.section-title a,
-.rubric a {
+.section-title a {
   font-family: var(--font-ui);
   font-size: 12.5px;
   font-weight: 400;
@@ -245,8 +235,7 @@ button {
 }
 
 /* ボタン */
-.btn,
-.seal-btn {
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -260,19 +249,16 @@ button {
   transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.1s;
   white-space: nowrap;
 }
-.btn:active:not([disabled]),
-.seal-btn:active:not([disabled]) {
+.btn:active:not([disabled]) {
   transform: scale(0.97);
 }
 /* 主：墨の地に生成りの文字 */
-.btn--primary,
-.seal-btn {
+.btn--primary {
   background: var(--ink);
   color: var(--paper-sheet);
   border: 1px solid var(--ink);
 }
-.btn--primary:hover:not([disabled]),
-.seal-btn:hover:not([disabled]) {
+.btn--primary:hover:not([disabled]) {
   background: #3a352f;
 }
 /* 朱：綴じる */
@@ -295,8 +281,7 @@ button {
 .btn--block {
   width: 100%;
 }
-.btn[disabled],
-.seal-btn[disabled] {
+.btn[disabled] {
   background: transparent;
   border-color: var(--rule-strong);
   color: var(--ink-faint);
@@ -321,8 +306,6 @@ button {
   color: var(--ink-faint);
   cursor: default;
 }
-
-/* 落款風の印 */
 
 /* 入力欄 */
 .field {
@@ -567,11 +550,7 @@ textarea.field__input {
   letter-spacing: 0.06em;
   font-weight: 500;
 }
-.dateline__sub {
-  font-size: 12.5px;
-  color: var(--ink-soft);
-  letter-spacing: 0.06em;
-}
+
 .reader--vertical .dateline {
   flex-direction: row;
   writing-mode: vertical-rl;
@@ -581,62 +560,13 @@ textarea.field__input {
   font-size: 1.45rem;
   letter-spacing: 0.12em;
 }
-.reader--vertical .dateline__sub {
-  font-family: var(--font-body);
-  letter-spacing: 0.12em;
-}
-.late-mark {
-  color: var(--shu-ink);
-}
 
-/* 奥付 */
 .colophon {
   margin: 0;
   background: var(--paper-sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   padding: 0.6rem 1.1rem;
-}
-.colophon__title {
-  margin: 0 0 0.6rem;
-  font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.3em;
-  text-align: center;
-}
-.colophon__row {
-  display: grid;
-  grid-template-columns: 5.5em 1fr;
-  gap: 0.6rem;
-  padding: 0.6rem 0;
-  font-size: 14px;
-}
-.colophon__row + .colophon__row {
-  border-top: 1px solid var(--rule);
-}
-.colophon__row dt {
-  color: var(--ink-faint);
-}
-.colophon__row dd {
-  margin: 0;
-}
-.colophon__nav {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-top: 0.8rem;
-  gap: 0.6rem;
-}
-.colophon__nav .btn {
-  width: 100%;
-}
-.colophon__links {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 1.4rem;
-}
-.colophon__links .btn {
-  width: 100%;
 }
 
 /* --------------------------------------------------------------------------
@@ -665,7 +595,7 @@ textarea.field__input {
 }
 .book__bar {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 5rem minmax(0, 1fr) 5rem;
   align-items: center;
   padding: calc(0.7rem + env(safe-area-inset-top)) 1.2rem 0.2rem;
   font-size: 13.5px;
@@ -676,6 +606,11 @@ textarea.field__input {
   padding: 0.4rem 0.2rem;
 }
 .book__title {
+  padding: 0.4rem 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-body);
   font-size: 13px;
   letter-spacing: 0.14em;
@@ -759,10 +694,6 @@ textarea.field__input {
   font-size: 12.5px;
   color: var(--ink-soft);
   letter-spacing: 0.1em;
-}
-.leaf__late {
-  font-size: 11.5px;
-  color: var(--ink-faint);
 }
 
 .leaf__body {
@@ -1000,42 +931,6 @@ textarea.field__input {
    暦（月）
    -------------------------------------------------------------------------- */
 
-.cal-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  margin: 0.6rem 0 1rem;
-}
-.cal-head__title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.1rem;
-}
-.cal-head__sub {
-  flex-basis: 100%;
-  order: 3;
-  margin: -0.4rem 0 0;
-  font-size: 12.5px;
-  color: var(--ink-faint);
-}
-.cal-head__title {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-.cal-head__title small {
-  margin-left: 0.5rem;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink-faint);
-  letter-spacing: 0.04em;
-}
-
 .cal {
   padding: 0.9rem 0.75rem 0.6rem;
 }
@@ -1120,33 +1015,26 @@ textarea.field__input {
   inset: 12%;
   border-radius: 50%;
 }
-/* ひらいた日：朱の丸に白抜きの数字（判子を押したように） */
-.has-public .cal__mark {
+/* 出した日：朱の丸に白抜きの数字（判子を押したように） */
+.has-released .cal__mark,
+.has-changed .cal__mark {
   background: var(--shu);
 }
-.has-public .cal__num {
+.has-released .cal__num,
+.has-changed .cal__num {
   color: #fff;
   font-weight: 500;
 }
-/* とじた日：朱の輪 */
-.has-private .cal__mark {
+/* 書いた日（まだ出していない）：淡い墨の丸 */
+.has-written .cal__mark {
   background: var(--paper-deep);
   box-shadow: inset 0 0 0 1px var(--rule-strong);
 }
-.has-private .cal__num {
+.has-written .cal__num {
   color: var(--ink);
   font-weight: 500;
 }
-/* 書きかけ：数字の下に小さな点 */
-.has-draft .cal__mark {
-  inset: auto;
-  bottom: 14%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  background: var(--ink-faint);
-}
+
 .cal__cell.is-future .cal__num {
   color: var(--ink-faint);
   opacity: 0.6;
@@ -1197,80 +1085,7 @@ a.cal__cell:active {
 }
 
 /* --------------------------------------------------------------------------
-   暦（一年）：十二の小さな月。一年の本の「目次」
-   -------------------------------------------------------------------------- */
-
-.year {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.6rem;
-}
-@media (min-width: 30rem) {
-  .year {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-.year__month {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 0.7rem 0.6rem 0.6rem;
-  border-radius: 8px;
-  background: var(--paper-sheet);
-  border: 1px solid var(--rule);
-  transition: border-color 0.2s var(--ease);
-}
-.year__month:hover {
-  border-color: var(--rule-strong);
-}
-.year__month.is-current {
-  border-color: var(--ink-soft);
-}
-.year__label {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 0.45rem;
-  font-family: var(--font-body);
-  font-size: 13.5px;
-  font-weight: 600;
-}
-.year__label small {
-  font-family: var(--font-ui);
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--ink-faint);
-}
-.year__dots {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2.5px;
-}
-.year__dot {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--rule);
-}
-.year__dot.is-blank {
-  background: transparent;
-}
-.year__dot.has-public {
-  background: var(--shu);
-}
-.year__dot.has-private {
-  background: var(--ink-faint);
-}
-.year__dot.has-draft {
-  background: var(--ink-faint);
-}
-.year__dot.is-future {
-  opacity: 0.4;
-}
-
-/* 一年の記録の帯（ホーム） */
-
-/* --------------------------------------------------------------------------
-   書斎（ホーム）
+   各画面の見出し
    -------------------------------------------------------------------------- */
 
 .greeting {
@@ -1296,185 +1111,6 @@ a.cal__cell:active {
   color: var(--ink-faint);
 }
 
-
-
-/* 本棚 */
-.shelf {
-  display: flex;
-  gap: 0.5rem;
-  padding-right: 1rem;
-  align-items: flex-end;
-  overflow-x: auto;
-  padding: 0.6rem 0.2rem 0;
-  border-bottom: 3px solid #d9cfba;
-  scrollbar-width: none;
-}
-.spine {
-  --c: var(--iro-ai);
-  flex: none;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  width: 2.9rem;
-  height: 9.5rem;
-  padding: 0.85rem 0 0.6rem;
-  border-radius: 3px 3px 0 0;
-  background: var(--c);
-  color: #f6f1e6;
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  transition: transform 0.25s var(--ease);
-}
-.spine::before,
-.spine::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.25);
-}
-.spine::before {
-  top: 0.45rem;
-}
-.spine::after {
-  bottom: 2.4rem;
-}
-.spine:nth-child(5n + 2) {
-  --c: var(--iro-enji);
-  height: 9rem;
-}
-.spine:nth-child(5n + 3) {
-  --c: var(--iro-uguisu);
-  height: 9.8rem;
-}
-.spine:nth-child(5n + 4) {
-  --c: var(--iro-nibi);
-}
-.spine:nth-child(5n + 5) {
-  --c: var(--iro-kuchiba);
-  height: 9.2rem;
-}
-.spine:hover {
-  transform: translateY(-5px);
-}
-.spine__title {
-  writing-mode: vertical-rl;
-  margin-top: 0.3rem;
-}
-.spine__count {
-  font-family: var(--font-ui);
-  font-size: 10.5px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  opacity: 0.8;
-}
-.spine--empty {
-  background: transparent;
-  color: var(--ink-faint);
-  border: 1px dashed var(--rule-strong);
-  border-bottom: 0;
-}
-.spine--empty::before,
-.spine--empty::after {
-  display: none;
-}
-
-/* 出会い */
-.encounters {
-  display: grid;
-  gap: 0.6rem;
-}
-.encounter {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.95rem 1rem;
-  background: var(--paper-sheet);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  transition: border-color 0.2s var(--ease);
-}
-.encounter:hover {
-  border-color: var(--rule-strong);
-}
-.encounter__icon {
-  display: grid;
-  place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 50%;
-  background: var(--paper-deep);
-  font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-.encounter__body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.encounter__title {
-  font-size: 14.5px;
-  font-weight: 500;
-}
-.encounter__desc {
-  font-size: 12.5px;
-  color: var(--ink-faint);
-}
-.encounter__arrow {
-  color: var(--ink-faint);
-}
-
-/* 抜粋の一覧（同じ日など） */
-.excerpts {
-  display: grid;
-  gap: 0.7rem;
-}
-.excerpt {
-  display: block;
-  padding: 1.05rem 1.15rem;
-  background: var(--paper-sheet);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  transition: border-color 0.2s var(--ease);
-}
-.excerpt:hover {
-  border-color: var(--rule-strong);
-}
-.excerpt__text {
-  margin: 0 0 0.7rem;
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.95;
-  letter-spacing: 0.03em;
-  white-space: pre-wrap;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.excerpt__by {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-.excerpt__dir {
-  padding: 0 0.45rem;
-  border-radius: 999px;
-  background: var(--paper-deep);
-  color: var(--ink-faint);
-  font-size: 11px;
-}
-
 .avatar {
   display: inline-grid;
   place-items: center;
@@ -1494,20 +1130,7 @@ a.cal__cell:active {
   margin: 12vh 0 2.4rem;
   text-align: center;
 }
-.hero__mark {
-  display: inline-grid;
-  place-items: center;
-  width: 3.4rem;
-  height: 3.4rem;
-  margin-bottom: 1.6rem;
-  border-radius: 8px;
-  background: var(--shu);
-  color: #fff;
-  font-family: var(--font-body);
-  font-size: 1.4rem;
-  font-weight: 600;
-  transform: rotate(-3deg);
-}
+
 .hero__title {
   margin: 0 0 1rem;
   font-family: var(--font-body);
@@ -1585,34 +1208,7 @@ a.cal__cell:active {
   line-height: 2;
 }
 
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 13.5px;
-  color: var(--ink-soft);
-}
-
 /* 読書画面上部の公開状態：控えめに */
-.reader-vis {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  font-size: 12px;
-  color: var(--ink-faint);
-}
-.reader-vis i {
-  width: 0.5em;
-  height: 0.5em;
-  border-radius: 50%;
-  background: var(--ink-faint);
-}
-.reader-vis.is-public i {
-  background: var(--shu);
-}
-.dateline__author {
-  border-bottom: 1px solid var(--rule-strong);
-}
 
 /* 本を開く演出：閉じた本が開き、元日から今日までの頁がめくれる */
 .opening {
@@ -1692,13 +1288,13 @@ a.cal__cell:active {
   color: var(--ink-faint);
 }
 .opening__cover {
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.22), transparent 7%) var(--iro-ai);
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.22), transparent 7%) var(--c, var(--iro-ai));
   border-radius: 3px 8px 8px 3px;
   box-shadow: 0 18px 50px rgba(38, 35, 31, 0.3);
   will-change: transform;
 }
 .opening--vertical .opening__cover {
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.22), transparent 7%) var(--iro-ai);
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.22), transparent 7%) var(--c, var(--iro-ai));
   border-radius: 8px 3px 3px 8px;
 }
 .is-open .opening__cover {
@@ -1739,6 +1335,41 @@ a.cal__cell:active {
   line-height: 1.3;
   letter-spacing: 0.24em;
   writing-mode: vertical-rl;
+  max-height: 76%;
+  overflow: hidden;
+}
+/* 頁の束：書いた字数だけ、表紙の横に紙の厚みが見える */
+.opening__block {
+  position: absolute;
+  top: 0.4%;
+  bottom: 0.4%;
+  right: calc(var(--thick) * -1);
+  width: calc(var(--thick) + 8px);
+  border-radius: 0 3px 3px 0;
+  background: repeating-linear-gradient(to right, #efe8d9 0 2px, #d6ccb8 2px 3px);
+  box-shadow: 0 18px 40px rgba(38, 35, 31, 0.24);
+}
+.opening--vertical .opening__block {
+  right: auto;
+  left: calc(var(--thick) * -1);
+  border-radius: 3px 0 0 3px;
+}
+.is-open .opening__block {
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+.opening__others {
+  position: absolute;
+  top: calc(0.9rem + env(safe-area-inset-top));
+  right: 1.2rem;
+  padding: 0.5rem 0.2rem;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  transition: opacity 0.2s linear;
+}
+.opening__others.is-gone {
+  opacity: 0;
+  pointer-events: none;
 }
 @keyframes leafOver {
   from {
@@ -1747,4 +1378,318 @@ a.cal__cell:active {
   to {
     transform: rotateY(var(--turn));
   }
+}
+
+.leaf__notice {
+  flex-basis: 100%;
+  text-align: center;
+  color: var(--shu-ink);
+  letter-spacing: 0.02em;
+}
+
+/* --------------------------------------------------------------------------
+   作品：表紙・本棚・目次
+   -------------------------------------------------------------------------- */
+
+.cover {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 4.4rem;
+  aspect-ratio: 105 / 148; /* 文庫判 */
+  border-radius: 2px 4px 4px 2px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.2), transparent 9%) var(--c);
+  text-align: left;
+}
+.cover__label {
+  position: absolute;
+  top: 9%;
+  left: 14%;
+  max-height: 76%;
+  max-width: 62%;
+  padding: 0.5em 0.3em;
+  overflow: hidden;
+  background: var(--paper-sheet);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.12em;
+  writing-mode: vertical-rl;
+}
+.hero .cover,
+.door .cover {
+  width: 8.4rem;
+}
+.hero .cover__label,
+.door .cover__label {
+  font-size: 15px;
+}
+
+.works,
+.toc {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.works > li {
+  border-top: 1px solid var(--rule);
+}
+.works > li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.work {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+}
+.work__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.work__title {
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+.work__sub {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.work__synopsis {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+.work__meta {
+  margin-top: auto;
+  padding-top: 0.2rem;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.works__own {
+  position: relative;
+}
+.works__own .work__title {
+  padding-right: 5.5rem;
+}
+.works__edit {
+  position: absolute;
+  top: 0.6rem;
+  right: 0;
+  padding: 0.5rem 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+/* 文庫本一冊に向けて積み上がる帯 */
+.pile {
+  display: block;
+  height: 5px;
+  margin: 0.4rem 0 0.2rem;
+  border-radius: 3px;
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+.pile i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--shu);
+}
+.piled__chars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.3rem;
+  margin: 0;
+}
+.piled__chars strong {
+  font-family: var(--font-body);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.piled__chars small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.toc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.4rem 0 0.8rem;
+}
+.toc__row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.toc__day {
+  flex: none;
+  min-width: 4.2em;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.toc__opening {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-body);
+  font-size: 15px;
+}
+.toc__mark {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.toc__mark.is-changed {
+  color: var(--shu-ink);
+}
+
+/* 作品の扉 */
+.door {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.4rem;
+  text-align: center;
+}
+.door__title {
+  margin: 1.2rem 0 0;
+  font-family: var(--font-body);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+.door__author {
+  padding: 0.3rem 0.6rem;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.door__meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.door__synopsis {
+  margin: 1rem 0 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.95;
+  text-align: left;
+  white-space: pre-wrap;
+}
+.door .btn {
+  margin-top: 1.4rem;
+}
+
+/* 続きを楽しみにしてる */
+.cheer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+.cheer__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 2.75rem;
+  padding: 0 1.3rem;
+  border: 1px solid var(--shu-soft);
+  border-radius: 999px;
+  color: var(--shu-ink);
+  font-size: 14.5px;
+  transition: background 0.2s var(--ease);
+}
+.cheer__btn.is-on {
+  background: var(--shu-wash);
+}
+/* 栞：押すと朱に染まる */
+.cheer__mark {
+  width: 0.6em;
+  height: 1em;
+  background: var(--shu-soft);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+.cheer__btn.is-on .cheer__mark {
+  background: var(--shu);
+}
+.cheer__count {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+/* いちばん新しい日のあと */
+.tail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 18vh;
+  text-align: center;
+}
+.reader--vertical .tail {
+  padding-top: 0;
+}
+.tail__title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+.reader__title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-body);
+}
+.reader__top a {
+  flex: none;
+}
+
+/* いつから書くかの選択 */
+.choices {
+  display: grid;
+  gap: 0.5rem;
+}
+.choice {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--paper-sheet);
+  text-align: left;
+}
+.choice small {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.choice[aria-checked="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }

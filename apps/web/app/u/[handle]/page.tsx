@@ -1,24 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Bookshelf } from "@/components/Bookshelf";
 import { Shell } from "@/components/Masthead";
-import { Shelf, type ShelfBook } from "@/components/Shelf";
-import { api, type PublicEntry } from "@/lib/api";
-import { monthDay } from "@/lib/dates";
+import { api, type PublicWork } from "@/lib/api";
 
-/** 他の人の本棚（公開投稿のある年だけ） */
+type Data = { user: { handle: string; display_name: string; bio: string }; works: PublicWork[] };
+
+/** 書き手のページ：公開中の作品だけが並ぶ */
 export default function UserPage() {
   const { handle } = useParams<{ handle: string }>();
   const h = decodeURIComponent(handle);
-  const [data, setData] = useState<{ user: { handle: string; display_name: string; bio: string }; books: ShelfBook[] } | null | "none">(null);
-  const [recent, setRecent] = useState<PublicEntry[]>([]);
+  const [data, setData] = useState<Data | null | "none">(null);
   useEffect(() => {
-    api("GET", `/api/users/${encodeURIComponent(h)}`).then(setData).catch(() => setData("none"));
-    api<{ entries: PublicEntry[] }>("GET", `/api/users/${encodeURIComponent(h)}/recent`)
-      .then((r) => setRecent(r.entries))
-      .catch(() => setRecent([]));
+    api<Data>("GET", `/api/users/${encodeURIComponent(h)}`).then(setData).catch(() => setData("none"));
   }, [h]);
 
   return (
@@ -27,7 +23,7 @@ export default function UserPage() {
         {data === null ? (
           <div className="loading">ひらいています</div>
         ) : data === "none" ? (
-          <p className="empty-note">この本は見つかりませんでした</p>
+          <p className="empty-note">この書き手は見つかりませんでした</p>
         ) : (
           <>
             <div className="profile-head">
@@ -36,34 +32,8 @@ export default function UserPage() {
               <span className="profile-head__handle">@{data.user.handle}</span>
               {data.user.bio && <p className="profile-head__bio">{data.user.bio}</p>}
             </div>
-            <h2 className="section-title">本棚<small>公開した日のある年</small></h2>
-            {data.books.length ? (
-              <Shelf books={data.books} hrefFor={(y) => `/@${data.user.handle}/year/${y}`} />
-            ) : (
-              <p className="empty-note">公開された日は、まだありません</p>
-            )}
-            {recent.length > 0 && (
-              <>
-                <h2 className="section-title">最近の頁</h2>
-                <div className="excerpts">
-                  {recent.map((e) => (
-                    <Link key={e.date} href={`/@${e.author.handle}/${e.date}`} className="excerpt">
-                      <p className="excerpt__text">{e.content.replace(/\n{2,}/g, "\n")}</p>
-                      <span className="excerpt__by">
-                        {e.date.slice(0, 4)}年{monthDay(e.date)}
-                        {e.writing_direction === "vertical" && <span className="excerpt__dir">縦書き</span>}
-                        <span className="faint" style={{ marginLeft: "auto" }}>
-                          {e.char_count.toLocaleString()}字
-                        </span>
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </>
-            )}
-            <Link href="/random" className="btn btn--ghost btn--block" style={{ marginTop: "1.6rem" }}>
-              ほかの誰かの一頁へ
-            </Link>
+            <h2 className="section-title">作品</h2>
+            {data.works.length ? <Bookshelf works={data.works} showAuthor={false} /> : <p className="empty-note">公開された作品は、まだありません</p>}
           </>
         )}
       </main>
