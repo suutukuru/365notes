@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
 import { isAdmin } from "../lib/admin";
+import { deleteWork, DEPARTED } from "../lib/works";
 import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId } from "../lib/ids";
@@ -115,7 +116,10 @@ meRoutes.get("/", async (c) => {
 const handleHash = async (handle: string) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`365notes:${handle}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** 退会：登録も、書いたものも、すべて消す。元に戻せない */
+/**
+ * 退会：登録をすべて消す。作品は残し、書き手との結びつきだけを切る（消したい人は、先に作品を消してから退会する）。
+ * 公開していた作品は「退会した書き手」の作品として読める。非公開の作品と、まだ出していない文は、だれからも見えないまま残る
+ */
 meRoutes.delete("/", async (c) => {
   if ((await readJson(c))?.confirm !== true) return badRequest(c, "not_confirmed");
   const userId = uid(c);
@@ -126,8 +130,9 @@ meRoutes.delete("/", async (c) => {
   await db.batch([
     // 同じユーザーIDを別の人が取って、なりすませないようにする
     ...(profile ? [db.prepare(`INSERT INTO retired_handles (handle_hash) VALUES (?) ON CONFLICT DO NOTHING`).bind(await handleHash(profile.handle))] : []),
-    ...["cheers", "reports", "part_versions", "part_tombstones", "parts"].map((t) => del(`DELETE FROM ${t} WHERE ${mine}`)),
-    del(`DELETE FROM works WHERE user_id = ?`),
+    // 書き直す前の文は、書き手が戻すためのものなので残さない
+    ...["part_versions", "part_tombstones"].map((t) => del(`DELETE FROM ${t} WHERE ${mine}`)),
+    db.prepare(`UPDATE works SET user_id = ? WHERE user_id = ?`).bind(DEPARTED, userId),
     del(`DELETE FROM cheers WHERE user_id = ?`),
     del(`UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?`),
     del(`DELETE FROM legacy_drafts WHERE user_id = ?`),
@@ -371,10 +376,7 @@ meRoutes.delete("/works/:id", async (c) => {
   const db = c.env.DB;
   const work = await ownWork(db, uid(c), c.req.param("id"));
   if (!work) return notFound(c);
-  await db.batch([
-    ...["cheers", "reports", "part_versions", "part_tombstones", "parts"].map((t) => db.prepare(`DELETE FROM ${t} WHERE work_id = ?`).bind(work.id)),
-    db.prepare(`DELETE FROM works WHERE id = ?`).bind(work.id),
-  ]);
+  await deleteWork(db, work.id);
   return c.body(null, 204);
 });
 

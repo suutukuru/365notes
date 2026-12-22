@@ -59,7 +59,8 @@ function workView(r: PublicWorkRow) {
     last_day: r.last_day,
     /** 続きを楽しみにしている人の数（暫定で誰にでも見せる。docs/DESIGN.md §8） */
     cheers: r.cheers,
-    author: { handle: r.handle, display_name: r.display_name },
+    /** 退会した書き手なら handle は null */
+    author: { handle: r.handle || null, display_name: r.display_name },
   };
 }
 

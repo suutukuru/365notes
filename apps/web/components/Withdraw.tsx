@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-/** 退会：元に戻せないので、何が消えるかを見せ、確かめの印を付けてから */
+/** 退会：登録は消え、作品は残る。元に戻せないので、確かめの印を付けてから */
 export function Withdraw() {
   const { signOut } = useSession();
   const router = useRouter();
@@ -42,11 +43,16 @@ export function Withdraw() {
             <h2 id="withdraw-title" className="sheet__title">
               退会しますか
             </h2>
-            <p className="muted small">登録と、書いた作品がすべて消えます。公開していた作品も読めなくなります。元には戻せません。</p>
-            <p className="muted small">作品を残したいときは、先にこの画面の「バックアップ」で保存してください。同じユーザーIDは、もう使えなくなります。</p>
+            <p className="muted small">登録（メールアドレス・名前など）が消えます。元には戻せません。同じユーザーIDは、もう使えなくなります。</p>
+            <p className="muted small">
+              <strong>作品は残ります。</strong>公開している作品は「退会した書き手」の作品として読まれ続け、非公開の作品はだれにも見えないまま残ります。あなたの作品だという記録は残らないので、退会したあとは、直すことも消すこともできません。
+            </p>
+            <p className="muted small">
+              消したい作品があるときは、先に<Link href="/works" className="inline-link">自分の本</Link>から消してください。手元に残したいときは、この画面の「バックアップ」で保存できます。
+            </p>
             <label className="check">
               <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
-              すべて消えることを確かめました
+              退会すると作品に手を入れられないことを確かめました
             </label>
             {failed && (
               <p className="error" role="alert">
@@ -55,7 +61,7 @@ export function Withdraw() {
             )}
             <div className="sheet__actions">
               <button type="button" className="btn btn--shu" disabled={!sure || busy} onClick={withdraw}>
-                {busy ? "消しています" : "すべて消して退会する"}
+                {busy ? "手続きしています" : "退会する"}
               </button>
               <button type="button" className="btn btn--ghost" disabled={busy} onClick={close}>
                 やめる

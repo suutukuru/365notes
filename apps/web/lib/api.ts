@@ -117,7 +117,8 @@ export interface PublicWork {
   chars: number;
   last_day: number;
   cheers: number;
-  author: { handle: string; display_name: string };
+  /** 退会した書き手なら handle は null */
+  author: { handle: string | null; display_name: string };
 }
 
 export const rulesOf = (w: { indent: 0 | 1; blank_lines: BlankLines }): Rules => ({ indent: !!w.indent, blankLines: w.blank_lines });

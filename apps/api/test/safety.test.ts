@@ -62,9 +62,8 @@ describe("管理", () => {
     const r = await newUser();
     expect((await json(a.req("GET", "/api/me"))).admin).toBe(true);
     const find = async () => (await json(a.req("GET", "/api/admin/works"))).works.find((w: any) => w.id === id);
-    // 通報のない作品には手を出せない
+    // 通報がなければ、一覧には並ばない
     expect(await find()).toBeUndefined();
-    expect((await a.req("PUT", `/api/admin/works/${id}/suspension`)).status).toBe(404);
     await r.req("PUT", `/api/me/reports/${id}`, { reason: "harassment", day: 1, note: "困っています" });
     const w = await find();
     expect(w.reports).toMatchObject([{ day: 1, reason: "harassment", note: "困っています" }]);
@@ -106,11 +105,40 @@ describe("管理", () => {
   });
 });
 
+describe("管理者による非表示と削除", () => {
+  it("通報がなくても、見える作品を非表示にしたり消したりできる。非公開の作品には手を出せない", async () => {
+    const { u, id } = await shown();
+    const keep = await shown();
+    const secret = await newWork(u);
+    await write(u, secret, 1, "ひみつ");
+    const a = await admin();
+    for (const w of [secret, "nothing"])
+      for (const [m, p] of [["PUT", `${w}/suspension`], ["DELETE", w]] as const) expect((await a.req(m, `/api/admin/works/${p}`, { confirm: true })).status).toBe(404);
+    expect((await json(u.req("GET", `/api/me/works/${secret}`))).work.written).toBe(1);
+
+    expect((await a.req("PUT", `/api/admin/works/${id}/suspension`)).status).toBe(204);
+    expect((await anon().req("GET", `/api/works/${id}`)).status).toBe(404);
+    await a.req("DELETE", `/api/admin/works/${id}/suspension`);
+    expect((await anon().req("GET", `/api/works/${id}`)).status).toBe(200);
+
+    expect((await u.req("DELETE", `/api/admin/works/${id}`, { confirm: true })).status).toBe(404);
+    expect((await a.req("DELETE", `/api/admin/works/${id}`, {})).status).toBe(400);
+    expect((await a.req("DELETE", `/api/admin/works/${id}`, { confirm: true })).status).toBe(204);
+    expect((await u.req("GET", `/api/me/works/${id}`)).status).toBe(404);
+    expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM parts WHERE work_id = ?`).bind(id).first<any>()).n).toBe(0);
+    expect((await anon().req("GET", `/api/works/${keep.id}`)).status).toBe(200);
+  });
+});
+
 describe("退会", () => {
-  it("登録も書いたものもすべて消え、ほかの人のものは残る", async () => {
+  it("登録は消え、作品は書き手との結びつきを切って残る", async () => {
     const { u, id } = await shown();
     const other = await shown();
     await write(u, id, 1, "書き直し", 1);
+    const secret = await newWork(u);
+    await write(u, secret, 1, "ひみつ");
+    const removed = await newWork(u);
+    await u.req("DELETE", `/api/me/works/${removed}`);
     await u.req("PUT", `/api/me/cheers/${other.id}`);
     await u.req("PUT", `/api/me/reports/${other.id}`, { reason: "spam" });
     await other.u.req("PUT", `/api/me/cheers/${id}`);
@@ -119,12 +147,20 @@ describe("退会", () => {
     expect((await u.req("DELETE", "/api/me", {})).status).toBe(400);
     expect((await u.req("DELETE", "/api/me", { confirm: true })).status).toBe(204);
     expect((await u.req("GET", "/api/me")).status).toBe(401);
-    expect((await anon().req("GET", `/api/works/${id}`)).status).toBe(404);
-    expect((await anon().req("GET", `/api/users/${u.handle}`)).status).toBe(404);
+    // 公開していた作品は、書き手の名前を外して読める。出していない直しは見えない
+    const { work } = await json(anon().req("GET", `/api/works/${id}`));
+    expect(work.author).toEqual({ handle: null, display_name: "退会した書き手" });
+    expect((await json(anon().req("GET", `/api/works/${id}/parts/1`))).part.content).toBe("公開した文");
+    expect((await json(anon().req("GET", "/api/works"))).works.map((w: any) => w.id)).toContain(id);
+    // 非公開の作品は、残っているがだれにも見えない
+    expect((await anon().req("GET", `/api/works/${secret}`)).status).toBe(404);
+    const left = (await env.DB.prepare(`SELECT id, user_id FROM works WHERE id IN (?, ?, ?)`).bind(id, secret, removed).all<any>()).results;
+    expect(left.map((w) => [w.id, w.user_id]).sort()).toEqual([[id, "departed"], [secret, "departed"]].sort());
+    for (const h of [u.handle, "departed", ""]) expect((await anon().req("GET", `/api/users/${h}`)).status).toBe(404);
     const tables = (await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%' AND name <> 'd1_migrations'`).all<any>()).results;
     for (const { name } of tables) {
       const text = JSON.stringify((await env.DB.prepare(`SELECT * FROM "${name}"`).all()).results);
-      for (const trace of [uid, id, u.handle]) expect([name, text.includes(trace)]).toEqual([name, false]);
+      for (const trace of [uid, u.handle]) expect([name, text.includes(trace)]).toEqual([name, false]);
     }
     expect((await other.u.req("GET", `/api/works/${other.id}`)).status).toBe(200);
     // 同じユーザーIDは、ほかの人が取れない

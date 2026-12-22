@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AdminActions } from "@/components/AdminActions";
 import { CheerButton } from "@/components/CheerButton";
 import { Cover } from "@/components/Cover";
 import { Shell } from "@/components/Masthead";
 import { ReportButton } from "@/components/ReportButton";
 import { Toc } from "@/components/Toc";
 import { api, type PublicWork, type TocPart } from "@/lib/api";
+import { useSession } from "@/lib/session";
 import { bookmarkOf, workTitle } from "@/lib/works";
 
 type Data = { work: PublicWork; parts: TocPart[]; cheered: boolean };
@@ -37,6 +39,8 @@ export default function ReadWorkPage() {
 
 function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
   const { work, parts } = data;
+  const { admin } = useSession();
+  const router = useRouter();
   const [mark, setMark] = useState<number | null>(null);
   useEffect(() => setMark(bookmarkOf(work.id)), [work.id]);
   const first = parts[0]!.day;
@@ -47,9 +51,13 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
       <div className="door">
         <Cover id={work.id} title={work.title} />
         <h1 className="door__title">{workTitle(work)}</h1>
-        <Link href={`/@${work.author.handle}`} className="door__author">
-          {work.author.display_name}
-        </Link>
+        {work.author.handle ? (
+          <Link href={`/@${work.author.handle}`} className="door__author">
+            {work.author.display_name}
+          </Link>
+        ) : (
+          <span className="door__author">{work.author.display_name}</span>
+        )}
         <p className="door__meta">
           第{work.last_day}日まで ／ {work.days}日・{work.chars.toLocaleString()}字
         </p>
@@ -67,6 +75,14 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
       <h2 className="section-title">目次</h2>
       <Toc parts={parts} hrefFor={(d) => `/read/${work.id}/${d}`} />
       <ReportButton workId={work.id} authorHandle={work.author.handle} days={parts.map((p) => p.day)} />
+      {admin && (
+        <>
+          <h2 className="section-title">管理</h2>
+          <div className="row-actions">
+            <AdminActions work={work} onDone={() => router.replace("/discover")} />
+          </div>
+        </>
+      )}
     </>
   );
 }

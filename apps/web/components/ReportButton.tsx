@@ -7,7 +7,7 @@ import { REASONS } from "@/lib/reports";
 import { useSession } from "@/lib/session";
 
 /** 作品の扉のいちばん下：この作品を運営に知らせる。書き手には伝わらない */
-export function ReportButton({ workId, authorHandle, days }: { workId: string; authorHandle: string; days: number[] }) {
+export function ReportButton({ workId, authorHandle, days }: { workId: string; authorHandle: string | null; days: number[] }) {
   const { status, profile } = useSession();
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState("");

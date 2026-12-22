@@ -13,6 +13,7 @@ import worksMigration from "../../api/migrations/0003_works.sql";
 import typesetting from "../../api/migrations/0004_typesetting.sql";
 import partVersions from "../../api/migrations/0005_part_versions.sql";
 import reports from "../../api/migrations/0006_reports.sql";
+import departed from "../../api/migrations/0007_departed.sql";
 import type { AppEnv } from "../../api/src/env";
 import { adminRoutes } from "../../api/src/routes/admin";
 import { meRoutes } from "../../api/src/routes/me";
@@ -62,7 +63,9 @@ function insert(d: Database, table: string, r: Row) {
   );
 }
 
-const mine = (t: string) => (t === "works" || t === "cheers" ? `user_id = ?` : `work_id IN (SELECT id FROM works WHERE user_id = ?)`);
+/** 自分の作品と、退会して手放した作品 */
+const OWN = `user_id IN (?, 'departed')`;
+const mine = (t: string) => (t === "cheers" ? `user_id = ?` : t === "works" ? OWN : `work_id IN (SELECT id FROM works WHERE ${OWN})`);
 const dump = (d: Database) => Object.fromEntries(TABLES.map((t) => [t, rows(d, `SELECT * FROM ${t} WHERE ${mine(t)}`, ME)])) as Pick<Saved, (typeof TABLES)[number]>;
 
 export function snapshot(): Saved {
@@ -244,6 +247,7 @@ export async function boot() {
   db.exec(typesetting);
   db.exec(partVersions);
   db.exec(reports);
+  db.exec(departed);
   seedOthers();
   seedMe();
   const local = loadLocal();

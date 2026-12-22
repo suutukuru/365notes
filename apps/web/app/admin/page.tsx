@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AdminActions } from "@/components/AdminActions";
 import { Shell } from "@/components/Masthead";
 import { api, ApiError, type TocPart } from "@/lib/api";
 import { reasonLabel } from "@/lib/reports";
@@ -16,7 +17,7 @@ interface Report {
 interface Work {
   id: string;
   title: string;
-  handle: string;
+  handle: string | null;
   display_name: string;
   suspended_at: string | null;
   visibility: "public" | "private";
@@ -25,7 +26,7 @@ interface Work {
 
 const when = (iso: string) => new Intl.DateTimeFormat("ja-JP", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
-/** 管理：通報された作品を確かめ、公開を止める・戻す。管理者でなければ、サーバが何も返さない */
+/** 管理：通報された作品を確かめ、非表示にする・戻す・消す。管理者でなければ、サーバが何も返さない */
 export default function AdminPage() {
   const [works, setWorks] = useState<Work[] | "none" | "failed" | null>(null);
   const load = useCallback(
@@ -52,7 +53,7 @@ export default function AdminPage() {
       <main className="page fade-in">
         <section className="greeting">
           <h1 className="greeting__date">管理</h1>
-          <p className="greeting__sub">見られるのは、書き手が公開している文だけです。</p>
+          <p className="greeting__sub">見られるのは、書き手が公開している文だけです。通報のない作品は、その作品の目次の下から非表示や削除ができます。</p>
         </section>
         {works === "failed" ? (
           <button type="button" className="btn btn--ghost" onClick={load}>
@@ -69,7 +70,7 @@ export default function AdminPage() {
             {stopped.length > 0 && (
               <>
                 <h2 className="section-title">
-                  公開を止めている作品<small>{stopped.length}件</small>
+                  非表示にしている作品<small>{stopped.length}件</small>
                 </h2>
                 {stopped.map((w) => (
                   <Case key={w.id} work={w} reload={load} />
@@ -86,7 +87,6 @@ export default function AdminPage() {
 function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
   const [parts, setParts] = useState<TocPart[] | null>(null);
   const [text, setText] = useState<{ day: number; content: string } | null>(null);
-  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const url = `/api/admin/works/${work.id}`;
@@ -100,7 +100,6 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
       setError(true);
     } finally {
       setBusy(false);
-      setAsking(false);
     }
   };
   const read = (day: number) => act(async () => setText((await api<{ part: { day: number; content: string } }>("GET", `${url}/parts/${day}`)).part), false);
@@ -108,7 +107,7 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
     <section className="panel case">
       <h3 className="case__title">{workTitle(work)}</h3>
       <p className="muted small">
-        {work.display_name}（@{work.handle}）{work.suspended_at && `・${when(work.suspended_at)}に公開を止めた`}
+        {work.display_name}{work.handle && `（@${work.handle}）`}{work.suspended_at && `・${when(work.suspended_at)}に非表示にした`}
       </p>
       {work.reports.length > 0 && (
         <ul className="case__reports">
@@ -157,37 +156,13 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
         </p>
       )}
       <div className="row-actions" style={{ marginTop: "0.9rem" }}>
-        {work.suspended_at ? (
-          <button type="button" className="btn btn--ghost btn--small" disabled={busy} onClick={() => act(() => api("DELETE", `${url}/suspension`))}>
-            公開を戻す
+        <AdminActions work={{ ...work, suspended: !!work.suspended_at }} onDone={reload} />
+        {!work.suspended_at && (
+          <button type="button" className="btn btn--ghost btn--small" disabled={busy} onClick={() => act(() => api("DELETE", `${url}/reports`))}>
+            問題なし
           </button>
-        ) : (
-          <>
-            <button type="button" className="btn btn--shu btn--small" disabled={busy} onClick={() => setAsking(true)}>
-              公開を止める
-            </button>
-            <button type="button" className="btn btn--ghost btn--small" disabled={busy} onClick={() => act(() => api("DELETE", `${url}/reports`))}>
-              問題なし
-            </button>
-          </>
         )}
       </div>
-      {asking && (
-        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-label="公開を止める" onClick={() => setAsking(false)}>
-          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
-            <h2 className="sheet__title">『{workTitle(work)}』の公開を止めますか</h2>
-            <p className="muted small">ほかの人から見えなくなります。書き手の文は消えず、書き手には「運営が公開を止めています」と出ます。あとから戻せます。</p>
-            <div className="sheet__actions">
-              <button type="button" className="btn btn--shu" disabled={busy} onClick={() => act(() => api("PUT", `${url}/suspension`))}>
-                公開を止める
-              </button>
-              <button type="button" className="btn btn--ghost" onClick={() => setAsking(false)}>
-                やめる
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

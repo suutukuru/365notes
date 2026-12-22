@@ -8,7 +8,7 @@ import { useSession } from "@/lib/session";
 export type Cheer = { cheers: number; cheered: boolean };
 
 /** 「続きを楽しみにしてる」。人数はみんなに見える（暫定）。書き手本人には数だけを見せる */
-export function CheerButton({ workId, authorHandle, value, onChange }: { workId: string; authorHandle: string; value: Cheer; onChange: (c: Cheer) => void }) {
+export function CheerButton({ workId, authorHandle, value, onChange }: { workId: string; authorHandle: string | null; value: Cheer; onChange: (c: Cheer) => void }) {
   const { status, profile } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);

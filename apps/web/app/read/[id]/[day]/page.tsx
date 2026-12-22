@@ -137,9 +137,11 @@ export default function ReadDayPage() {
                     onChange={(c) => setInfo({ work: { ...work, cheers: c.cheers }, cheered: c.cheered })}
                   />
                 )}
-                <Link href={`/@${work.author.handle}`} className="text-btn">
-                  {work.author.display_name}の作品を見る ›
-                </Link>
+                {work.author.handle && (
+                  <Link href={`/@${work.author.handle}`} className="text-btn">
+                    {work.author.display_name}の作品を見る ›
+                  </Link>
+                )}
               </div>
             )
           }
