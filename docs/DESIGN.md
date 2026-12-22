@@ -395,3 +395,15 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 
 - `app/manifest.ts` と `public/sw.js`。圏外でも開いて書け、つながったら送る。
 - iPhone では、ホーム画面のものと Safari とで Cookie や保存が分かれる。ゲストの本は引き継げないので、「私」の案内では、先に「この本を残す」を勧める。
+
+### はじめて上げるとき（仮の住所：`https://365notes.tonteki.workers.dev`）
+
+まだ上げていない。環境「365notes」の環境変数 `CLOUDFLARE_API_TOKEN` に鍵を入れ、新しいセッションで行う（鍵の値は、画面にもコードにも出さない）。
+
+1. `cd apps/web && npx wrangler d1 create 365notes`。出てきた `database_id` を `apps/web/wrangler.jsonc` に書いてコミットする（秘密ではない）。
+2. `npm run deploy`。
+3. `openssl rand -base64 48 | npx wrangler secret put BETTER_AUTH_SECRET`。値は出力しない。はじめの一度だけ。
+4. 仮の住所で確かめる：ゲストで書く、鍵の登録、公開、圏外、処理時間（無料枠は1回10ミリ秒）。
+5. 書き手が登録したら、その人の `user.id` を `ADMIN_USER_IDS` に入れる。
+
+触ってよいのは、Worker と D1 の `365notes` だけ。同じアカウントに、ほかのアプリがある。
