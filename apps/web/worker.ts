@@ -3,10 +3,20 @@
  */
 import api from "../api/src/index";
 import type { Env } from "../api/src/env";
+import { migrate } from "../api/src/lib/migrate";
+import { MIGRATIONS } from "../api/src/lib/migrations";
 // @ts-ignore 組み立てたときにできる
 import web from "./.open-next/worker.js";
 
 type WebEnv = Omit<Env, "APP_ORIGIN"> & { APP_ORIGIN?: string };
+
+/** データベースの形を新しくする。動きはじめに一度だけ確かめ、失敗したら次にもう一度 */
+let ready: Promise<void> | null = null;
+const prepare = (db: D1Database) =>
+  (ready ??= migrate(db, MIGRATIONS).catch((e) => {
+    ready = null;
+    throw e;
+  }));
 
 export default {
   async fetch(request: Request, env: WebEnv, ctx: ExecutionContext): Promise<Response> {
@@ -18,9 +28,23 @@ export default {
     }
     // 住所を決めるまでは、開かれた住所をそのまま使う（この Worker に届くのは、結びつけた住所だけ）
     const apiEnv: Env = { ...env, APP_ORIGIN: env.APP_ORIGIN || url.origin };
-    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return api.fetch(request, apiEnv, ctx);
+    const publicApi = async (path: string) => {
+      await prepare(env.DB);
+      return api.fetch(new Request(new URL(path, url)), apiEnv, ctx);
+    };
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      try {
+        // 秘密の値が入るまで（はじめて上げた直後の数秒）は、だれも入れない
+        if ((env.BETTER_AUTH_SECRET ?? "").length < 32) throw new Error("BETTER_AUTH_SECRET is missing");
+        await prepare(env.DB);
+      } catch (e) {
+        console.error("not ready", e);
+        return Response.json({ error: "not_ready" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
+      }
+      return api.fetch(request, apiEnv, ctx);
+    }
     // 画面のサーバ側（lib/server.ts）から、外を回らずに API を読めるようにする。だれとしても入っていない扱い
-    (globalThis as { __publicApi?: (path: string) => Promise<Response> }).__publicApi = async (path) => api.fetch(new Request(new URL(path, url)), apiEnv, ctx);
+    (globalThis as { __publicApi?: (path: string) => Promise<Response> }).__publicApi = publicApi;
     return secure(await web.fetch(request, env, ctx));
   },
 };

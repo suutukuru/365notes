@@ -386,7 +386,7 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 ## Cloudflare
 
 - 本番は一つの Worker（`apps/web/worker.ts`、設定は `apps/web/wrangler.jsonc`）。`/api/*` は Hono、ほかは `@opennextjs/cloudflare` で組み立てた Next.js が返す。`apps/api/wrangler.jsonc` は手元の開発とテスト用。
-- 反映：`npm run deploy -w apps/web`（組み立て → D1 の移行 → 反映）。`BETTER_AUTH_SECRET` は `wrangler secret put` で入れ、**一度決めたら変えない**（全員のログインが切れる）。管理者は `ADMIN_USER_IDS`（これも secret）。
+- 反映：`main` に反映すると、Cloudflare が `npm run deploy` を行う。`BETTER_AUTH_SECRET` は**一度決まったら変えない**（全員のログインが切れる）。管理者は `ADMIN_USER_IDS`（これも secret）。
 - `APP_ORIGIN` を入れるまでは、開かれた住所をそのまま使う。正式なドメインが決まったら入れる。
 - 中身の決まった画面は、組み立てたときのものを返す（`populateCache` を抜くと、毎回描き直して無料枠の処理時間を使う）。
 - 大きさは圧縮後およそ1.6MB（無料枠の上限は3MB）。
@@ -398,12 +398,13 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 
 ### はじめて上げるとき（仮の住所：`https://365notes.tonteki.workers.dev`）
 
-まだ上げていない。環境「365notes」の環境変数 `CLOUDFLARE_API_TOKEN` に鍵を入れ、新しいセッションで行う（鍵の値は、画面にもコードにも出さない）。
+Cloudflare の画面で GitHub とつなぐ（Workers Builds）。鍵を Claude の側に置かないため。
 
-1. `cd apps/web && npx wrangler d1 create 365notes`。出てきた `database_id` を `apps/web/wrangler.jsonc` に書いてコミットする（秘密ではない）。
-2. `npm run deploy`。
-3. `openssl rand -base64 48 | npx wrangler secret put BETTER_AUTH_SECRET`。値は出力しない。はじめの一度だけ。
-4. 仮の住所で確かめる：ゲストで書く、鍵の登録、公開、圏外、処理時間（無料枠は1回10ミリ秒）。
-5. 書き手が登録したら、その人の `user.id` を `ADMIN_USER_IDS` に入れる。
+1. Cloudflare の画面で D1 を `365notes` の名前で作り、データベース ID を `apps/web/wrangler.jsonc` の `database_id` に書く（秘密ではない）。
+2. Workers & Pages で、このリポジトリを取り込む。名前は `365notes`、デプロイのコマンドは `npm run deploy`、組み立てのコマンドは空、場所はリポジトリのいちばん上。
+3. あとは `main` に反映するたびに上がる。
+4. 書き手が登録したら、その人の `user.id` を、Cloudflare の画面で `ADMIN_USER_IDS`（secret）に入れる。
 
-触ってよいのは、Worker と D1 の `365notes` だけ。同じアカウントに、ほかのアプリがある。
+- `scripts/deploy.mjs` が、組み立て・反映・`BETTER_AUTH_SECRET`（なければ作る）をまとめて行う。
+- データベースの移行は、Worker が動きはじめに自分で行う（`apps/api/src/lib/migrate.ts`。上げるときの鍵に D1 の権限が要らないように）。記録は wrangler と同じ `d1_migrations`。移行のファイルを足したら `migrations.ts` にも足す。
+- 触ってよいのは、Worker と D1 の `365notes` だけ。同じアカウントに、ほかのアプリがある。

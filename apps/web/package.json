@@ -7,7 +7,7 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "build:cf": "opennextjs-cloudflare build && opennextjs-cloudflare populateCache local",
-    "deploy": "npm run build:cf && wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.21.2",

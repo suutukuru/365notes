@@ -44,4 +44,4 @@ npm run build:demo   # apps/demo/dist/ に index.html・app.js・app.css がで�
 - ほかの人の作品は見本（apps/demo/src/seed.ts）。非公開の見本も混ぜてあり、どの画面にも出ないことを確かめられる
 - 自分の作品はこの端末（使えればアーティファクトの保存場所）にだけ残る
 
-本番（Cloudflare）への反映は `npm run deploy -w apps/web`。くわしくは docs/DESIGN.md の「Cloudflare」。
+本番（Cloudflare）へは、`main` に反映すると上がる（`npm run deploy`）。くわしくは docs/DESIGN.md の「Cloudflare」。
