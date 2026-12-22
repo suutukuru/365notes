@@ -7,6 +7,7 @@ import "../../web/app/book.css";
 import "./demo.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import AdminPage from "../../web/app/admin/page";
 import AboutPage from "../../web/app/about/page";
 import HelpPage from "../../web/app/help/page";
 import TermsPage from "../../web/app/terms/page";
@@ -47,6 +48,7 @@ const PAGES: Record<string, () => React.ReactNode> = {
   readDay: ReadDayPage,
   user: UserPage,
   about: AboutPage,
+  admin: AdminPage,
   help: HelpPage,
   terms: TermsPage,
   privacy: PrivacyPage,
@@ -85,7 +87,7 @@ function Return() {
   if (status !== "anonymous") return null;
   return (
     <div className="demo-note demo-note--out">
-      <span>お試し版でログアウトした状態です。書いた作品は残っています。メールアドレスもパスワードも要りません。</span>
+      <span>お試し版でログアウトした状態です。続きから試せます。メールアドレスもパスワードも要りません。</span>
       <button
         type="button"
         onClick={async () => {

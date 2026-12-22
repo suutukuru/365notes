@@ -15,6 +15,7 @@ import { Cover } from "./Cover";
 import { Editor, ModeSwitch, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
+import { SuspendedNote } from "./SuspendedNote";
 import { Choice, WritePanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
 
 /**
@@ -297,7 +298,7 @@ function DayLeaf({
   const released = !!leaf.part?.released;
   const changed = !!leaf.part?.changed;
   /** ほかの人がいま読めるか */
-  const live = released && work.visibility === "public";
+  const live = released && work.visibility === "public" && !work.suspended;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const run = async (f: () => Promise<void>, message: string) => {
@@ -404,7 +405,7 @@ function DayLeaf({
           {leaf.loaded && (released || !empty) ? (
             <button type="button" className={`visibility ${live ? "is-public" : ""}`} onClick={() => setAsking(true)}>
               <span className="visibility__dot" aria-hidden />
-              {!released ? "この日を公開する" : !live ? "作品は非公開" : changed && !empty ? "公開中・直しは自分だけ" : "公開中"}
+              {work.suspended ? "公開は停止中" : !released ? "この日を公開する" : !live ? "作品は非公開" : changed && !empty ? "公開中・直しは自分だけ" : "公開中"}
             </button>
           ) : (
             <span className="leaf__count">
@@ -499,7 +500,22 @@ function DayLeaf({
           </div>
         </div>
       )}
-      {asking && !done && (
+      {asking && !done && !!work.suspended && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="stopped-title" onClick={closeSheet}>
+          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
+            <h2 id="stopped-title" className="sheet__title">
+              公開が止められています
+            </h2>
+            <SuspendedNote />
+            <div className="sheet__actions">
+              <button type="button" className="btn btn--primary btn--block" onClick={closeSheet}>
+                閉じる
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {asking && !done && !work.suspended && (
         <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title" onClick={closeSheet}>
           <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
             <h2 id="release-title" className="sheet__title">

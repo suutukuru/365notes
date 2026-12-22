@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Backup } from "@/components/Keep";
 import { Shell } from "@/components/Masthead";
+import { Withdraw } from "@/components/Withdraw";
 import { bookShowsBlank, setBookShowsBlank } from "@/components/MyBook";
 import { api, ApiError, browserTimeZone } from "@/lib/api";
 import type { Direction } from "@/lib/config";
@@ -12,7 +13,7 @@ import { useSession } from "@/lib/session";
 import { sendLeftovers } from "@/lib/usePart";
 
 export default function MePage() {
-  const { status, userId, profile, refresh, signOut } = useSession();
+  const { status, userId, profile, admin, refresh, signOut } = useSession();
   const [unsent, setUnsent] = useState(0);
   const [stuck, setStuck] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -97,9 +98,17 @@ export default function MePage() {
           </div>
         </dl>
         {userId && <Backup userId={userId} />}
-        <button className="text-btn" style={{ marginTop: "1.6rem" }} onClick={() => setLeaving(true)}>
-          ログアウト
-        </button>
+        {admin && (
+          <Link href="/admin" className="btn btn--ghost btn--block" style={{ marginTop: "1.4rem" }}>
+            管理（通報の確認）
+          </Link>
+        )}
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "1.6rem" }}>
+          <button className="text-btn" onClick={() => setLeaving(true)}>
+            ログアウト
+          </button>
+          <Withdraw />
+        </div>
         {leaving && (
           <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="leave-title" onClick={closeLeave}>
             <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>

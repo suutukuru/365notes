@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CheerButton } from "@/components/CheerButton";
 import { Cover } from "@/components/Cover";
 import { Shell } from "@/components/Masthead";
+import { ReportButton } from "@/components/ReportButton";
 import { Toc } from "@/components/Toc";
 import { api, type PublicWork, type TocPart } from "@/lib/api";
 import { bookmarkOf, workTitle } from "@/lib/works";
@@ -65,6 +66,7 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
       </div>
       <h2 className="section-title">目次</h2>
       <Toc parts={parts} hrefFor={(d) => `/read/${work.id}/${d}`} />
+      <ReportButton workId={work.id} authorHandle={work.author.handle} days={parts.map((p) => p.day)} />
     </>
   );
 }

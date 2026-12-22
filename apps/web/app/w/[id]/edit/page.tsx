@@ -7,6 +7,7 @@ import { Gate } from "@/components/Gate";
 import { ExportWork } from "@/components/Keep";
 import { Shell } from "@/components/Masthead";
 import { Load } from "@/components/OpenWork";
+import { SuspendedNote } from "@/components/SuspendedNote";
 import { WorkForm } from "@/components/WorkForm";
 import { api, type OwnWork } from "@/lib/api";
 import { workTitle } from "@/lib/works";
@@ -66,6 +67,7 @@ function Settings({ work }: { work: OwnWork }) {
   return (
     <>
       <h2 className="section-title">公開</h2>
+      {!!work.suspended && <SuspendedNote />}
       <div className="segmented" role="group" aria-label="作品の公開">
         <button type="button" aria-pressed={vis === "private"} onClick={() => change("private")}>
           非公開

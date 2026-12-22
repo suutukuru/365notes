@@ -12,7 +12,9 @@ import tombstones from "../../api/migrations/0002_entry_tombstones.sql";
 import worksMigration from "../../api/migrations/0003_works.sql";
 import typesetting from "../../api/migrations/0004_typesetting.sql";
 import partVersions from "../../api/migrations/0005_part_versions.sql";
+import reports from "../../api/migrations/0006_reports.sql";
 import type { AppEnv } from "../../api/src/env";
+import { adminRoutes } from "../../api/src/routes/admin";
 import { meRoutes } from "../../api/src/routes/me";
 import { publicRoutes } from "../../api/src/routes/public";
 import { d1 } from "./d1";
@@ -241,6 +243,7 @@ export async function boot() {
   db.exec(worksMigration);
   db.exec(typesetting);
   db.exec(partVersions);
+  db.exec(reports);
   seedOthers();
   seedMe();
   const local = loadLocal();
@@ -252,18 +255,25 @@ export async function boot() {
   }
 }
 
-const env = () => ({ DB: d1(db, scheduleSave), APP_ORIGIN: location.origin, BETTER_AUTH_SECRET: "" }) as unknown as AppEnv["Bindings"];
+const env = () => ({ DB: d1(db, scheduleSave), APP_ORIGIN: location.origin, BETTER_AUTH_SECRET: "", ADMIN_USER_IDS: ME }) as unknown as AppEnv["Bindings"];
 
 const app = new Hono<AppEnv>({ strict: false }).basePath("/api");
 app.use("*", async (c, next) => {
   c.set("viewer", signedIn ? { userId: ME } : null);
   await next();
 });
+// お試し版では「あなた」が管理者も兼ねる（通報から管理までを試せるように）
 // 仮のログイン：どんなメールアドレスとパスワードでも「あなた」として入る
-app.post("/auth/sign-in/email", (c) => ((signedIn = true), flush(), c.json({ ok: true })));
-app.post("/auth/sign-up/email", (c) => ((signedIn = true), flush(), c.json({ ok: true })));
+const signIn = () => {
+  if (!rows(db, `SELECT id FROM "user" WHERE id = ?`, ME).length) seedMe(); // 退会したあと：はじめから
+  signedIn = true;
+  flush();
+};
+app.post("/auth/sign-in/email", (c) => (signIn(), c.json({ ok: true })));
+app.post("/auth/sign-up/email", (c) => (signIn(), c.json({ ok: true })));
 app.post("/auth/sign-out", (c) => ((signedIn = false), flush(), c.json({ ok: true })));
 app.route("/me", meRoutes);
+app.route("/admin", adminRoutes);
 app.route("/", publicRoutes);
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 app.onError((err, c) => {

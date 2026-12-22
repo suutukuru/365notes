@@ -72,6 +72,8 @@ export interface Profile {
 export type Heading = "day" | "day_date" | "date" | "none";
 
 export interface OwnWork {
+  /** 運営が公開を止めている */
+  suspended: number;
   id: string;
   title: string;
   synopsis: string;

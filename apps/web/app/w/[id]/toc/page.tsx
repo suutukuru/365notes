@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Calendar, CalendarLegend, type DayMark } from "@/components/Calendar";
 import { Gate } from "@/components/Gate";
 import { Shell } from "@/components/Masthead";
+import { SuspendedNote } from "@/components/SuspendedNote";
 import { Load } from "@/components/OpenWork";
 import { Toc } from "@/components/Toc";
 import { api, type OwnWork, type TocPart } from "@/lib/api";
@@ -55,6 +56,7 @@ function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
           {work.cheers > 0 && `・${work.cheers}人が続きを楽しみにしています`}
         </p>
       </section>
+      {!!work.suspended && <SuspendedNote />}
       {day >= 1 && (
         <Link href={`/w/${work.id}/${open}`} className="btn btn--primary btn--block" style={{ marginBottom: "1.2rem" }}>
           {day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}

@@ -10,6 +10,8 @@ interface SessionState {
   status: "loading" | "anonymous" | "authenticated";
   userId: string | null;
   profile: Profile | null;
+  /** 管理の入口を見せるか（できることはサーバが決める） */
+  admin: boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -20,10 +22,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<SessionState["status"]>("loading");
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [admin, setAdmin] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      const me = await api<{ user: { id: string }; profile: Profile | null }>("GET", "/api/me");
+      const me = await api<{ user: { id: string }; profile: Profile | null; admin?: boolean }>("GET", "/api/me");
       // 別のユーザーでログインし直した場合、前のユーザーの退避原稿を消す
       const last = localStorage.getItem("365notes:last-user");
       if (last && last !== me.user.id) {
@@ -34,6 +37,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("365notes:last-user", me.user.id);
       setUserId(me.user.id);
       setProfile(me.profile);
+      setAdmin(me.admin === true);
       setStatus("authenticated");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -57,6 +61,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("365notes:last-user");
     setUserId(null);
     setProfile(null);
+    setAdmin(false);
     setStatus("anonymous");
   }, [userId]);
 
@@ -73,7 +78,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("online", send);
   }, [userId]);
 
-  return <Ctx.Provider value={{ status, userId, profile, refresh, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ status, userId, profile, admin, refresh, signOut }}>{children}</Ctx.Provider>;
 }
 
 export function useSession() {

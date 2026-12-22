@@ -2,6 +2,8 @@ export interface Env {
   DB: D1Database;
   APP_ORIGIN: string;
   BETTER_AUTH_SECRET: string;
+  /** 管理者の user.id（カンマ区切り）。なければ、だれも管理できない */
+  ADMIN_USER_IDS?: string;
   /** 設定されていれば Google ログインを有効にする（フェーズ2） */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

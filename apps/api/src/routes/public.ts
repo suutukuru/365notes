@@ -7,7 +7,7 @@ import { badRequest, notFound } from "../lib/http";
  * 公開側の API。
  *
  * 原則：ここにあるすべてのクエリは、閲覧者が誰であっても（書き手本人であっても）
- *   1. 公開中で、出した日が一つ以上ある作品（VISIBLE_WORK）
+ *   1. 公開中で（運営が止めておらず）、出した日が一つ以上ある作品（VISIBLE_WORK）
  *   2. その中の、出した文（released_content）
  * だけから結果を導く。書き手の手元の文（content）は決して参照しない。
  * 非公開の作品・まだ何も出していない作品・存在しない作品は、まったく同じ 404 になる。
@@ -18,7 +18,10 @@ import { badRequest, notFound } from "../lib/http";
  */
 export const publicRoutes = new Hono<AppEnv>();
 
-export const VISIBLE_WORK = `w.visibility = 'public'
+/** 書き手が公開していて、運営が止めていない */
+const OPEN_WORK = `w.visibility = 'public' AND w.suspended_at IS NULL`;
+
+export const VISIBLE_WORK = `${OPEN_WORK}
   AND EXISTS (SELECT 1 FROM parts vp WHERE vp.work_id = w.id AND vp.released_content IS NOT NULL)`;
 
 /** 頁の頭に刷るもの */
@@ -74,7 +77,7 @@ export async function listVisibleWorks(
          JOIN profiles a ON a.user_id = w.user_id
          JOIN parts p ON p.work_id = w.id AND p.released_content IS NOT NULL
          ${opt.join ?? ""}
-        WHERE w.visibility = 'public' ${opt.where ? `AND ${opt.where}` : ""}
+        WHERE ${OPEN_WORK} ${opt.where ? `AND ${opt.where}` : ""}
         GROUP BY w.id
         ORDER BY MAX(p.released_at) DESC, w.id
         LIMIT ? OFFSET ?`,
@@ -130,7 +133,7 @@ publicRoutes.get("/works/:id/parts/:day", async (c) => {
               (SELECT MAX(day) FROM parts WHERE work_id = p.work_id AND day < p.day AND released_content IS NOT NULL) AS prev,
               (SELECT MIN(day) FROM parts WHERE work_id = p.work_id AND day > p.day AND released_content IS NOT NULL) AS next
          FROM parts p JOIN works w ON w.id = p.work_id
-        WHERE w.id = ? AND w.visibility = 'public' AND p.day = ? AND p.released_content IS NOT NULL`,
+        WHERE w.id = ? AND ${OPEN_WORK} AND p.day = ? AND p.released_content IS NOT NULL`,
     )
     .bind(id, day)
     .first<{ day: number; content: string; char_count: number; heading: Heading; date: string | null; prev: number | null; next: number | null }>();

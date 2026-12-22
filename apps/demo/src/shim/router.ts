@@ -72,6 +72,7 @@ export const ROUTES: Route[] = [
   route("/w/:id/:day", "workDay"),
   route("/settings", "settings"),
   route("/about", "about"),
+  route("/admin", "admin"),
   route("/help", "help"),
   route("/terms", "terms"),
   route("/privacy", "privacy"),

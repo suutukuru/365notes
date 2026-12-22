@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { createAuth } from "./auth";
 import type { AppEnv } from "./env";
+import { adminRoutes } from "./routes/admin";
 import { meRoutes } from "./routes/me";
 import { publicRoutes } from "./routes/public";
 
@@ -46,6 +47,7 @@ app.use("*", async (c, next) => {
 });
 
 app.route("/me", meRoutes);
+app.route("/admin", adminRoutes);
 app.route("/", publicRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

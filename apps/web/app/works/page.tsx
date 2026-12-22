@@ -45,7 +45,7 @@ function Works({ profile }: { profile: Profile }) {
                       <i style={{ width: `${Math.min(100, (w.chars / CONFIG.bookChars) * 100)}%` }} />
                     </span>
                     <span className="work__meta">
-                      {w.chars.toLocaleString()}字・{w.visibility === "private" ? "非公開" : w.released ? `${w.released}日ぶん公開中` : "公開した日はまだない"}
+                      {w.chars.toLocaleString()}字・{w.suspended ? "公開は停止中" : w.visibility === "private" ? "非公開" : w.released ? `${w.released}日ぶん公開中` : "公開した日はまだない"}
                       {w.cheers > 0 && `・${w.cheers}人が楽しみに`}
                     </span>
                   </span>

@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
+import { isAdmin } from "../lib/admin";
 import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId } from "../lib/ids";
@@ -37,6 +38,8 @@ interface WorkRow {
   chars: number;
   released: number;
   cheers: number;
+  /** 運営が公開を止めているか */
+  suspended: number;
 }
 
 interface PartRow {
@@ -98,6 +101,7 @@ meRoutes.get("/", async (c) => {
   ]);
   return c.json({
     user,
+    ...(isAdmin(c.env, c.get("viewer")) ? { admin: true } : {}),
     profile: profile && {
       handle: profile.handle,
       display_name: profile.display_name,
@@ -106,6 +110,72 @@ meRoutes.get("/", async (c) => {
       default_direction: profile.default_direction,
     },
   });
+});
+
+const handleHash = async (handle: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`365notes:${handle}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+/** 退会：登録も、書いたものも、すべて消す。元に戻せない */
+meRoutes.delete("/", async (c) => {
+  if ((await readJson(c))?.confirm !== true) return badRequest(c, "not_confirmed");
+  const userId = uid(c);
+  const db = c.env.DB;
+  const profile = await getProfile(db, userId);
+  const mine = `work_id IN (SELECT id FROM works WHERE user_id = ?)`;
+  const del = (sql: string) => db.prepare(sql).bind(userId);
+  await db.batch([
+    // 同じユーザーIDを別の人が取って、なりすませないようにする
+    ...(profile ? [db.prepare(`INSERT INTO retired_handles (handle_hash) VALUES (?) ON CONFLICT DO NOTHING`).bind(await handleHash(profile.handle))] : []),
+    ...["cheers", "reports", "part_versions", "part_tombstones", "parts"].map((t) => del(`DELETE FROM ${t} WHERE ${mine}`)),
+    del(`DELETE FROM works WHERE user_id = ?`),
+    del(`DELETE FROM cheers WHERE user_id = ?`),
+    del(`UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?`),
+    del(`DELETE FROM legacy_drafts WHERE user_id = ?`),
+    del(`DELETE FROM profiles WHERE user_id = ?`),
+    del(`DELETE FROM session WHERE "userId" = ?`),
+    del(`DELETE FROM account WHERE "userId" = ?`),
+    del(`DELETE FROM "user" WHERE id = ?`),
+  ]);
+  return c.body(null, 204);
+});
+
+// ------------------------------------------------------------ 通報
+
+const REASONS = ["rights", "harassment", "minor", "illegal", "spam", "other"];
+
+/** 公開されている作品を運営に知らせる。見えない作品は、存在しない作品と同じ 404 */
+meRoutes.put("/reports/:id", async (c) => {
+  const db = c.env.DB;
+  const userId = uid(c);
+  const body = await readJson(c);
+  if (!body) return badRequest(c, "invalid_body");
+  const day = body.day ?? null;
+  if (day !== null && !Number.isInteger(day)) return badRequest(c, "invalid_day");
+  if (!REASONS.includes(body.reason as string)) return badRequest(c, "invalid_reason");
+  const note = body.note ?? "";
+  if (typeof note !== "string" || note.length > CONFIG.maxReportNoteChars * 8 || countChars(note.trim()) > CONFIG.maxReportNoteChars) return badRequest(c, "invalid_note");
+  const work = await db
+    .prepare(
+      `SELECT w.id, w.user_id FROM works w WHERE w.id = ?1 AND ${VISIBLE_WORK}
+          AND (?2 IS NULL OR EXISTS (SELECT 1 FROM parts p WHERE p.work_id = w.id AND p.day = ?2 AND p.released_content IS NOT NULL))`,
+    )
+    .bind(c.req.param("id"), day)
+    .first<{ id: string; user_id: string }>();
+  if (!work) return notFound(c);
+  if (work.user_id === userId) return badRequest(c, "own_work");
+  const now = new Date();
+  // 同じ作品への二度目は、前の通報を書きかえる
+  const r = await db
+    .prepare(
+      `INSERT INTO reports (id, work_id, day, reporter_id, reason, note, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+        WHERE (SELECT COUNT(*) FROM reports WHERE reporter_id = ?4 AND created_at > ?8 AND work_id <> ?2) < ${CONFIG.maxReportsPerDay}
+       ON CONFLICT (work_id, reporter_id) WHERE closed_at IS NULL DO UPDATE SET day = excluded.day, reason = excluded.reason, note = excluded.note, created_at = excluded.created_at`,
+    )
+    .bind(newId(), work.id, day, userId, body.reason, note.trim(), now.toISOString(), new Date(now.getTime() - 86_400_000).toISOString())
+    .run();
+  if (r.meta.changes === 0) return c.json({ error: "too_many_reports" }, 429);
+  return c.body(null, 204);
 });
 
 /** プロフィールの作成・更新。handle（ユーザーID）は作成時のみ指定でき、以後変更しない（暫定） */
@@ -133,6 +203,7 @@ meRoutes.put("/profile", async (c) => {
   if (!existing) {
     const handle = typeof body.handle === "string" ? body.handle.trim().toLowerCase() : "";
     if (!CONFIG.handlePattern.test(handle)) return badRequest(c, "invalid_handle");
+    if (await c.env.DB.prepare(`SELECT 1 FROM retired_handles WHERE handle_hash = ?`).bind(await handleHash(handle)).first()) return c.json({ error: "handle_taken" }, 409);
     const r = await c.env.DB.prepare(
       `INSERT INTO profiles (user_id, handle, display_name, bio, timezone, default_direction, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -176,7 +247,7 @@ meRoutes.use("*", async (c, next) => {
 // ============================================================ 作品
 
 const WORK_COLUMNS = `w.id, w.title, w.synopsis, w.start_date, w.days, w.writing_direction, w.visibility,
-  w.heading, w.indent, w.blank_lines,
+  w.heading, w.indent, w.blank_lines, w.suspended_at IS NOT NULL AS suspended,
   (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS written,
   (SELECT COALESCE(SUM(p.char_count), 0) FROM parts p WHERE p.work_id = w.id) AS chars,
   (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.released_content IS NOT NULL) AS released,
@@ -301,7 +372,7 @@ meRoutes.delete("/works/:id", async (c) => {
   const work = await ownWork(db, uid(c), c.req.param("id"));
   if (!work) return notFound(c);
   await db.batch([
-    ...["cheers", "part_versions", "part_tombstones", "parts"].map((t) => db.prepare(`DELETE FROM ${t} WHERE work_id = ?`).bind(work.id)),
+    ...["cheers", "reports", "part_versions", "part_tombstones", "parts"].map((t) => db.prepare(`DELETE FROM ${t} WHERE work_id = ?`).bind(work.id)),
     db.prepare(`DELETE FROM works WHERE id = ?`).bind(work.id),
   ]);
   return c.body(null, 204);
