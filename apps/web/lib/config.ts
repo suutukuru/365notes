@@ -5,7 +5,7 @@ export const CONFIG = {
   /** #1 文字数上限（API 側と合わせる） */
   maxEntryChars: 20_000,
   /** 入力が止まってから下書きをサーバへ送るまで */
-  draftDebounceMs: 1500,
+  draftDebounceMs: 2500,
   /** 文庫本一冊のおよその字数（積み上がりの目安） */
   bookChars: 100_000,
   /** #7 ページ送りのアニメーション時間 */

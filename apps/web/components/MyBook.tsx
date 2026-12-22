@@ -291,6 +291,8 @@ function DayLeaf({
         <WritingPad
           ref={padRef}
           value={leaf.text}
+          currentText={leaf.currentText}
+          epoch={leaf.epoch}
           onChange={leaf.onInput}
           direction={direction}
           placeholder={day === 1 ? "書き出しを。" : "続きを。"}

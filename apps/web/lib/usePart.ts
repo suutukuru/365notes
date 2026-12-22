@@ -94,6 +94,13 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
   const [notice, setNotice] = useState<string | null>(null);
   const [neighbors, setNeighbors] = useState<Neighbors>({ prev: null, next: null });
 
+  /** 外から文を入れかえた回数。書く画面は、これが進んだときだけ入力欄を書き換える */
+  const [epoch, setEpoch] = useState(0);
+  const adoptText = (t: string) => {
+    setText(t);
+    setEpoch((n) => n + 1);
+  };
+
   /** 非同期処理から常に最新を読むための値 */
   const s = useRef({
     text: "",
@@ -135,7 +142,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
 
   const persistLocalSoon = useCallback(() => {
     if (localTimer.current) return;
-    localTimer.current = setTimeout(persistLocalNow, 150);
+    localTimer.current = setTimeout(persistLocalNow, 400);
   }, [persistLocalNow]);
 
   const setPartBoth = (p: OwnPart | null) => {
@@ -153,7 +160,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
 
       const adopt = (t: string, dirty: boolean) => {
         Object.assign(v, { text: t, baseRevision: rev, dirty, blocked: false });
-        setText(t);
+        adoptText(t);
         setConflict(null);
         if (dirty) {
           persistLocalNow();
@@ -172,7 +179,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       // 手元の原稿が、いまのサーバの版を前提に書かれている（未送信なだけ）
       if (mine.baseRevision === rev) return adopt(mine.text, true);
       Object.assign(v, { ...mine, dirty: true, blocked: true });
-      setText(mine.text);
+      adoptText(mine.text);
       setConflict({
         mine: { label: "この端末で書いた文", text: mine.text },
         theirs: server ? { label: "別の端末で書かれた文", text: server.content } : { label: "別の端末で消された（白紙）", text: "" },
@@ -197,7 +204,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
           if (!v.loaded && !v.dirty) {
             const local = loadLocal(userId, page);
             Object.assign(v, local ? { text: local.content, baseRevision: local.baseRevision, dirty: local.dirty } : {});
-            setText(v.text);
+            adoptText(v.text);
           }
           v.blocked = true;
           setStatus("offline");
@@ -305,6 +312,18 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
   );
   scheduleRef.current = scheduleSave;
 
+  const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 控えてある文を画面に出す */
+  const showNow = useCallback(() => {
+    if (!showTimer.current) return;
+    clearTimeout(showTimer.current);
+    showTimer.current = null;
+    const v = s.current;
+    setText(v.text);
+    setNotice(null);
+    if (v.dirty && !v.blocked) setStatus("local");
+  }, []);
+
   /** すぐに保存する（頁をめくる・閉じるとき） */
   const flush = useCallback(
     (keepalive = false) => {
@@ -312,10 +331,11 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
         clearTimeout(saveTimer.current);
         saveTimer.current = null;
       }
+      showNow();
       persistLocalNow();
       if (s.current.dirty && !s.current.blocked) void save({ keepalive, final: true });
     },
-    [persistLocalNow, save],
+    [persistLocalNow, save, showNow],
   );
 
   // 画面に戻った・オンラインに戻った：未送信なら送り、そうでなければ最新を読み直す。離れるときは送る
@@ -342,21 +362,23 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
   }, [load, save, flush]);
 
   // ------------------------------------------------------------ 操作
+  /**
+   * 打つたびに呼ばれる。変換中の表示を遅らせないよう、ここでは控えを取るだけにして、
+   * 画面（字数・保存の状態）は手が少し止まってから一度に直す
+   */
   const onInput = useCallback(
     (value: string) => {
-      setText(value);
-      setNotice(null);
       const v = s.current;
       v.text = value;
       v.dirty = true;
       persistLocalSoon();
-      if (!v.blocked) {
-        setStatus("local");
-        scheduleSave();
-      }
+      if (!v.blocked) scheduleSave();
+      if (showTimer.current) clearTimeout(showTimer.current);
+      showTimer.current = setTimeout(showNow, 350);
     },
-    [persistLocalSoon, scheduleSave],
+    [persistLocalSoon, scheduleSave, showNow],
   );
+  const currentText = useCallback(() => s.current.text, []);
 
   /**
    * 出す（release）・ひっこめる（withdraw）。
@@ -423,7 +445,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       const rev = c.part?.revision ?? 0;
       const pick = keep === "mine" ? c.mine : c.theirs;
       Object.assign(v, { text: pick.text, baseRevision: rev, blocked: false, dirty: keep === "mine" });
-      setText(pick.text);
+      adoptText(pick.text);
       setConflict(null);
       if (keep === "mine") {
         persistLocalNow();
@@ -444,6 +466,8 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     notice,
     conflict,
     neighbors,
+    epoch,
+    currentText,
     loaded: status !== "loading",
     onInput,
     setReleased,

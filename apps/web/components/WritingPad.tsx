@@ -4,7 +4,10 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayou
 import type { Direction } from "@/lib/config";
 import { TextHistory } from "@/lib/history";
 import { countBody, indentParagraphs, insertPageBreak, tidyPaste, wrap, type Edit } from "@/lib/typeset";
-import { LEADINGS, padFont, setView, useView } from "@/lib/view";
+import { LEADINGS, padFont, useView } from "@/lib/view";
+
+/** キーボードの高さの見込み（変換候補の段まで） */
+const KEYBOARD = 336;
 
 export interface PadHandle {
   /** さわった操作の中で呼ぶ（iOS は操作の外の focus ではキーボードを出さない） */
@@ -18,7 +21,11 @@ export interface PadHandle {
 export const WritingPad = forwardRef<
   PadHandle,
   {
+    /** 画面に出す文（字数に使う）。打っているあいだは少し遅れて届く */
     value: string;
+    /** いちばん新しい文と、それが外から入れかえられた回数 */
+    currentText: () => string;
+    epoch: number;
     onChange: (text: string) => void;
     direction: Direction;
     placeholder: string;
@@ -28,14 +35,12 @@ export const WritingPad = forwardRef<
     pending: boolean;
     onDone: (offset: number) => void;
   }
->(function WritingPad({ value, onChange, direction, placeholder, label, readOnly, status, pending, onDone }, ref) {
+>(function WritingPad({ value, currentText, epoch, onChange, direction, placeholder, label, readOnly, status, pending, onDone }, ref) {
   const view = useView();
   const vertical = direction === "vertical" && view.pad === "book";
   const taRef = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
-  const selection = useRef<{ start: number; end: number } | null>(null);
   const [note, setNote] = useState("");
-  const [, redraw] = useState(0);
   const historyRef = useRef<TextHistory | null>(null);
   historyRef.current ??= new TextHistory({ text: value, start: value.length, end: value.length });
   const history = historyRef.current;
@@ -56,35 +61,40 @@ export const WritingPad = forwardRef<
     },
   }));
 
+  // 外から文が書き換わったとき（別の端末の文を取り込んだときなど）だけ、入力欄と履歴を入れかえる
   useLayoutEffect(() => {
     const ta = taRef.current!;
-    // 外から文が書き換わったとき（別の端末の文を取り込んだときなど）は、履歴を作り直す
-    if (!composing.current && value !== history.current.text) {
-      history.reset({ text: value, start: ta.selectionStart, end: ta.selectionEnd });
-      redraw((n) => n + 1);
-    }
-    const sel = selection.current;
-    if (sel) {
-      selection.current = null;
-      ta.setSelectionRange(sel.start, sel.end);
-      reveal(ta, sel.end, vertical);
-    }
-  }, [value, history, vertical]);
+    const now = currentText();
+    if (now === ta.value) return;
+    ta.value = now;
+    history.reset({ text: now, start: ta.selectionStart, end: ta.selectionEnd });
+    syncButtons();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [epoch]);
 
-  const commit = (text: string, start: number, end: number, kind: "type" | "edit") => {
-    // 変換の途中は履歴に残さず、決まったところでまとめて一つにする
-    if (!composing.current) {
-      history.push({ text, start, end }, kind);
-      redraw((n) => n + 1);
-    }
-    onChange(text);
-  };
+  /** 戻す・進むが押せるかどうかが変わったときだけ描き直す */
+  const [steps, setSteps] = useState("");
+  const syncButtons = useCallback(() => setSteps(`${history.canUndo}${history.canRedo}`), [history]);
+  void steps;
+
+  /** 道具などで文を書き換える。普通に打つときは通らない */
+  const write = useCallback(
+    (text: string, start: number, end: number) => {
+      const ta = taRef.current!;
+      ta.value = text;
+      ta.setSelectionRange(start, end);
+      reveal(ta, end, vertical);
+      syncButtons();
+      onChange(text);
+    },
+    [onChange, syncButtons, vertical],
+  );
   const apply = (e: Edit) => {
-    if (readOnly || e.text === taRef.current?.value) return;
     const ta = taRef.current!;
+    if (readOnly || e.text === ta.value) return;
     history.updateSelection(ta.selectionStart, ta.selectionEnd);
-    selection.current = { start: e.start, end: e.end };
-    commit(e.text, e.start, e.end, "edit");
+    history.push(e, "edit");
+    write(e.text, e.start, e.end);
   };
 
   /** 貼り付け：メモなどの文を整えて入れる。「戻す」を一度押せば、貼り付けたままの文になる */
@@ -98,9 +108,9 @@ export const WritingPad = forwardRef<
     history.updateSelection(a, b);
     history.push(put(raw), "edit");
     const next = put(tidy);
-    selection.current = { start: next.start, end: next.end };
-    commit(next.text, next.start, next.end, "edit");
-    setNote("貼り付けた文を整えました（戻すと元のまま）");
+    history.push(next, "edit");
+    write(next.text, next.start, next.end);
+    setNote("文を整えました");
   };
 
   const step = useCallback(
@@ -109,12 +119,9 @@ export const WritingPad = forwardRef<
       if (!ta || composing.current || readOnly) return;
       history.updateSelection(ta.selectionStart, ta.selectionEnd);
       const s = dir === "undo" ? history.undo() : history.redo();
-      if (!s) return;
-      selection.current = { start: s.start, end: s.end };
-      redraw((n) => n + 1);
-      onChange(s.text);
+      if (s) write(s.text, s.start, s.end);
     },
-    [history, onChange, readOnly],
+    [history, write, readOnly],
   );
 
   const autoIndent = useRef(view.autoIndent);
@@ -145,31 +152,56 @@ export const WritingPad = forwardRef<
     return () => ta.removeEventListener("beforeinput", onBefore);
   }, [step, history]);
 
-  // キーボードが出ても紙面が隠れないよう、見えている範囲に合わせる
+  // キーボードに隠れないよう、見えている範囲に合わせる
   useEffect(() => {
+    const ta = taRef.current!;
     const vv = window.visualViewport;
-    if (!vv) return;
     const root = document.documentElement;
+    const full = window.innerHeight;
+    // ほかのアプリの中に埋め込まれているとき（お試し版など）は、キーボードの高さが伝わってこない。
+    // 指で使う端末なら、書いているあいだは下にキーボードがあるものとして空けておく
+    const embedded = window.parent !== window && window.matchMedia("(pointer: coarse)").matches;
     const set = () => {
-      root.style.setProperty("--vvh", `${vv.height}px`);
-      root.style.setProperty("--vvtop", `${vv.offsetTop}px`);
+      const seen = Math.min(vv?.height ?? full, window.innerHeight);
+      const covered = embedded && document.activeElement === ta && seen > full - 100;
+      root.style.setProperty("--vvh", `${covered ? Math.max(210, full - KEYBOARD) : seen}px`);
+      root.style.setProperty("--vvtop", `${vv?.offsetTop ?? 0}px`);
     };
     set();
-    vv.addEventListener("resize", set);
-    vv.addEventListener("scroll", set);
+    vv?.addEventListener("resize", set);
+    vv?.addEventListener("scroll", set);
+    ta.addEventListener("focus", set);
+    ta.addEventListener("blur", set);
     return () => {
-      vv.removeEventListener("resize", set);
-      vv.removeEventListener("scroll", set);
+      vv?.removeEventListener("resize", set);
+      vv?.removeEventListener("scroll", set);
+      ta.removeEventListener("focus", set);
+      ta.removeEventListener("blur", set);
       root.style.removeProperty("--vvh");
       root.style.removeProperty("--vvtop");
     };
   }, []);
 
+  /** 縦書きの末尾を書いているときは、行が増えたら最新の行（左端）へ追従する */
+  const width = useRef(0);
+  const follow = useRef(0);
   const onInput = (ta: HTMLTextAreaElement) => {
-    commit(ta.value, ta.selectionStart, ta.selectionEnd, "type");
-    // 縦書き：末尾を書いているときは、最新の行（左端）へ追従する
-    if (vertical && ta.selectionEnd >= ta.value.length - 1) requestAnimationFrame(() => (ta.scrollLeft = -ta.scrollWidth));
+    // 変換の途中は控えを渡すだけ（入力欄には触らない）。履歴には、決まったところでまとめて一つ残す
+    onChange(ta.value);
+    if (!composing.current) {
+      history.push({ text: ta.value, start: ta.selectionStart, end: ta.selectionEnd }, "type");
+      syncButtons();
+    }
+    if (!vertical || follow.current) return;
+    follow.current = requestAnimationFrame(() => {
+      follow.current = 0;
+      const w = ta.scrollWidth;
+      if (w === width.current) return;
+      width.current = w;
+      if (w > ta.clientWidth && ta.selectionEnd >= ta.value.length - 1) ta.scrollLeft = -w;
+    });
   };
+  useEffect(() => () => cancelAnimationFrame(follow.current), []);
 
   /** 選んでいる範囲に対する操作 */
   const tool = (f: (text: string, a: number, b: number) => Edit) => () => {
@@ -200,13 +232,34 @@ export const WritingPad = forwardRef<
   const lh = Math.round(size * LEADINGS[view.leading]);
   return (
     <>
+      <header className="pad__bar">
+        <div className="tools" role="toolbar" aria-label="書くときの道具">
+          {view.tools &&
+            tools.map((t) => (
+              // 押してもキーボードが閉じないように、フォーカスを移さない
+              <button key={t.label} type="button" aria-label={t.aria} disabled={t.off || readOnly} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={t.run}>
+                {t.label}
+              </button>
+            ))}
+        </div>
+        <span className="pad__info">
+          <Count text={value} />
+          <span className="pad__status" aria-live="polite">
+            {note || (pending ? "" : status)}
+          </span>
+        </span>
+        <button type="button" className="btn btn--primary pad__done" onClick={() => onDone(taRef.current?.selectionEnd ?? value.length)}>
+          完了
+        </button>
+      </header>
       <div className="pad">
         <textarea
           ref={taRef}
           className={`pad__ta ${vertical ? "is-v" : ""}`}
           style={{ fontFamily: padFont(view.font), fontSize: size, lineHeight: `${lh}px`, "--plh": `${lh}px` } as CSSProperties}
-          value={value}
-          onChange={(e) => onInput(e.target)}
+          // 値は React に持たせない（打つたびに照合と書き戻しが入り、変換中の表示が遅れるため）
+          defaultValue={value}
+          onInput={(e) => onInput(e.currentTarget)}
           onPaste={onPaste}
           onCompositionStart={(e) => {
             composing.current = true;
@@ -232,30 +285,6 @@ export const WritingPad = forwardRef<
           aria-label={label}
         />
       </div>
-      <footer className="pad__foot">
-        {view.tools && (
-          <div className="tools" role="toolbar" aria-label="書くときの道具">
-            {tools.map((t) => (
-              // 押してもキーボードが閉じないように、フォーカスを移さない
-              <button key={t.label} type="button" aria-label={t.aria} disabled={t.off || readOnly} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={t.run}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="pad__bar">
-          <button type="button" className="pad__toggle" aria-expanded={view.tools} aria-label="道具を出す・しまう" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => setView({ tools: !view.tools })}>
-            {view.tools ? "﹀" : "︿"}
-          </button>
-          <Count text={value} />
-          <span className={`pad__status ${pending && !note ? "is-pending" : ""}`} aria-live="polite">
-            {note || status}
-          </span>
-          <button type="button" className="btn btn--primary pad__done" onClick={() => onDone(taRef.current?.selectionEnd ?? value.length)}>
-            完了
-          </button>
-        </div>
-      </footer>
     </>
   );
 });
@@ -264,7 +293,7 @@ export const WritingPad = forwardRef<
 const Count = memo(function Count({ text }: { text: string }) {
   const [n, setN] = useState(() => countBody(text));
   useEffect(() => {
-    const t = setTimeout(() => setN(countBody(text)), 250);
+    const t = setTimeout(() => setN(countBody(text)), 100);
     return () => clearTimeout(t);
   }, [text]);
   return (
