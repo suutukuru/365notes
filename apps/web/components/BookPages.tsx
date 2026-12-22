@@ -67,7 +67,7 @@ export interface BookPagesProps {
   title: string;
   folio: string;
   /** はじめに開く頁。数なら、その文字のある頁 */
-  enter?: "first" | "last" | number;
+  enter?: "first" | "last";
   /** 端からさらにめくれるか・めくったとき。false を返すと元の頁に戻す */
   canEdge: (dir: 1 | -1) => boolean;
   onEdge: (dir: 1 | -1) => boolean | Promise<boolean>;
@@ -183,9 +183,8 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     const last = out.length - 1;
     if (!entered.current) {
       entered.current = true;
-      if (typeof enter === "number") anchor.current = enter;
       if (enter === "last") anchor.current = offsetAtLine(out[last]![0]);
-      setPage(enter === "last" ? last : typeof enter === "number" ? pageOf(enter) : 0);
+      setPage(enter === "last" ? last : 0);
     } else if (onTail.current) setPage(out.length);
     else if (anchor.current !== null) setPage(pageOf(anchor.current));
     else setPage((p) => (p === 0 ? 0 : Math.min(p, last)));

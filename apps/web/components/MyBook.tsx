@@ -260,10 +260,14 @@ function DayLeaf({
     setDone(null);
     setFailed(null);
   };
-  /** 書き終えたときのカーソル位置。その頁を開く */
-  const [resume, setResume] = useState<number | null>(null);
+  /** 「読む」を押したときに書いていた位置。頁をめくらずに「書く」へ戻ったら、ここから続ける */
+  const [wrote, setWrote] = useState<number | null>(null);
+  const turned = useRef(false);
   const [spot, setSpot] = useState({ page: 0, pages: 1 });
-  const onPage = useCallback((page: number, pages: number) => setSpot({ page, pages }), []);
+  const onPage = useCallback((page: number, pages: number) => {
+    if (page > 0) turned.current = true;
+    setSpot({ page, pages });
+  }, []);
 
   const startEditing = (offset: number) => {
     if (!leaf.loaded || leaf.conflict) return;
@@ -272,12 +276,14 @@ function DayLeaf({
     padRef.current?.focusAt(offset);
   };
   useEffect(() => {
-    writeRef.current = () => startEditing(leaf.text.trim() ? (endRef.current?.() ?? leaf.text.length) : 0);
+    writeRef.current = () =>
+      startEditing(!leaf.text.trim() ? 0 : wrote !== null && !turned.current ? Math.min(wrote, leaf.text.length) : (endRef.current?.() ?? leaf.text.length));
   });
   /** 本で読む。はじめて開くとき（アプリを開くたびに一度）は、本が開く演出を見せる */
   const finish = (offset: number) => {
     leaf.flush();
-    setResume(Math.max(0, offset - 1));
+    setWrote(offset);
+    turned.current = false;
     setEditing(false);
     if (isToday) playOpening();
   };
@@ -372,7 +378,7 @@ function DayLeaf({
             heading={heading}
             title={workTitle(work)}
             folio={String(day)}
-            enter={resume ?? enter}
+            enter={wrote === null ? enter : "first"}
             canEdge={(d) => canGo(d, leaf.neighbors)}
             onEdge={(d) => {
               leaf.flush();
