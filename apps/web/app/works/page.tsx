@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Cover } from "@/components/Cover";
 import { Gate } from "@/components/Gate";
+import { GuestNote } from "@/components/GuestNote";
 import { Shell } from "@/components/Masthead";
 import type { OwnWork, Profile } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
@@ -25,6 +26,7 @@ function Works({ profile }: { profile: Profile }) {
       <section className="greeting">
         <h1 className="greeting__date">自分の本</h1>
       </section>
+      <GuestNote />
       {failed ? (
         <button type="button" className="btn btn--ghost" onClick={reload}>
           もう一度ひらく

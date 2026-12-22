@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { unitOf } from "@/lib/dates";
-import { setAfterLogin } from "@/lib/entry";
+import { useNeedsRegistration } from "@/lib/register";
 import { REASONS } from "@/lib/reports";
 import { useSession } from "@/lib/session";
 
 /** 作品の扉のいちばん下：この作品を運営に知らせる。書き手には伝わらない */
 export function ReportButton({ workId, authorHandle, days, dated }: { workId: string; authorHandle: string | null; days: number[]; dated: number }) {
-  const { status, profile } = useSession();
+  const { status, guest, profile } = useSession();
+  const registered = useNeedsRegistration();
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState("");
   const [reason, setReason] = useState("");
@@ -60,16 +60,16 @@ export function ReportButton({ workId, authorHandle, days, dated }: { workId: st
                   </button>
                 </div>
               </>
-            ) : status !== "authenticated" ? (
+            ) : status !== "authenticated" || guest ? (
               <>
                 <h2 id="report-title" className="sheet__title">
                   この作品を通報する
                 </h2>
-                <p className="muted small">いたずらを防ぐため、通報にはログインが要ります。</p>
+                <p className="muted small">いたずらを防ぐため、通報には登録が要ります。</p>
                 <div className="sheet__actions">
-                  <Link href="/login" className="btn btn--primary" onClick={() => setAfterLogin({ to: `/read/${workId}`, why: "ログインすると、元の作品に戻ります。" })}>
-                    ログインする
-                  </Link>
+                  <button type="button" className="btn btn--primary" onClick={() => registered({ to: `/read/${workId}`, why: "通報には、登録が要ります。終わると、元の作品に戻ります。" }, false)}>
+                    登録へすすむ
+                  </button>
                   <button type="button" className="btn btn--ghost" onClick={close}>
                     やめる
                   </button>

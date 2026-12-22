@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { CONFIG } from "../config";
 import type { AppEnv } from "../env";
+import { confirmCode, isFresh, isNamed, isRegistered, issueCode, readCode, REGISTERED } from "../lib/account";
 import { isAdmin } from "../lib/admin";
 import { deletingWork, DEPARTED } from "../lib/works";
 import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
@@ -103,14 +104,21 @@ async function getProfile(db: D1Database, userId: string) {
 meRoutes.get("/", async (c) => {
   const userId = uid(c);
   const admin = isAdmin(c.env, c.get("viewer"));
-  const [user, profile, unread, waiting] = await Promise.all([
-    c.env.DB.prepare(`SELECT id, email FROM "user" WHERE id = ?`).bind(userId).first<{ id: string; email: string }>(),
+  const [user, profile, unread, waiting, account] = await Promise.all([
+    c.env.DB.prepare(`SELECT id FROM "user" WHERE id = ?`).bind(userId).first<{ id: string }>(),
     getProfile(c.env.DB, userId),
     c.env.DB.prepare(`SELECT COUNT(*) AS n FROM notices WHERE user_id = ? AND read_at IS NULL`).bind(userId).first<{ n: number }>(),
     admin ? waitingReports(c.env.DB) : 0,
+    c.env.DB.prepare(`SELECT ${REGISTERED("?1")} AS registered, EXISTS (SELECT 1 FROM recovery_codes WHERE user_id = ?1 AND confirmed_at IS NOT NULL) AS recovery`).bind(userId).first<{ registered: number; recovery: number }>(),
   ]);
   return c.json({
     user,
+    /** 登録せずに書いている人 */
+    guest: !account!.registered,
+    /** 復旧コードを控えてあるか */
+    recovery: !!account!.recovery,
+    /** 書き手の名前を決めてあるか（決めるまでは公開できない） */
+    named: !!profile && isNamed(profile.handle),
     /** まだ読んでいない、運営からのお知らせの数 */
     unread: unread!.n,
     ...(admin ? { admin: true, waiting } : {}),
@@ -156,7 +164,7 @@ meRoutes.delete("/", async (c) => {
   const del = (sql: string) => db.prepare(sql).bind(userId);
   await db.batch([
     // 同じユーザーIDを別の人が取って、なりすませないようにする
-    ...(profile ? [db.prepare(`INSERT INTO retired_handles (handle_hash) VALUES (?) ON CONFLICT DO NOTHING`).bind(await handleHash(profile.handle))] : []),
+    ...(profile && isNamed(profile.handle) ? [db.prepare(`INSERT INTO retired_handles (handle_hash) VALUES (?) ON CONFLICT DO NOTHING`).bind(await handleHash(profile.handle))] : []),
     // 書き直す前の文は、書き手が戻すためのものなので残さない
     ...["part_versions", "part_tombstones"].map((t) => del(`DELETE FROM ${t} WHERE ${mine}`)),
     db.prepare(`UPDATE works SET user_id = ?, departed_at = ? WHERE user_id = ?`).bind(DEPARTED, new Date().toISOString(), userId),
@@ -165,12 +173,41 @@ meRoutes.delete("/", async (c) => {
     del(`DELETE FROM notices WHERE user_id = ?`),
     del(`DELETE FROM legacy_drafts WHERE user_id = ?`),
     del(`DELETE FROM profiles WHERE user_id = ?`),
+    del(`DELETE FROM recovery_codes WHERE user_id = ?`),
+    del(`DELETE FROM passkey WHERE "userId" = ?`),
     del(`DELETE FROM session WHERE "userId" = ?`),
     del(`DELETE FROM account WHERE "userId" = ?`),
     del(`DELETE FROM "user" WHERE id = ?`),
   ]);
   return c.body(null, 204);
 });
+
+// ------------------------------------------------------------ 登録
+
+/**
+ * 復旧コードを作る（前のコードは、新しいほうを控えたと確かめるまで使える）。
+ * 開いたままの端末をさわった人に作られないよう、確かめ直した直後だけ
+ */
+meRoutes.post("/recovery", async (c) => {
+  const { userId, since } = c.get("viewer")!;
+  if (!(await isRegistered(c.env.DB, userId))) return c.json({ error: "registration_required" }, 403);
+  if (!isFresh(since)) return c.json({ error: "not_fresh" }, 403);
+  return c.json({ code: await issueCode(c.env.DB, userId) }, 201);
+});
+
+/** コードを控えた */
+meRoutes.put("/recovery", async (c) => {
+  const code = readCode((await readJson(c))?.code);
+  if (!code || !(await confirmCode(c.env.DB, uid(c), code))) return badRequest(c, "wrong_code");
+  return c.body(null, 204);
+});
+
+/** ほかの人に届くこと（楽しみにする・通報する）は、登録した人だけ */
+for (const path of ["/cheers/:id", "/reports/:id"])
+  meRoutes.put(path, async (c, next) => {
+    if (!(await isRegistered(c.env.DB, uid(c)))) return c.json({ error: "registration_required" }, 403);
+    await next();
+  });
 
 // ------------------------------------------------------------ 通報
 
@@ -211,7 +248,7 @@ meRoutes.put("/reports/:id", async (c) => {
   return c.body(null, 204);
 });
 
-/** プロフィールの作成・更新。handle（ユーザーID）は作成時のみ指定でき、以後変更しない（暫定） */
+/** プロフィールの作成・更新。handle（ユーザーID）は一度だけ決められ、以後変更しない（暫定）。ゲストは仮のものから始まる */
 meRoutes.put("/profile", async (c) => {
   const userId = uid(c);
   const body = await readJson(c);
@@ -233,13 +270,17 @@ meRoutes.put("/profile", async (c) => {
 
   const now = new Date().toISOString();
 
-  if (!existing) {
+  if (!existing || (body.handle !== undefined && !isNamed(existing.handle))) {
     const handle = typeof body.handle === "string" ? body.handle.trim().toLowerCase() : "";
-    if (!CONFIG.handlePattern.test(handle)) return badRequest(c, "invalid_handle");
+    if (!CONFIG.handlePattern.test(handle) || !isNamed(handle)) return badRequest(c, "invalid_handle");
+    if (!(await isRegistered(c.env.DB, userId))) return c.json({ error: "registration_required" }, 403);
     if (await c.env.DB.prepare(`SELECT 1 FROM retired_handles WHERE handle_hash = ?`).bind(await handleHash(handle)).first()) return c.json({ error: "handle_taken" }, 409);
     const r = await c.env.DB.prepare(
       `INSERT INTO profiles (user_id, handle, display_name, bio, timezone, default_direction, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET handle = excluded.handle, display_name = excluded.display_name, bio = excluded.bio,
+              timezone = excluded.timezone, default_direction = excluded.default_direction, updated_at = excluded.updated_at
+         WHERE NOT EXISTS (SELECT 1 FROM profiles o WHERE o.handle = excluded.handle AND o.user_id <> excluded.user_id)
        ON CONFLICT DO NOTHING`,
     )
       .bind(userId, handle, displayName, bio, timezone, dir, now, now)
@@ -272,13 +313,25 @@ meRoutes.put("/profile", async (c) => {
 meRoutes.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
   // 読むだけの人（楽しみにする・通報する）には、名前を決めてもらわなくてよい
-  if (path === "/api/me" || path === "/api/me/profile" || /^\/api\/me\/(cheers|reports|notices)(\/|$)/.test(path)) return next();
+  if (path === "/api/me" || path === "/api/me/profile" || /^\/api\/me\/(cheers|reports|notices|recovery)(\/|$)/.test(path)) return next();
   const p = await getProfile(c.env.DB, uid(c));
   if (!p) return c.json({ error: "profile_required" }, 403);
   await next();
 });
 
 // ============================================================ 作品
+
+/** 公開できるのは、登録して、書き手の名前を決めた人だけ。だめなら理由を返す */
+async function cannotPublish(db: D1Database, userId: string) {
+  if (!(await isRegistered(db, userId))) return "registration_required";
+  return isNamed((await getProfile(db, userId))!.handle) ? null : "name_required";
+}
+for (const path of ["/works/:id/release", "/works/:id/parts/:day/release"])
+  meRoutes.post(path, async (c, next) => {
+    const why = await cannotPublish(c.env.DB, uid(c));
+    if (why) return c.json({ error: why }, 403);
+    await next();
+  });
 
 const WORK_COLUMNS = `w.id, w.title, w.synopsis, w.start_date, w.days, w.writing_direction, w.visibility,
   w.heading, w.indent, w.blank_lines, w.suspended_at IS NOT NULL AS suspended,
@@ -393,6 +446,10 @@ meRoutes.patch("/works/:id", async (c) => {
   const finished = body.finished;
   if (finished !== undefined && typeof finished !== "boolean") return badRequest(c, "invalid_finished");
   const userId = uid(c);
+  if (vis === "public") {
+    const why = await cannotPublish(c.env.DB, userId);
+    if (why) return c.json({ error: why }, 403);
+  }
   const id = c.req.param("id");
   const now = new Date().toISOString();
   const r = await c.env.DB.prepare(

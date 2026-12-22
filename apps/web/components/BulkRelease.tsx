@@ -5,6 +5,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type OwnWork, type TocPart } from "@/lib/api";
 import { unitOf } from "@/lib/dates";
+import { useNeedsRegistration } from "@/lib/register";
 import { sendLeftovers } from "@/lib/usePart";
 import { workTitle } from "@/lib/works";
 import { ShareLink } from "./ShareLink";
@@ -16,6 +17,7 @@ export function BulkRelease({ userId, work, parts, onDone, className = "text-btn
   const [open, setOpen] = useState(false);
   const [withChanged, setWithChanged] = useState(false);
   const [busy, setBusy] = useState(false);
+  const registered = useNeedsRegistration();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ released: number; left: number } | null>(null);
   const fresh = parts.filter((p) => p.state === "written" && p.char_count > 0);
@@ -32,6 +34,7 @@ export function BulkRelease({ userId, work, parts, onDone, className = "text-btn
     setDone(null);
   };
   const run = async () => {
+    if (!registered({ to: `/w/${work.id}/toc`, why: "公開するには、登録と、書き手の名前が要ります。終わると、この本に戻ります。" })) return;
     setBusy(true);
     setError(null);
     try {

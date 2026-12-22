@@ -4,16 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Backup } from "@/components/Keep";
+import { Keys } from "@/components/Keys";
 import { Shell } from "@/components/Masthead";
+import { ProfileForm } from "@/components/ProfileForm";
 import { Withdraw } from "@/components/Withdraw";
 import { bookShowsBlank, setBookShowsBlank } from "@/components/MyBook";
-import { api, ApiError, browserTimeZone } from "@/lib/api";
-import type { Direction } from "@/lib/config";
 import { useSession } from "@/lib/session";
 import { sendLeftovers } from "@/lib/usePart";
 
 export default function MePage() {
-  const { status, userId, profile, admin, unread, waiting, refresh, signOut } = useSession();
+  const { status, userId, profile, guest, named, admin, unread, waiting, refresh, signOut } = useSession();
   const [unsent, setUnsent] = useState(0);
   const [stuck, setStuck] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -21,8 +21,9 @@ export default function MePage() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    if (status === "anonymous") router.replace("/login");
-  }, [status, router]);
+    if (status === "anonymous") router.replace("/");
+    else if (status === "authenticated" && !profile) router.replace("/keep");
+  }, [status, profile, router]);
 
   const closeLeave = () => {
     setLeaving(false);
@@ -43,18 +44,18 @@ export default function MePage() {
     }
   };
 
-  if (status !== "authenticated") return <div className="loading">ひらいています</div>;
+  if (status !== "authenticated" || !profile) return <div className="loading">ひらいています</div>;
 
-  if (!profile || editing) {
+  if (editing) {
     return (
       <Shell>
         <main className="page fade-in">
           <ProfileForm
             initial={profile}
+            isNew={false}
             onDone={async () => {
               await refresh();
               setEditing(false);
-              if (!profile) router.replace("/");
             }}
           />
         </main>
@@ -65,20 +66,31 @@ export default function MePage() {
   return (
     <Shell>
       <main className="page fade-in">
-        <div className="profile-head">
+        {!named && (
+          <>
+            <section className="greeting">
+              <h1 className="greeting__date">私</h1>
+              <p className="greeting__sub">{guest ? "登録せずに書いています。この端末でだけ開けます。" : "書き手の名前は、まだ決めていません。"}</p>
+            </section>
+            <Link href="/keep" className="btn btn--primary btn--block">
+              {guest ? "Face IDや指紋で、この本を残す" : "名前を決める"}
+            </Link>
+          </>
+        )}
+        {named && <div className="profile-head">
           <span className="avatar">{Array.from(profile.display_name)[0]}</span>
           <h1 className="profile-head__name">{profile.display_name}</h1>
           <span className="profile-head__handle">@{profile.handle}</span>
           {profile.bio && <p className="profile-head__bio">{profile.bio}</p>}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(9.5rem, 1fr))", gap: "0.6rem", marginTop: "1.2rem" }}>
+        </div>}
+        {named && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(9.5rem, 1fr))", gap: "0.6rem", marginTop: "1.2rem" }}>
           <button className="btn btn--ghost" onClick={() => setEditing(true)}>
             名前を書き直す
           </button>
           <Link className="btn btn--ghost" href={`/@${profile.handle}`}>
             公開ページを見る
           </Link>
-        </div>
+        </div>}
 
         <Link href="/notices" className="btn btn--ghost btn--block" style={{ marginTop: "0.6rem" }}>
           運営からのお知らせ
@@ -102,6 +114,7 @@ export default function MePage() {
             </dd>
           </div>
         </dl>
+        {!guest && <Keys />}
         {userId && <Backup userId={userId} />}
         {admin && (
           <Link href="/admin" className="btn btn--ghost btn--block" style={{ marginTop: "1.4rem" }}>
@@ -113,15 +126,19 @@ export default function MePage() {
           <button className="text-btn" onClick={() => setLeaving(true)}>
             ログアウト
           </button>
-          <Withdraw />
+          {!guest && <Withdraw />}
         </div>
         {leaving && (
           <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="leave-title" onClick={closeLeave}>
             <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
               <h2 id="leave-title" className="sheet__title">
-                ログアウトしますか
+                {guest ? "この本は、もう開けなくなります" : "ログアウトしますか"}
               </h2>
-              <p className="muted small">保存した作品は消えません。もう一度ログインすると、続きから書けます。</p>
+              <p className="muted small">
+                {guest
+                  ? "登録していないので、ログアウトすると、書いた本を二度と開けません。続けて書くなら、先に残してください。"
+                  : "保存した作品は消えません。Face IDや指紋、または復旧コードで、また続きから書けます。"}
+              </p>
               {stuck && (
                 <p className="error" role="alert">
                   いまはつながっていないので、ログアウトできません。つながっているところで、もう一度押してください。
@@ -133,8 +150,13 @@ export default function MePage() {
                 </p>
               )}
               <div className="sheet__actions">
-                <button type="button" className={`btn ${unsent ? "btn--shu" : "btn--primary"}`} onClick={leave}>
-                  {unsent ? "それでもログアウトする" : "ログアウトする"}
+                {guest && (
+                  <Link href="/keep" className="btn btn--primary">
+                    この本を残す
+                  </Link>
+                )}
+                <button type="button" className={`btn ${unsent || guest ? "btn--shu" : "btn--primary"}`} onClick={leave}>
+                  {unsent || guest ? "それでもログアウトする" : "ログアウトする"}
                 </button>
                 <button type="button" className="btn btn--ghost" onClick={closeLeave}>
                   やめる
@@ -145,96 +167,6 @@ export default function MePage() {
         )}
       </main>
     </Shell>
-  );
-}
-
-function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile | null; onDone: () => void }) {
-  const [handle, setHandle] = useState(initial?.handle ?? "");
-  const [name, setName] = useState(initial?.display_name ?? "");
-  const [bio, setBio] = useState(initial?.bio ?? "");
-  const [dir, setDir] = useState<Direction>(initial?.default_direction ?? "horizontal");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const isNew = !initial;
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api("PUT", "/api/me/profile", {
-        ...(isNew ? { handle } : {}),
-        display_name: name,
-        bio,
-        default_direction: dir,
-        timezone: initial?.timezone ?? browserTimeZone(),
-      });
-      onDone();
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : "";
-      setError(
-        code === "handle_taken"
-          ? "そのユーザーIDはすでに使われています"
-          : code === "invalid_handle"
-            ? "ユーザーIDは半角の小文字・数字・_ で3〜20文字です"
-            : code === "invalid_display_name"
-              ? "名前は1〜40文字です"
-              : "保存できませんでした",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} style={{ marginTop: "0.8rem" }}>
-      <section className="greeting">
-        <h1 className="greeting__date">{isNew ? "書き手の名前" : "名前を書き直す"}</h1>
-        {isNew && <p className="greeting__sub">作品に添える名前です。</p>}
-      </section>
-      <label className="field">
-        <span className="field__label">名前</span>
-        <input className="field__input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-        <span className="field__hint">実名でなくて構いません。</span>
-      </label>
-      {isNew && (
-        <label className="field">
-          <span className="field__label">ユーザーID</span>
-          <input
-            className="field__input"
-            value={handle}
-            onChange={(e) => setHandle(e.target.value.toLowerCase())}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="yuki_no_hi"
-          />
-          <span className="field__hint">あなたのページの住所になります（/@{handle || "…"}）。あとから変えられません。</span>
-        </label>
-      )}
-      <label className="field">
-        <span className="field__label">ひとこと</span>
-        <textarea className="field__input" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} />
-      </label>
-      <div className="field">
-        <span className="field__label">新しい作品の文字の向き</span>
-        <div className="segmented" role="group">
-          <button type="button" aria-pressed={dir === "horizontal"} onClick={() => setDir("horizontal")}>
-            横書き
-          </button>
-          <button type="button" aria-pressed={dir === "vertical"} onClick={() => setDir("vertical")}>
-            縦書き
-          </button>
-        </div>
-        <span className="field__hint">縦書きの本は、和書と同じく右から左へめくります。作品ごとに変えられます。</span>
-      </div>
-      {error && <p className="error">{error}</p>}
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "2rem" }}>
-        <button type="submit" className="btn btn--primary btn--block" disabled={busy || !name.trim() || (isNew && handle.length < 3)}>
-          {isNew ? "はじめる" : "保存"}
-        </button>
-      </div>
-    </form>
   );
 }
 

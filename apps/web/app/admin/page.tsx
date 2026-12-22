@@ -96,7 +96,7 @@ interface Left {
   chars: number;
 }
 
-/** 退会した人の非公開の作品。中身は見せず、残っている量だけを見て、手で消す */
+/** 書き手がもう開けない（退会した・登録しないまま離れた）非公開の作品。中身は見せず、残っている量だけを見て、手で消す */
 function LeftBehind() {
   const [works, setWorks] = useState<Left[]>([]);
   const [target, setTarget] = useState<Left | null>(null);
@@ -105,7 +105,7 @@ function LeftBehind() {
   const load = useCallback(() => api<{ works: Left[] }>("GET", "/api/admin/departed").then((r) => setWorks(r.works)), []);
   useEffect(() => void load().catch(() => {}), [load]);
   if (!works.length) return null;
-  const about = (w: Left) => `${w.departed_at ? `${new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(w.departed_at))}に退会` : "退会"}・${w.written}頁・${w.chars.toLocaleString()}字`;
+  const about = (w: Left) => `${w.departed_at ? `${new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(w.departed_at))}に退会` : "登録しないまま離れた人"}・${w.written}頁・${w.chars.toLocaleString()}字`;
   const close = () => {
     if (busy) return;
     setTarget(null);
@@ -127,9 +127,9 @@ function LeftBehind() {
   return (
     <>
       <h2 className="section-title">
-        退会した人の非公開の作品<small>{works.length}件</small>
+        書き手がもう開けない、非公開の作品<small>{works.length}件</small>
       </h2>
-      <p className="muted small">ほかの利用者からは見えないまま残っています。題も文も、ここには出しません。</p>
+      <p className="muted small">退会した人と、登録しないまま60日ほど開かなかった人の作品です。ほかの利用者からは見えないまま残っています。題も文も、ここには出しません。</p>
       <dl className="panel settings">
         {works.map((w) => (
           <div key={w.id} className="settings__row">

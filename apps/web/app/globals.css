@@ -1570,3 +1570,68 @@ a.cal__cell:active {
   margin: 0.7rem 0;
   white-space: pre-wrap;
 }
+
+/* ゲスト・登録・復旧コード */
+.start-note {
+  margin: 0.9rem auto 0;
+  max-width: 24rem;
+  line-height: 1.9;
+  text-align: center;
+}
+.start-note + .start-note {
+  margin-top: 0.3rem;
+}
+.door-choice {
+  margin: 0 0 2rem;
+}
+.outside {
+  padding: 1.2rem;
+  text-align: left;
+}
+.outside__title {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+.guest-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin: 0 0 1rem;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.hero__lead,
+.start-note {
+  text-wrap: balance;
+}
+.steps {
+  margin: 0.8rem 0 0;
+  text-align: center;
+}
+.keep-list {
+  margin: 0 0 1.4rem;
+  padding-left: 1.2em;
+  font-size: 14px;
+  line-height: 2;
+}
+.recovery {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 1rem;
+  margin: 1rem 0;
+  padding: 1.1rem 0.8rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper-sheet);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.12em;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.recovery-input {
+  font-family: ui-monospace, Menlo, monospace;
+}

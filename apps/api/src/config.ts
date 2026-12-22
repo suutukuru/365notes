@@ -6,6 +6,8 @@ export const CONFIG = {
   maxEntryChars: 20_000,
   /** 結合文字の連続などで文字数上限をすり抜けられないよう、UTF-16 の長さにも上限を置く */
   maxEntryCodeUnits: 80_000,
+  /** 鍵を足す・消す、復旧コードを作るとき、何分以内の確かめ直しを求めるか */
+  freshMinutes: 10,
   /** 作品の題・あらすじの長さ */
   maxTitleChars: 40,
   maxSynopsisChars: 400,

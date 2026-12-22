@@ -62,6 +62,7 @@ const route = (pattern: string, page: string): Route => {
 export const ROUTES: Route[] = [
   route("/", "home"),
   route("/login", "login"),
+  route("/keep", "keep"),
   route("/me", "me"),
   route("/discover", "discover"),
   route("/works", "works"),

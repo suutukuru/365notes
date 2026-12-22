@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { CONFIG } from "../config";
+import { isNamed } from "../lib/account";
 import type { AppEnv } from "../env";
 import { badRequest, notFound } from "../lib/http";
 import { headlines } from "../lib/text";
@@ -157,7 +158,7 @@ publicRoutes.get("/users/:handle", async (c) => {
   const u = await c.env.DB.prepare(`SELECT user_id, handle, display_name, bio FROM profiles WHERE handle = ?`)
     .bind(handle)
     .first<{ user_id: string; handle: string; display_name: string; bio: string }>();
-  if (!u) return notFound(c);
+  if (!u || !isNamed(u.handle)) return notFound(c);
   const works = await listVisibleWorks(c.env.DB, { where: "w.user_id = ?", args: [u.user_id], limit: 100 });
   return c.json({ user: { handle: u.handle, display_name: u.display_name, bio: u.bio }, works });
 });

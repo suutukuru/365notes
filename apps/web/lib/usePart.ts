@@ -78,7 +78,11 @@ export async function sendLeftovers(userId: string): Promise<number> {
         const local = loadLocal(userId, page);
         if (openPages.has(`${userId}:${page}`) || !local?.dirty || !local.content.trim()) return;
         const [workId, day] = page.split(":");
-        await api("PUT", `/api/me/works/${workId}/parts/${day}`, { content: local.content, base_revision: local.baseRevision });
+        await api("PUT", `/api/me/works/${workId}/parts/${day}`, { content: local.content, base_revision: local.baseRevision }).catch((e) => {
+          // 前に送ったとき、返事を受け取る前に頁を離れていた：同じ文が届いているなら、もう済んでいる
+          const saved = e instanceof ApiError && e.status === 409 ? (e.body as { part: OwnPart | null }).part?.content : undefined;
+          if (saved === undefined || saved.trim() !== local.content.replace(/\r\n?/g, "\n").trim()) throw e;
+        });
         clearLocalIf(userId, page, local.content);
       }),
     ),

@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { Shell } from "@/components/Masthead";
+import { KeepSuggestion } from "@/components/GuestNote";
 import { MyBook } from "@/components/MyBook";
+import { StartWriting } from "@/components/StartWriting";
 import type { Profile } from "@/lib/api";
+import { cameBefore } from "@/lib/entry";
 import { useSession } from "@/lib/session";
 import { useMyWorks } from "@/lib/works";
 
@@ -15,7 +18,7 @@ export default function Home() {
   if (!profile || !userId) {
     return (
       <Door title="まず、書き手の名前を。">
-        <Link href="/me" className="btn btn--primary">
+        <Link href="/keep" className="btn btn--primary">
           名前を決める
         </Link>
       </Door>
@@ -53,7 +56,12 @@ function Desk({ userId, profile }: { userId: string; profile: Profile }) {
       </Door>
     );
   }
-  return <MyBook userId={userId} profile={profile} work={current} />;
+  return (
+    <>
+      <MyBook userId={userId} profile={profile} work={current} />
+      <KeepSuggestion written={current.written} />
+    </>
+  );
 }
 
 function Welcome() {
@@ -74,9 +82,21 @@ function Welcome() {
         </>
       }
     >
-      <Link href="/login" className="btn btn--primary">
-        はじめる
-      </Link>
+      {/* 前に本を残した端末なら、そちらを開くほうを先に */}
+      {cameBefore() ? (
+        <Link href="/login" className="btn btn--primary">
+          前に残した本をひらく
+        </Link>
+      ) : (
+        <>
+          <StartWriting />
+          <p style={{ marginTop: "1.2rem" }}>
+            <Link href="/login" className="text-btn">
+              前に残した本をひらく ›
+            </Link>
+          </p>
+        </>
+      )}
     </Door>
   );
 }

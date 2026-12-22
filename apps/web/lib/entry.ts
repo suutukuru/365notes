@@ -1,9 +1,12 @@
 "use client";
 
-/** ログインの入口まわりの覚え：この端末で前に入ったことがあるか、終わったらどこへ戻るか */
+import { api, browserTimeZone } from "./api";
+
+/** 登録とログインの入口まわりの覚え：この端末で本を残した（登録した）ことがあるか、終わったらどこへ戻るか */
 const KNOWN = "365notes:known";
 const BACK = "365notes:after-login";
-const KEEP_MS = 10 * 60_000;
+const KEEP_MS = 30 * 60_000;
+const VISITS = "365notes:guest-visits";
 
 /** 終わったあとに戻る先。cheer があれば、押しかけていた「続きを楽しみにしてる」も届ける */
 export interface AfterLogin {
@@ -36,5 +39,21 @@ export function afterLogin(): AfterLogin | null {
     return v && Date.now() - v.at < KEEP_MS ? v : null;
   } catch {
     return null;
+  }
+}
+
+/** 登録せずに書きはじめる（もう入っていれば、そのまま） */
+export const startGuest = () => api("POST", "/api/auth/guest", { timezone: browserTimeZone() });
+
+/** 登録せずに書いている人が続きを開いた回数。3回目に一度だけ、残すことを勧める（閉じて30分以内の開き直しは数えない） */
+export function shouldSuggestKeeping(): boolean {
+  try {
+    const v = JSON.parse(localStorage.getItem(VISITS) ?? "null") ?? { n: 0, at: 0 };
+    const now = Date.now();
+    if (now - v.at < 30 * 60_000) return false;
+    localStorage.setItem(VISITS, JSON.stringify({ n: v.n + 1, at: now }));
+    return v.n + 1 === 3;
+  } catch {
+    return false;
   }
 }

@@ -20,8 +20,8 @@ export default function ContactPage() {
       )}
       <h2>ここで受けること</h2>
       <ul>
-        <li>うまく動かないとき、パスワードを忘れたとき</li>
-        <li>預けている情報の確認</li>
+        <li>うまく動かないとき</li>
+        <li>預けている情報の開示・訂正・削除など（<Link href="/privacy" className="inline-link">手続き</Link>）</li>
         <li>公開を止められた作品のこと</li>
         <li>登録していない方が、権利を侵している作品などを見つけたとき（作品の題と、第何日かを添えてください）</li>
         <li>ご意見・ご要望</li>

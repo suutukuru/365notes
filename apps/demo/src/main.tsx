@@ -16,6 +16,7 @@ import TermsPage from "../../web/app/terms/page";
 import PrivacyPage from "../../web/app/privacy/page";
 import ContactPage from "../../web/app/contact/page";
 import DiscoverPage from "../../web/app/discover/page";
+import KeepPage from "../../web/app/keep/page";
 import LoginPage from "../../web/app/login/page";
 import MePage from "../../web/app/me/page";
 import Home from "../../web/app/page";
@@ -39,6 +40,7 @@ import { match, navigate, usePath } from "./shim/router";
 const PAGES: Record<string, () => React.ReactNode> = {
   home: Home,
   login: LoginPage,
+  keep: KeepPage,
   me: MePage,
   discover: DiscoverPage,
   works: WorksPage,
@@ -92,17 +94,26 @@ function Return() {
   if (status !== "anonymous") return null;
   return (
     <div className="demo-note demo-note--out">
-      <span>お試し版でログアウトした状態です。続きから試せます。メールアドレスもパスワードも要りません。</span>
+      <span>お試し版でログアウトした状態です。続きから試せます。「書いてみる」で、登録せずに書くところも試せます。</span>
       <button
         type="button"
         onClick={async () => {
-          await fetch("/api/auth/sign-in/email", { method: "POST" });
+          await fetch("/api/auth/recovery/sign-in", { method: "POST" });
           await refresh();
           navigate("/");
         }}
       >
         ログイン中に戻る
       </button>
+    </div>
+  );
+}
+
+/** 登録まわりの画面で、本物ではないと断る */
+function FakeKey() {
+  return (
+    <div className="demo-note">
+      <span>お試し版では、Face IDや指紋は動きません。押すと、そのまま通ったことになります。復旧コードも本物ではありません。</span>
     </div>
   );
 }
@@ -119,6 +130,7 @@ function App() {
     // 保存場所から新しいデータを読み直したときは、画面ごと作り直す
     <SessionProvider key={gen}>
       <Return />
+      {(page === "keep" || page === "login") && <FakeKey />}
       {page === "me" && <Notice />}
       <Page key={path} />
     </SessionProvider>

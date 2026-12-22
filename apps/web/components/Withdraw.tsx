@@ -43,7 +43,7 @@ export function Withdraw() {
             <h2 id="withdraw-title" className="sheet__title">
               退会しますか
             </h2>
-            <p className="muted small">登録（メールアドレス・名前など）が消えます。元には戻せません。同じユーザーIDは、もう使えなくなります。</p>
+            <p className="muted small">登録（名前・本をひらく鍵・復旧コードなど）が消えます。元には戻せません。同じユーザーIDは、もう使えなくなります。</p>
             <p className="muted small">
               <strong>作品は残ります。</strong>公開している作品は「退会した書き手」の作品として読まれ続け、非公開の作品はほかの利用者からは見えないまま残ります（片づけのために消すことがあります）。あなたの作品だという記録は残らないので、退会したあとは、直すことも消すこともできません。
             </p>

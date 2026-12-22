@@ -11,6 +11,7 @@ import { PeriodForm } from "@/components/PeriodForm";
 import { SuspendedNote } from "@/components/SuspendedNote";
 import { WorkForm } from "@/components/WorkForm";
 import { api, type OwnWork } from "@/lib/api";
+import { useNeedsRegistration } from "@/lib/register";
 import { unitOf } from "@/lib/dates";
 import { workTitle } from "@/lib/works";
 
@@ -47,10 +48,12 @@ export default function EditWorkPage() {
 function Settings({ work }: { work: OwnWork }) {
   const router = useRouter();
   const [vis, setVis] = useState(work.visibility);
+  const registered = useNeedsRegistration();
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const change = async (visibility: "public" | "private") => {
     if (visibility === vis) return;
+    if (visibility === "public" && !registered({ to: `/w/${work.id}/edit`, why: "公開するには、登録と、書き手の名前が要ります。終わると、この本に戻ります。" })) return;
     setError(null);
     try {
       setVis((await api<{ work: OwnWork }>("PATCH", `/api/me/works/${work.id}`, { visibility })).work.visibility);

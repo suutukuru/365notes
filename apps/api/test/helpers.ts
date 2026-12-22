@@ -28,21 +28,37 @@ function client(cookie: string): Client {
 }
 
 let seq = 0;
+const cookieOf = (res: Response) =>
+  res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+
+/** 登録せずに書いている人 */
+export async function newGuest(): Promise<Client & { id: string }> {
+  const res = await anon().req("POST", "/api/auth/guest", {});
+  if (!res.ok) throw new Error(`guest failed: ${res.status} ${await res.text()}`);
+  const c = client(cookieOf(res));
+  return { ...c, id: ((await (await c.req("GET", "/api/me")).json()) as any).user.id };
+}
+
+/** 復旧コードで入った人 */
+export async function byCode(code: string, from: Client = anon()): Promise<Client> {
+  const res = await from.req("POST", "/api/auth/recovery/sign-in", { code });
+  if (!res.ok) throw new Error(`recovery failed: ${res.status} ${await res.text()}`);
+  return client(cookieOf(res));
+}
+
+/** パスキーを持たせる（鍵のやりとりそのものは、ブラウザで確かめる） */
+export const addKey = (userId: string, id = crypto.randomUUID()) =>
+  env.DB.prepare(`INSERT INTO passkey ("id","publicKey","userId","credentialID","counter","deviceType","backedUp") VALUES (?1, 'k', ?2, ?1, 0, 'multiDevice', 1)`).bind(id, userId).run();
+
 /** 新しいユーザーを登録し、プロフィールまで作ったクライアントを返す */
 export async function newUser(handle?: string, opts: { profile?: boolean } = {}): Promise<Client & { handle: string }> {
   seq++;
   const h = handle ?? `user_${seq}_${Math.floor(Math.random() * 1e6)}`;
-  const res = await SELF.fetch(`${ORIGIN}/api/auth/sign-up/email`, {
-    method: "POST",
-    headers: { Origin: ORIGIN, "Content-Type": "application/json" },
-    body: JSON.stringify({ email: `${h}@example.com`, password: "password-1234", name: h }),
-  });
-  if (!res.ok) throw new Error(`sign-up failed: ${res.status} ${await res.text()}`);
-  const cookie = res.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-  const c = client(cookie);
+  const c = await newGuest();
+  await addKey(c.id);
   if (opts.profile !== false) {
     const p = await c.req("PUT", "/api/me/profile", { handle: h, display_name: `名前${seq}`, timezone: "Asia/Tokyo" });
     if (!p.ok) throw new Error(`profile failed: ${p.status} ${await p.text()}`);

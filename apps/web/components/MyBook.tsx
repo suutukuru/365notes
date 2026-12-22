@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNeedsRegistration } from "@/lib/register";
 import { flushSync } from "react-dom";
 import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
@@ -350,6 +351,7 @@ function DayLeaf({
   const live = released && work.visibility === "public" && !work.suspended;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const registered = useNeedsRegistration();
   const run = async (f: () => Promise<void>, message: string) => {
     setBusy(true);
     setFailed(null);
@@ -362,8 +364,10 @@ function DayLeaf({
     }
   };
   // 先に文を出してから作品を公開する（途中で失敗しても、出していない文が見えることはない）
-  const releaseNow = () =>
-    run(async () => {
+  const releaseNow = () => {
+    leaf.flush();
+    if (!registered({ to: `/w/${work.id}/toc`, why: "公開するには、登録と、書き手の名前が要ります。終わると、この本に戻ります。" })) return;
+    return run(async () => {
       if ((!released || changed) && !empty && !(await leaf.setReleased(true))) return;
       if (work.visibility === "private") await change({ visibility: "public" });
       setDone(
@@ -372,6 +376,7 @@ function DayLeaf({
           : { title: "公開しました", text: `『${workTitle(work)}』の${label}を、ほかの人が読めるようになりました。みんなの本棚に並びます。`, live: true },
       );
     }, "作品を公開できませんでした。もう一度お試しください");
+  };
   const withdraw = () => run(async () => {
       if (await leaf.setReleased(false)) setDone({ title: "公開をやめました", text: `${label}は、もうほかの人には見えません。書いた文は、そのまま残っています。`, live: false });
     }, "公開をやめられませんでした");

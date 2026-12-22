@@ -10,6 +10,10 @@ interface SessionState {
   status: "loading" | "anonymous" | "authenticated";
   userId: string | null;
   profile: Profile | null;
+  /** 登録せずに書いている／復旧コードを控えてある／書き手の名前を決めてある */
+  guest: boolean;
+  recovery: boolean;
+  named: boolean;
   /** 管理の入口を見せるか（できることはサーバが決める） */
   admin: boolean;
   /** まだ読んでいないお知らせと、（管理者なら）確かめていない通報の数 */
@@ -19,6 +23,7 @@ interface SessionState {
   signOut: () => Promise<void>;
 }
 
+const NO_ACCOUNT = { guest: false, recovery: false, named: false };
 const Ctx = createContext<SessionState | null>(null);
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -26,11 +31,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [account, setAccount] = useState(NO_ACCOUNT);
   const [counts, setCounts] = useState({ unread: 0, waiting: 0 });
 
   const refresh = useCallback(async () => {
     try {
-      const me = await api<{ user: { id: string }; profile: Profile | null; admin?: boolean; unread?: number; waiting?: number }>("GET", "/api/me");
+      const me = await api<{ user: { id: string }; profile: Profile | null; guest?: boolean; recovery?: boolean; named?: boolean; admin?: boolean; unread?: number; waiting?: number }>("GET", "/api/me");
       // 別のユーザーでログインし直した場合、前のユーザーの退避原稿を消す
       const last = localStorage.getItem("365notes:last-user");
       if (last && last !== me.user.id) {
@@ -42,6 +48,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setUserId(me.user.id);
       // 中身が同じなら入れかえない（本棚などが読み直されないように）
       setProfile((p) => (JSON.stringify(p) === JSON.stringify(me.profile) ? p : me.profile));
+      setAccount({ guest: me.guest === true, recovery: me.recovery === true, named: me.named === true });
       setAdmin(me.admin === true);
       setCounts({ unread: me.unread ?? 0, waiting: me.waiting ?? 0 });
       setStatus("authenticated");
@@ -50,6 +57,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         await forgetAll(); // ログインが切れた端末で、圏外なら読める、とならないように
         setUserId(null);
         setProfile(null);
+        setAccount(NO_ACCOUNT);
         setAdmin(false);
         setCounts({ unread: 0, waiting: 0 });
         setStatus("anonymous");
@@ -69,6 +77,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("365notes:last-user");
     setUserId(null);
     setProfile(null);
+    setAccount(NO_ACCOUNT);
     setAdmin(false);
     setCounts({ unread: 0, waiting: 0 });
     setStatus("anonymous");
@@ -95,7 +104,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("online", send);
   }, [userId]);
 
-  return <Ctx.Provider value={{ status, userId, profile, admin, ...counts, refresh, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ status, userId, profile, ...account, admin, ...counts, refresh, signOut }}>{children}</Ctx.Provider>;
 }
 
 export function useSession() {

@@ -8,6 +8,8 @@
     // 本番では同一ドメイン（例 https://365notes.example）を指定する
     "APP_ORIGIN": "http://localhost:3000"
   },
+  // ゲストを作る・復旧コードを試す回数（接続元ごとに1分あたり）
+  "ratelimits": [{ "name": "LIMIT_AUTH", "namespace_id": "3651", "simple": { "limit": 20, "period": 60 } }],
   "d1_databases": [
     {
       "binding": "DB",

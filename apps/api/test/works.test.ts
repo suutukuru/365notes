@@ -1,3 +1,4 @@
+import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { addDays, anon, newUser, newWork, publish, release, tokyoToday, write } from "./helpers";
 
@@ -138,6 +139,7 @@ describe("プロフィール", () => {
 
   it("プロフィールがないと書けない", async () => {
     const u = await newUser(undefined, { profile: false });
+    await env.DB.prepare(`DELETE FROM profiles WHERE handle LIKE 'guest_%'`).run();
     expect((await u.req("POST", "/api/me/works", { period: "from_today" })).status).toBe(403);
     expect((await json(u.req("GET", "/api/me/"))).profile).toBeNull(); // 末尾スラッシュでも届く
   });

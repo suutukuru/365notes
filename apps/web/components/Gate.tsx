@@ -11,7 +11,7 @@ export function Gate({ children }: { children: (ctx: { userId: string; profile: 
   const router = useRouter();
   useEffect(() => {
     if (status === "anonymous") router.replace("/login");
-    else if (status === "authenticated" && !profile) router.replace("/me");
+    else if (status === "authenticated" && !profile) router.replace("/keep");
   }, [status, profile, router]);
   if (status !== "authenticated" || !profile || !userId) return <div className="loading">ひらいています</div>;
   return <>{children({ userId, profile })}</>;

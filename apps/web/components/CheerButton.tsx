@@ -1,17 +1,17 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { setAfterLogin } from "@/lib/entry";
+import { useNeedsRegistration } from "@/lib/register";
 import { useSession } from "@/lib/session";
 
 export type Cheer = { cheers: number; cheered: boolean };
 
 /** 「続きを楽しみにしてる」。人数はみんなに見える（暫定）。書き手本人には数だけを見せる */
 export function CheerButton({ workId, authorHandle, over = false, value, onChange }: { workId: string; /** 完結した作品・退会した書き手の作品 */ over?: boolean; authorHandle: string | null; value: Cheer; onChange: (c: Cheer) => void }) {
-  const { status, profile } = useSession();
-  const router = useRouter();
+  const { profile } = useSession();
+  const registered = useNeedsRegistration();
   const path = usePathname();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -25,10 +25,7 @@ export function CheerButton({ workId, authorHandle, over = false, value, onChang
       : null;
 
   const press = async () => {
-    if (status !== "authenticated") {
-      setAfterLogin({ to: path, why: "「続きを楽しみにしてる」を届けるには、登録が要ります。終わると、元の作品に戻ります。", cheer: workId });
-      return router.push("/login");
-    }
+    if (!registered({ to: path, why: "「続きを楽しみにしてる」を届けるには、登録が要ります。終わると、元の作品に戻ります。", cheer: workId }, false)) return;
     setBusy(true);
     setFailed(false);
     try {

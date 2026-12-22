@@ -5,6 +5,7 @@ import { isAdmin } from "../lib/admin";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId } from "../lib/ids";
 import { countChars } from "../lib/text";
+import { LAPSED_GUEST } from "../lib/account";
 import { deletingWork, DEPARTED } from "../lib/works";
 import { VISIBLE_WORK } from "./public";
 
@@ -27,8 +28,8 @@ const REACHABLE = `(w.suspended_at IS NOT NULL OR (${VISIBLE_WORK}))`;
 /** 管理のページに並べる作品：通報が残っているものと、非表示にしてあるもの */
 const LISTED = `${REACHABLE} AND (w.suspended_at IS NOT NULL OR EXISTS (SELECT 1 FROM reports r WHERE r.work_id = w.id AND r.closed_at IS NULL))`;
 
-/** 退会した人の、だれからも見えない作品。題も文も管理者に見せず、残っている量だけを伝えて、消せるようにする */
-const LEFT_BEHIND = `w.user_id = '${DEPARTED}' AND NOT ${REACHABLE}`;
+/** 書き手がもう開けない（退会した人と、開けなくなったゲスト）、だれからも見えない作品。題も文も管理者に見せず、残っている量だけを伝えて、消せるようにする。?1 = 今の時刻 */
+const LEFT_BEHIND = `(w.user_id = '${DEPARTED}' OR ${LAPSED_GUEST("w.user_id", "?1")}) AND NOT ${REACHABLE}`;
 
 /** 通報が残っている作品の数（「私」の入口に出す） */
 export const waitingReports = async (db: D1Database) =>
@@ -54,8 +55,10 @@ const notify = (db: D1Database, id: string, kind: "hidden" | "shown" | "deleted"
 adminRoutes.get("/departed", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT w.id, w.departed_at, w.written, w.chars FROM works w
-      WHERE ${LEFT_BEHIND} ORDER BY w.departed_at, w.id LIMIT 500`,
-  ).all();
+      WHERE ${LEFT_BEHIND} ORDER BY w.departed_at IS NULL, w.departed_at, w.id LIMIT 500`,
+  )
+    .bind(new Date().toISOString())
+    .all();
   return c.json({ works: results });
 });
 
@@ -139,11 +142,11 @@ adminRoutes.delete("/works/:id/suspension", async (c) => {
   return r!.meta.changes ? c.body(null, 204) : notFound(c);
 });
 
-/** 作品を消す。書き手の手元からも消え、元に戻せない。退会した人の作品は、非公開でも消せる */
+/** 作品を消す。書き手の手元からも消え、元に戻せない。書き手がもう開けない作品は、非公開でも消せる */
 adminRoutes.delete("/works/:id", async (c) => {
   const db = c.env.DB;
   const id = c.req.param("id");
-  if (!(await db.prepare(`SELECT 1 FROM works w WHERE w.id = ? AND (${REACHABLE} OR w.user_id = '${DEPARTED}')`).bind(id).first())) return notFound(c);
+  if (!(await db.prepare(`SELECT 1 FROM works w WHERE w.id = ?2 AND (${REACHABLE} OR (${LEFT_BEHIND}))`).bind(new Date().toISOString(), id).first())) return notFound(c);
   const body = await readJson(c);
   if (body?.confirm !== true) return badRequest(c, "not_confirmed");
   const message = readMessage(body);

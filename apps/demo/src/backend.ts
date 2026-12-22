@@ -15,6 +15,8 @@ import partVersions from "../../api/migrations/0005_part_versions.sql";
 import reports from "../../api/migrations/0006_reports.sql";
 import notices from "../../api/migrations/0008_notices.sql";
 import untied from "../../api/migrations/0009_untied.sql";
+import passkeys from "../../api/migrations/0010_passkeys.sql";
+import { guestProfile, isRegistered } from "../../api/src/lib/account";
 import departed from "../../api/migrations/0007_departed.sql";
 import type { AppEnv } from "../../api/src/env";
 import { adminRoutes } from "../../api/src/routes/admin";
@@ -24,6 +26,8 @@ import { d1 } from "./d1";
 import { PEOPLE } from "./seed";
 
 export const ME = "demo-me";
+/** 登録せずに書いているところを試すための、もう一人の「あなた」。書いたものは、保存するときに「あなた」の本としてまとめる */
+const GUEST = "demo-guest";
 const LS_KEY = "365notes-demo:v2";
 /** 日記だったころの保存。読むだけで、書きかえない */
 const OLD_KEY = "365notes-demo:v1";
@@ -42,6 +46,7 @@ let SQL: SqlJsStatic;
 let db: Database;
 /** 開き直せば、いつも「あなた」として入っている（ログアウトしたまま戻れなくならないように、保存からは戻さない） */
 let signedIn = true;
+let viewer = ME;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<(s: Saved) => void>();
 
@@ -66,9 +71,9 @@ function insert(d: Database, table: string, r: Row) {
 }
 
 /** 自分の作品と、退会して手放した作品 */
-const OWN = `user_id IN (?, 'departed')`;
+const OWN = `user_id IN (?, 'departed', '${GUEST}')`;
 const mine = (t: string) => (t === "cheers" || t === "notices" ? `user_id = ?` : t === "works" ? OWN : `work_id IN (SELECT id FROM works WHERE ${OWN})`);
-const dump = (d: Database) => Object.fromEntries(TABLES.map((t) => [t, rows(d, `SELECT 1 FROM sqlite_master WHERE name = ?`, t).length ? rows(d, `SELECT * FROM ${t} WHERE ${mine(t)}`, ME) : []])) as Pick<Saved, (typeof TABLES)[number]>;
+const dump = (d: Database) => Object.fromEntries(TABLES.map((t) => [t, rows(d, `SELECT 1 FROM sqlite_master WHERE name = ?`, t).length ? rows(d, `SELECT * FROM ${t} WHERE ${mine(t)}`, ME).map((r) => (r.user_id === GUEST ? { ...r, user_id: ME } : r)) : []])) as Pick<Saved, (typeof TABLES)[number]>;
 
 export function snapshot(): Saved {
   return { v: 2, savedAt: Date.now(), signedIn, profile: rows(db, `SELECT * FROM profiles WHERE user_id = ?`, ME)[0] ?? null, ...dump(db) };
@@ -172,6 +177,8 @@ export function resetAll() {
   restore({ v: 2, savedAt: Date.now(), signedIn: true, profile: null, works: [], parts: [], part_tombstones: [], cheers: [] });
   seedMe();
   signedIn = true;
+  viewer = ME;
+  clearGuest();
   flush();
 }
 
@@ -188,6 +195,8 @@ function seedMe() {
     created_at: now,
     updated_at: now,
   });
+  addKey(ME);
+  insert(db, "recovery_codes", { code_hash: "demo", user_id: ME, created_at: now, confirmed_at: now });
 }
 
 /** Asia/Tokyo での今日から n 日前 */
@@ -258,6 +267,7 @@ export async function boot() {
   db.exec(departed);
   db.exec(notices);
   db.exec(untied);
+  db.exec(passkeys);
   seedOthers();
   seedMe();
   const local = loadLocal();
@@ -273,18 +283,52 @@ const env = () => ({ DB: d1(db, scheduleSave), APP_ORIGIN: location.origin, BETT
 
 const app = new Hono<AppEnv>({ strict: false }).basePath("/api");
 app.use("*", async (c, next) => {
-  c.set("viewer", signedIn ? { userId: ME } : null);
+  c.set("viewer", signedIn ? { userId: viewer, since: Date.now() } : null);
   await next();
 });
 // お試し版では「あなた」が管理者も兼ねる（通報から管理までを試せるように）
-// 仮のログイン：どんなメールアドレスとパスワードでも「あなた」として入る
+const clearGuest = () => {
+  for (const t of ["part_versions", "part_tombstones", "parts"]) db.run(`DELETE FROM ${t} WHERE work_id IN (SELECT id FROM works WHERE user_id = ?)`, [GUEST]);
+  for (const t of ["works", "cheers", "notices", "profiles", "recovery_codes"]) db.run(`DELETE FROM ${t} WHERE user_id = ?`, [GUEST]);
+  db.run(`DELETE FROM passkey WHERE "userId" = ?`, [GUEST]);
+  db.run(`DELETE FROM "user" WHERE id = ?`, [GUEST]);
+};
+const addKey = (userId: string) => {
+  const id = crypto.randomUUID();
+  const now = new Date();
+  insert(db, "passkey", { id, name: new Intl.DateTimeFormat("ja-JP", { dateStyle: "long" }).format(now), publicKey: "", userId, credentialID: id, counter: 0, deviceType: "multiDevice", backedUp: 1, createdAt: now.toISOString() });
+};
+// 仮のログイン：鍵も復旧コードも確かめず、「あなた」として入る。登録せずに書いていた本は、いっしょに移す
 const signIn = () => {
+  if (viewer === GUEST || rows(db, `SELECT 1 FROM "user" WHERE id = ?`, GUEST).length) {
+    db.run(`UPDATE works SET user_id = ? WHERE user_id = ? AND written > 0`, [ME, GUEST]);
+    clearGuest();
+  }
+  viewer = ME;
   if (!rows(db, `SELECT id FROM "user" WHERE id = ?`, ME).length) seedMe(); // 退会したあと：はじめから
   signedIn = true;
   flush();
 };
-app.post("/auth/sign-in/email", (c) => (signIn(), c.json({ ok: true })));
-app.post("/auth/sign-up/email", (c) => (signIn(), c.json({ ok: true })));
+// もう入っている人が鍵を使うのは、確かめ直すとき。登録せずに書いている人なら、「あなた」の本をひらくとき
+app.post("/auth/demo/open", async (c) => {
+  if (!signedIn || !(await isRegistered(c.env.DB, viewer))) signIn();
+  return c.json({ ok: true });
+});
+app.post("/auth/recovery/sign-in", (c) => (signIn(), c.json({ ok: true })));
+app.post("/auth/guest", async (c) => {
+  if (!signedIn) {
+    signIn(); // 前に試したぶんは「あなた」の本へまとめておく
+    const now = new Date().toISOString();
+    insert(db, "user", { id: GUEST, name: "ゲスト", email: "guest@example.invalid", emailVerified: 0, createdAt: now, updatedAt: now });
+    await guestProfile(c.env.DB, GUEST, "Asia/Tokyo", now).run();
+    viewer = GUEST;
+    flush();
+  }
+  return c.json({ ok: true });
+});
+app.post("/auth/demo/create-key", (c) => (addKey(viewer), c.json({ ok: true })));
+app.get("/auth/passkey/list-user-passkeys", (c) => c.json(rows(db, `SELECT id, name, "createdAt" FROM passkey WHERE "userId" = ? ORDER BY "createdAt"`, viewer)));
+app.post("/auth/passkey/delete-passkey", async (c) => (db.run(`DELETE FROM passkey WHERE id = ? AND "userId" = ?`, [(await c.req.json()).id, viewer]), c.json({ status: true }))); 
 app.post("/auth/sign-out", (c) => ((signedIn = false), flush(), c.json({ ok: true })));
 app.route("/me", meRoutes);
 app.route("/admin", adminRoutes);
