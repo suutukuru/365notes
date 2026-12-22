@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { BookPages } from "@/components/BookPages";
 import { pageHeading } from "@/components/PageHeading";
-import { PadPanel, ViewPanel } from "@/components/ViewPanel";
+import { WritePanel, ViewPanel } from "@/components/ViewPanel";
 import { directionOf, useView } from "@/lib/view";
 
 const SAMPLE = `　朝の光が、まだ冷たい机の上に落ちていた。
@@ -41,7 +41,7 @@ export default function SettingsPage() {
       <div className="settings-page__panel">
         <ViewPanel />
         <h2 className="section-title">書くとき</h2>
-        <PadPanel />
+        <WritePanel />
         <p className="set__hint">この端末だけの設定です。段落の字下げや、頁の頭に日付を入れるかどうかは作品ごとに、本の右上の「あ」から決められます。</p>
       </div>
     </div>

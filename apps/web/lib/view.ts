@@ -19,15 +19,15 @@ export type FontId = keyof typeof FONTS;
  * 書くときは、端末に入っている書体だけを使う。Web フォントは使う字の分だけあとから届くので、
  * 初めての漢字を打つたびに通信を待つことになり、入力が遅れて見える（本に戻れば選んだ書体で組む）
  */
-export const padFont = (id: "mincho" | "gothic") =>
-  id === "gothic" ? `"Hiragino Sans", "Noto Sans CJK JP", sans-serif` : `"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif`;
+export const writeFontCss = (id: "mincho" | "gothic") =>
+  id === "gothic" ? `-apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "Noto Sans CJK JP", sans-serif` : `"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif`;
 
 export const SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 25] as const;
 export const LEADINGS = { tight: 1.55, normal: 1.75, loose: 2 } as const;
 export const MARGINS = { narrow: 1, normal: 1.7, wide: 2.6 } as const;
 
 /** 書く画面の文字の大きさ。16px 未満だと iOS が画面を拡大するので、そこを下限にする */
-export const PAD_SIZES = [16, 17, 18, 20, 22, 25] as const;
+export const WRITE_SIZES = [16, 17, 18, 20, 22, 25] as const;
 
 export interface ViewSettings {
   /** 本を開く向き。work = 作品の決まりどおり。読む人が好きに変えられる */
@@ -42,17 +42,11 @@ export interface ViewSettings {
   paper: "kinari" | "white" | "night";
   folio: boolean;
   runningTitle: boolean;
-  /**
-   * 書く画面の向き。本の向きとは別に選ぶ。
-   * 既定は横書き：iOS の縦書きの入力欄は、変換中の表示やカーソルが乱れることがあるため
-   */
-  padDirection: Direction;
-  padSize: number;
-  padFont: "mincho" | "gothic";
+  /** 書く画面（横書き）の文字の大きさと書体 */
+  writeSize: number;
+  writeFont: "gothic" | "mincho";
   /** 字下げした行で改行したら、次の行も字下げする */
   autoIndent: boolean;
-  /** 書くときの道具（字下げ・改ページ・ルビなど）を出す */
-  tools: boolean;
 }
 
 const DEFAULTS: ViewSettings = {
@@ -66,11 +60,9 @@ const DEFAULTS: ViewSettings = {
   paper: "kinari",
   folio: true,
   runningTitle: true,
-  padDirection: "horizontal",
-  padSize: 17,
-  padFont: "mincho",
+  writeSize: 16,
+  writeFont: "gothic",
   autoIndent: true,
-  tools: true,
 };
 
 const KEY = "365notes:view";
@@ -86,9 +78,8 @@ const OPTIONS: { [K in keyof ViewSettings]?: readonly unknown[] } = {
   turn: ["curl", "slide", "fade", "none"],
   paper: ["kinari", "white", "night"],
   direction: ["work", "vertical", "horizontal"],
-  padDirection: ["vertical", "horizontal"],
-  padSize: PAD_SIZES,
-  padFont: ["mincho", "gothic"],
+  writeSize: WRITE_SIZES,
+  writeFont: ["gothic", "mincho"],
 };
 
 function read(): ViewSettings {

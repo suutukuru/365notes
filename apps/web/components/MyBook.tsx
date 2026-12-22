@@ -14,11 +14,11 @@ import { Cover } from "./Cover";
 import { Editor, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
-import { Choice, PadPanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
+import { Choice, WritePanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
 
 /**
  * 書いている作品の本。一日が一頁（長い日は数頁）で、頁をめくると前の日・次の日へ。
- * ここは読む画面。「書く」を押すと、書く画面（Editor）に替わり、終えると書いたところの頁が開く。
+ * ここは読む画面。上の帯の「書く」と、書く画面（Editor）の「プレビュー」で行き来する。
  * 読者に見せるのは、頁の足もとの「この日を出す」を押したときだけ。
  *
  * 本の向きは、見え方の設定が先、なければ作品の決まり。縦書きの本は右から左へめくる。
@@ -113,6 +113,7 @@ export function MyBook({
     },
     [work.id],
   );
+  const writeRef = useRef<(() => void) | null>(null);
   const [settings, setSettings] = useState(false);
   /** 真ん中をさわると、まわりの帯を隠して本だけにする */
   const [quiet, setQuiet] = useState(false);
@@ -142,7 +143,7 @@ export function MyBook({
   return (
     <div className={`book ${editing ? "is-editing" : quiet ? "is-quiet" : ""}`} data-paper={paper}>
       {!editing && (
-        <header className="book__bar">
+        <header className="book__bar has-mode">
           <Link href="/works" className="book__side">
             ‹ 作品
           </Link>
@@ -150,20 +151,11 @@ export function MyBook({
             {monthDay(date)}（{weekday(date)}）{day === rawToday && <em>今日</em>}
           </Link>
           <span className="book__end">
-            {day !== today && (
-              <button
-                type="button"
-                className="book__today"
-                onClick={() => {
-                  setEnter("first");
-                  setDay(today);
-                }}
-              >
-                {rawToday > work.days ? "最後へ" : "今日へ"}
-              </button>
-            )}
             <button type="button" className="book__aa" aria-label="見え方・頁・書き方の設定" onClick={() => setSettings(true)}>
               あ
+            </button>
+            <button type="button" className="btn btn--primary modeswitch" onClick={() => writeRef.current?.()}>
+              書く
             </button>
           </span>
         </header>
@@ -177,6 +169,18 @@ export function MyBook({
         enter={enter}
         editing={editing}
         setEditing={setEditing}
+        toToday={
+          day === today
+            ? null
+            : {
+                label: rawToday > work.days ? "最後へ" : "今日へ",
+                run: () => {
+                  setEnter("first");
+                  setDay(today);
+                },
+              }
+        }
+        writeRef={writeRef}
         toggleQuiet={() => setQuiet((q) => !q)}
         onEdge={leave}
         canGo={(d, n) => target(d, n) !== null}
@@ -206,6 +210,8 @@ function DayLeaf({
   editing,
   setEditing,
   toggleQuiet,
+  toToday,
+  writeRef,
   onEdge,
   canGo,
   change,
@@ -220,6 +226,9 @@ function DayLeaf({
   editing: boolean;
   setEditing: (v: boolean) => void;
   toggleQuiet: () => void;
+  toToday: { label: string; run: () => void } | null;
+  /** 上の帯の「書く」から呼ぶ */
+  writeRef: React.MutableRefObject<(() => void) | null>;
   onEdge: (delta: 1 | -1, n: N) => boolean;
   canGo: (delta: 1 | -1, n: N) => boolean;
   change: (body: Record<string, unknown>) => Promise<void>;
@@ -244,6 +253,9 @@ function DayLeaf({
     flushSync(() => setEditing(true));
     padRef.current?.focusAt(offset);
   };
+  useEffect(() => {
+    writeRef.current = () => startEditing(leaf.text.trim() ? (endRef.current?.() ?? leaf.text.length) : 0);
+  });
   const finish = (offset: number) => {
     leaf.flush();
     setResume(Math.max(0, offset - 1));
@@ -305,7 +317,7 @@ function DayLeaf({
           label={`${label}の文章`}
           readOnly={leaf.conflict !== null}
           status={leaf.notice ?? STATUS_LABEL[leaf.status]}
-          onDone={finish}
+          onPreview={finish}
         />
         {leaf.conflict && <ConflictSheet leaf={leaf} />}
       </>
@@ -346,11 +358,6 @@ function DayLeaf({
       <footer className="leaf__foot">
         {arrow(vertical ? 1 : -1)}
         <div className="leaf__mid">
-          {leaf.loaded && (
-            <button type="button" className="btn btn--primary leaf__write" onClick={() => startEditing(empty ? 0 : (endRef.current?.() ?? leaf.text.length))}>
-              書く
-            </button>
-          )}
           {leaf.loaded && (released || !empty) ? (
             <button type="button" className={`visibility ${live && !changed ? "is-public" : ""}`} onClick={() => setAsking(true)}>
               <span className="visibility__dot" aria-hidden />
@@ -360,6 +367,11 @@ function DayLeaf({
             <span className="leaf__count">
               {day} ／ {work.days}日
             </span>
+          )}
+          {toToday && (
+            <button type="button" className="book__today" onClick={toToday.run}>
+              {toToday.label}
+            </button>
           )}
           {notice && <span className="leaf__notice">{notice}</span>}
         </div>
@@ -414,7 +426,7 @@ function DayLeaf({
                 </>
               ),
             },
-            { id: "pad", label: "書き方", body: <PadPanel /> },
+            { id: "pad", label: "書き方", body: <WritePanel /> },
           ]}
         />
       )}

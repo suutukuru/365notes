@@ -1,6 +1,6 @@
 "use client";
 
-import { FONTS, PAD_SIZES, setView, SIZES, useView, type FontId, type ViewSettings } from "@/lib/view";
+import { FONTS, WRITE_SIZES, setView, SIZES, useView, type FontId, type ViewSettings } from "@/lib/view";
 import { useEffect, useState } from "react";
 
 export function Choice<T extends string>({ label, value, options, onPick, hint, disabled }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void; hint?: string; disabled?: boolean }) {
@@ -120,37 +120,22 @@ export function ViewPanel() {
 }
 
 /** 書くときの設定（この端末） */
-export function PadPanel() {
+export function WritePanel() {
   const v = useView();
   return (
     <>
-      <Choice
-        label="書く向き"
-        value={v.padDirection}
-        options={[
-          ["horizontal", "横書き"],
-          ["vertical", "縦書き"],
-        ]}
-        onPick={(padDirection) => setView({ padDirection })}
-        hint={
-          v.padDirection === "vertical"
-            ? "iPhoneでは、縦書きの入力欄は変換中の文字が遅れて出ることがあります。気になるときは横書きに"
-            : "本の向きとは別です。横書きで書いても、本は縦書きで開けます"
-        }
-      />
-      <SizeStepper sizes={PAD_SIZES} value={v.padSize} onPick={(padSize) => setView({ padSize })} />
+      <SizeStepper sizes={WRITE_SIZES} value={v.writeSize} onPick={(writeSize) => setView({ writeSize })} />
       <Choice
         label="書体"
-        value={v.padFont}
+        value={v.writeFont}
         options={[
-          ["mincho", "明朝"],
           ["gothic", "ゴシック"],
+          ["mincho", "明朝"],
         ]}
-        onPick={(padFont) => setView({ padFont })}
-        hint="入力が遅れないよう、端末に入っている書体を使います"
+        onPick={(writeFont) => setView({ writeFont })}
+        hint="書く画面だけの書体です。入力が遅れないよう、端末に入っているものを使います"
       />
       <Toggle label="字下げを続ける" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行頭に全角の空白を入れて書いているとき、改行した次の行にも入れます" />
-      <Toggle label="書くときの道具" value={v.tools} onPick={(tools) => setView({ tools })} hint="戻す・改ページ・字下げ・ルビなど" words={[["on", "出す"], ["off", "しまう"]]} />
     </>
   );
 }

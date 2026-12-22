@@ -182,9 +182,25 @@ export function insertPageBreak(text: string, at: number): Edit {
   return { text: text.slice(0, at) + ins + text.slice(at), start: caret, end: caret };
 }
 
-/** 選んだ文字を挟む。選んでいなければ記号だけ入れる。caret = 挟んだあとのカーソル（close の何文字目か） */
-export function wrap(text: string, start: number, end: number, open: string, close: string, caret = 0): Edit {
-  const sel = text.slice(start, end);
-  const at = sel ? start + open.length + sel.length + caret : start + open.length;
-  return { text: text.slice(0, start) + open + sel + close + text.slice(end), start: at, end: at };
+/** 空でない行の数（改ページの行は数えない） */
+export const countParagraphs = (text: string) => text.split("\n").filter((l) => l.trim() && !pageBreakLine.test(l)).length;
+
+export interface Found {
+  starts: number[];
+  length: number;
 }
+/** 大文字小文字を区別せずに、重ならない一致の位置をすべて探す */
+export function findAll(text: string, query: string): Found {
+  if (!query) return { starts: [], length: 0 };
+  const t = text.toLowerCase();
+  const q = query.toLowerCase();
+  // 小文字にすると長さが変わる文字があるときは、区別して探す
+  const fold = t.length === text.length && q.length === query.length;
+  const hay = fold ? t : text;
+  const needle = fold ? q : query;
+  const starts: number[] = [];
+  for (let i = hay.indexOf(needle); i !== -1; i = hay.indexOf(needle, i + needle.length)) starts.push(i);
+  return { starts, length: needle.length };
+}
+/** position 以降で最初の一致の番号（なければ最初） */
+export const nearest = (starts: number[], position: number) => Math.max(0, starts.findIndex((s) => s >= position));

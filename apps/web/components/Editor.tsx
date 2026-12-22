@@ -1,11 +1,10 @@
 "use client";
 
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { flushSync } from "react-dom";
+import Link from "next/link";
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextHistory } from "@/lib/history";
-import { countBody, indentParagraphs, insertPageBreak, tidyPaste, wrap, type Edit } from "@/lib/typeset";
-import { padFont, setView, useView } from "@/lib/view";
-import { PadPanel, SettingsSheet } from "./ViewPanel";
+import { countBody, countParagraphs, findAll, indentParagraphs, insertPageBreak, nearest, tidyPaste, type Edit } from "@/lib/typeset";
+import { useView, writeFontCss } from "@/lib/view";
 
 /** キーボードの高さの見込み（変換候補の段まで） */
 const KEYBOARD = 336;
@@ -15,11 +14,23 @@ export interface EditorHandle {
   focusAt: (offset: number) => void;
 }
 
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+const ICONS = {
+  undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  redo: "m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
+  find: "m21 21-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+  indent: "m3 8 4 4-4 4M21 12H11M21 6H11M21 18H11",
+  pageBreak: "M3 12h18M8 8l4-4 4 4M16 16l-4 4-4-4",
+};
+
 /**
- * 書く画面。本（読む画面）とは分ける。向きも本とは別に選べて、既定は横書き
- * （カクヨムや Nola と同じく、横書きで書いて、縦書きは本で見る）。
+ * 書く画面。しおり（siori）の執筆画面に合わせてある：横書きのメモ帳のような文字組みと、
+ * 戻す・進む・検索（置換）・字下げ・改ページの道具。縦書きの本は「プレビュー」で見る。
  * 素の textarea を土台にする（日本語入力と iOS での安定のため）。
- * 道具の決まり（字下げ・改ページ・取り消しの単位）は、しおりの執筆画面に合わせている。
  */
 export const Editor = forwardRef<
   EditorHandle,
@@ -36,18 +47,33 @@ export const Editor = forwardRef<
     label: string;
     readOnly: boolean;
     status: string;
-    onDone: (offset: number) => void;
+    /** 本で見る。書いていた（見えていた）ところの文字の位置を渡す */
+    onPreview: (offset: number) => void;
   }
->(function Editor({ value, currentText, epoch, onChange, title, placeholder, label, readOnly, status, onDone }, ref) {
+>(function Editor({ value, currentText, epoch, onChange, title, placeholder, label, readOnly, status, onPreview }, ref) {
   const view = useView();
-  const vertical = view.padDirection === "vertical";
-  const [settings, setSettings] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const [note, setNote] = useState("");
   const historyRef = useRef<TextHistory | null>(null);
   historyRef.current ??= new TextHistory({ text: value, start: value.length, end: value.length });
   const history = historyRef.current;
+
+  // ------------------------------------------------------------ 検索と置換
+  const [findOpen, setFindOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [replacement, setReplacement] = useState("");
+  const [cursor, setCursor] = useState(0);
+  /** 検索の対象。検索を開いているあいだだけ、入力欄の文に合わせる */
+  const [body, setBody] = useState("");
+  const finding = useRef(false);
+  finding.current = findOpen;
+  const found = useMemo(() => findAll(findOpen ? body : "", query), [findOpen, body, query]);
+  const count = found.starts.length;
+  const at = count ? Math.min(cursor, count - 1) : 0;
+  const findRef = useRef<HTMLInputElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!note) return;
@@ -61,7 +87,7 @@ export const Editor = forwardRef<
       if (!ta) return;
       ta.focus({ preventScroll: true });
       ta.setSelectionRange(offset, offset);
-      reveal(ta, offset, vertical, 0.35);
+      reveal(ta, offset, 0.3);
     },
   }));
 
@@ -87,11 +113,12 @@ export const Editor = forwardRef<
       const ta = taRef.current!;
       ta.value = text;
       ta.setSelectionRange(start, end);
-      reveal(ta, end, vertical);
+      reveal(ta, end);
+      if (finding.current) setBody(text);
       syncButtons();
       onChange(text);
     },
-    [onChange, syncButtons, vertical],
+    [onChange, syncButtons],
   );
   const apply = (e: Edit) => {
     const ta = taRef.current!;
@@ -158,7 +185,7 @@ export const Editor = forwardRef<
 
   // キーボードに隠れないよう、見えている範囲に合わせる
   useEffect(() => {
-    const ta = taRef.current!;
+    const el = rootRef.current!;
     const vv = window.visualViewport;
     const root = document.documentElement;
     const full = window.innerHeight;
@@ -167,45 +194,35 @@ export const Editor = forwardRef<
     const embedded = window.parent !== window && window.matchMedia("(pointer: coarse)").matches;
     const set = () => {
       const seen = Math.min(vv?.height ?? full, window.innerHeight);
-      const covered = embedded && document.activeElement === ta && seen > full - 100;
+      const covered = embedded && (document.activeElement?.matches("textarea, input") ?? false) && seen > full - 100;
       root.style.setProperty("--vvh", `${covered ? Math.max(210, full - KEYBOARD) : seen}px`);
       root.style.setProperty("--vvtop", `${vv?.offsetTop ?? 0}px`);
     };
+    // 入力欄から検索欄へ移るときなど、次のフォーカスが決まってから見る
+    const later = () => setTimeout(set);
     set();
     vv?.addEventListener("resize", set);
     vv?.addEventListener("scroll", set);
-    ta.addEventListener("focus", set);
-    ta.addEventListener("blur", set);
+    el.addEventListener("focusin", set);
+    el.addEventListener("focusout", later);
     return () => {
       vv?.removeEventListener("resize", set);
       vv?.removeEventListener("scroll", set);
-      ta.removeEventListener("focus", set);
-      ta.removeEventListener("blur", set);
+      el.removeEventListener("focusin", set);
+      el.removeEventListener("focusout", later);
       root.style.removeProperty("--vvh");
       root.style.removeProperty("--vvtop");
     };
   }, []);
 
-  /** 縦書きの末尾を書いているときは、行が増えたら最新の行（左端）へ追従する */
-  const width = useRef(0);
-  const follow = useRef(0);
   const onInput = (ta: HTMLTextAreaElement) => {
     // 変換の途中は控えを渡すだけ（入力欄には触らない）。履歴には、決まったところでまとめて一つ残す
     onChange(ta.value);
-    if (!composing.current) {
-      history.push({ text: ta.value, start: ta.selectionStart, end: ta.selectionEnd }, "type");
-      syncButtons();
-    }
-    if (!vertical || follow.current) return;
-    follow.current = requestAnimationFrame(() => {
-      follow.current = 0;
-      const w = ta.scrollWidth;
-      if (w === width.current) return;
-      width.current = w;
-      if (w > ta.clientWidth && ta.selectionEnd >= ta.value.length - 1) ta.scrollLeft = -w;
-    });
+    if (composing.current) return;
+    history.push({ text: ta.value, start: ta.selectionStart, end: ta.selectionEnd }, "type");
+    syncButtons();
+    if (finding.current) setBody(ta.value);
   };
-  useEffect(() => () => cancelAnimationFrame(follow.current), []);
 
   /** 選んでいる範囲に対する操作 */
   const tool = (f: (text: string, a: number, b: number) => Edit) => () => {
@@ -219,57 +236,169 @@ export const Editor = forwardRef<
     setNote(r.count ? `${r.count}段落を字下げしました` : "字下げする段落はありません");
     if (r.count) apply(r);
   };
-  /** 向きを変えても、書いていた文字のところを開いておく */
-  const turnPaper = () => {
+  const openFind = () => {
     const ta = taRef.current!;
-    const at = ta.selectionEnd;
-    flushSync(() => setView({ padDirection: vertical ? "horizontal" : "vertical" }));
-    ta.scrollTo(0, 0);
-    reveal(ta, at, !vertical, 0.4);
+    const { value: v, selectionStart: a, selectionEnd: b } = ta;
+    setBody(v);
+    // 選んでいる文字があれば、それを探す
+    const picked = v.slice(a, b);
+    if (picked && !picked.includes("\n") && picked.length <= 40) {
+      setQuery(picked);
+      setCursor(nearest(findAll(v, picked).starts, a));
+    }
+    setFindOpen(true);
   };
-  const tools: { label: string; aria?: string; run: () => void; off?: boolean }[] = [
-    { label: "↶", aria: "戻す", run: () => step("undo"), off: !history.canUndo },
-    { label: "↷", aria: "進む", run: () => step("redo"), off: !history.canRedo },
-    { label: "改ページ", run: tool((t, _a, b) => insertPageBreak(t, b)) },
-    { label: "字下げ", run: alignIndent },
-    // 選んでいれば《》の中（読み）へ、選んでいなければ親文字から書く
-    { label: "ルビ", run: tool((t, a, b) => wrap(t, a, b, "｜", "《》", 1)) },
-    { label: vertical ? "横書きに" : "縦書きに", run: turnPaper },
-    { label: "設定", run: () => setSettings(true) },
-  ];
+  useEffect(() => {
+    if (findOpen) findRef.current?.select();
+  }, [findOpen]);
+  const closeFind = () => {
+    setFindOpen(false);
+    // 見つけたところから書き続けられるようにする
+    const ta = taRef.current!;
+    ta.focus({ preventScroll: true });
+    if (count) ta.setSelectionRange(found.starts[at]!, found.starts[at]! + found.length);
+  };
+  const changeQuery = (q: string) => {
+    setQuery(q);
+    const r = findAll(body, q);
+    const i = nearest(r.starts, taRef.current!.selectionStart);
+    setCursor(i);
+    if (r.starts.length) reveal(taRef.current!, r.starts[i]!);
+  };
+  const go = (d: 1 | -1) => {
+    if (!count) return;
+    const i = (at + d + count) % count;
+    setCursor(i);
+    reveal(taRef.current!, found.starts[i]!);
+  };
+  const replaceOne = () => {
+    if (!count) return;
+    const start = found.starts[at]!;
+    const text = body.slice(0, start) + replacement + body.slice(start + found.length);
+    const after = start + replacement.length;
+    apply({ text, start: after, end: after });
+    // 置き換えた文字がまた一致しても、そこで止まらず次へ進む
+    setCursor(nearest(findAll(text, query).starts, after));
+  };
+  const replaceAll = () => {
+    if (!count) return;
+    let text = "";
+    let pos = 0;
+    for (const s of found.starts) {
+      text += body.slice(pos, s) + replacement;
+      pos = s + found.length;
+    }
+    text += body.slice(pos);
+    const caret = Math.min(taRef.current!.selectionStart, text.length);
+    apply({ text, start: caret, end: caret });
+    setCursor(0);
+    setNote(`${count}件を置き換えました`);
+  };
+  const onFindKey = (e: React.KeyboardEvent, enter: () => void) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      enter();
+    } else if (e.key === "Escape") closeFind();
+  };
 
-  const lh = Math.round(view.padSize * 1.75);
+  /** 色を付けた文字を、入力欄の文字とぴったり重ねる */
+  const syncLayer = useCallback(() => {
+    const ta = taRef.current;
+    const layer = layerRef.current;
+    if (!ta || !layer) return;
+    layer.style.width = `${ta.clientWidth}px`;
+    layer.style.transform = `translateY(${-ta.scrollTop}px)`;
+  }, []);
+  useLayoutEffect(syncLayer);
+
+  const tools: ({ label: string; icon: string; run: () => void; off?: boolean; on?: boolean } | null)[] = [
+    { label: "戻す", icon: ICONS.undo, run: () => step("undo"), off: !history.canUndo },
+    { label: "進む", icon: ICONS.redo, run: () => step("redo"), off: !history.canRedo },
+    null,
+    { label: "検索", icon: ICONS.find, run: () => (findOpen ? closeFind() : openFind()), on: findOpen },
+    null,
+    { label: "字下げ", icon: ICONS.indent, run: alignIndent },
+    { label: "改ページ", icon: ICONS.pageBreak, run: tool((t, _a, b) => insertPageBreak(t, b)) },
+  ];
+  // 押してもキーボードが閉じないように、フォーカスを移さない
+  const keepFocus = (e: React.SyntheticEvent) => {
+    if ((e.target as HTMLElement).closest("button")) e.preventDefault();
+  };
+  const type = { fontFamily: writeFontCss(view.writeFont), fontSize: view.writeSize };
+
   return (
-    <>
-      <header className={`ed__bar ${view.tools ? "" : "no-tools"}`}>
-        <span className="ed__title">{title}</span>
-        <span className="ed__info">
-          <Count text={value} />
-          <span className="ed__status" aria-live="polite">
-            {note || status}
-          </span>
+    <div ref={rootRef} className={`ed ${findOpen ? "is-finding" : ""}`}>
+      <header className="book__bar ed__head">
+        <Link href="/works" className="book__side">
+          ‹ 作品
+        </Link>
+        <span className="ed__title">
+          {title}
+          <small aria-live="polite" className={note ? "is-note" : undefined}>
+            {note || (
+              <>
+                <Count text={value} />
+                {status && `・${status}`}
+              </>
+            )}
+          </small>
         </span>
-        <button type="button" className="btn btn--primary ed__done" onClick={() => onDone(taRef.current?.selectionEnd ?? value.length)}>
-          完了
+        <button type="button" className="btn btn--ghost modeswitch" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => onPreview(spotOf(taRef.current!))}>
+          プレビュー
         </button>
-        <div className="tools" role="toolbar" aria-label="書くときの道具">
-          {(view.tools ? tools : tools.slice(-1)).map((t) => (
-            // 押してもキーボードが閉じないように、フォーカスを移さない
-            <button key={t.label} type="button" aria-label={t.aria} disabled={t.off || readOnly} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={t.run}>
+      </header>
+      <div className="ed__tools" role="toolbar" aria-label="書くときの道具" onPointerDown={keepFocus} onMouseDown={keepFocus}>
+        {tools.map((t, i) =>
+          t ? (
+            <button key={t.label} type="button" disabled={readOnly || t.off} aria-pressed={t.on} onClick={t.run}>
+              <Icon d={t.icon} />
               {t.label}
             </button>
-          ))}
+          ) : (
+            <i key={i} />
+          ),
+        )}
+      </div>
+      {findOpen && (
+        <div className="ed__find" onPointerDown={keepFocus} onMouseDown={keepFocus}>
+          <div>
+            <input ref={findRef} autoFocus type="search" value={query} onChange={(e) => changeQuery(e.target.value)} onKeyDown={(e) => onFindKey(e, () => go(e.shiftKey ? -1 : 1))} placeholder="検索" aria-label="検索する文字" enterKeyHint="search" />
+            <span className="ed__hits" aria-live="polite">
+              {query && (count ? `${at + 1}/${count}` : "0件")}
+            </span>
+            <button type="button" onClick={() => go(-1)} disabled={!count} aria-label="前の一致">
+              ︿
+            </button>
+            <button type="button" onClick={() => go(1)} disabled={!count} aria-label="次の一致">
+              ﹀
+            </button>
+            <button type="button" onClick={closeFind} aria-label="検索を閉じる">
+              ✕
+            </button>
+          </div>
+          <div>
+            <input value={replacement} onChange={(e) => setReplacement(e.target.value)} onKeyDown={(e) => onFindKey(e, replaceOne)} placeholder="置き換える文字（空なら消す）" aria-label="置き換える文字" enterKeyHint="done" />
+            <button type="button" onClick={replaceOne} disabled={!count || readOnly}>
+              置換
+            </button>
+            <button type="button" onClick={replaceAll} disabled={!count || readOnly}>
+              すべて
+            </button>
+          </div>
         </div>
-      </header>
-      <div className="pad">
+      )}
+      <div className="ed__field">
+        {findOpen && count > 0 && <Marks ref={layerRef} text={body} starts={found.starts} length={found.length} at={at} style={type} />}
         <textarea
           ref={taRef}
-          className={`pad__ta ${vertical ? "is-v" : ""}`}
-          style={{ fontFamily: padFont(view.padFont), fontSize: view.padSize, lineHeight: `${lh}px`, "--plh": `${lh}px` } as CSSProperties}
+          className="ed__text"
+          style={type}
           // 値は React に持たせない（打つたびに照合と書き戻しが入り、変換中の表示が遅れるため）
           defaultValue={value}
           onInput={(e) => onInput(e.currentTarget)}
           onPaste={onPaste}
+          onScroll={syncLayer}
           onCompositionStart={(e) => {
             composing.current = true;
             history.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd);
@@ -281,50 +410,100 @@ export const Editor = forwardRef<
           onKeyDown={(e) => {
             if (!(e.metaKey || e.ctrlKey) || e.nativeEvent.isComposing) return;
             const k = e.key.toLowerCase();
-            if (k !== "z" && k !== "y") return;
+            if (k === "f") openFind();
+            else if (k === "z" || k === "y") step(k === "y" || e.shiftKey ? "redo" : "undo");
+            else return;
             e.preventDefault();
-            step(k === "y" || e.shiftKey ? "redo" : "undo");
           }}
           placeholder={placeholder}
           readOnly={readOnly}
           aria-label={label}
         />
       </div>
-      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "pad", label: "書き方", body: <PadPanel /> }]} />}
-    </>
+    </div>
   );
 });
 
-/** 字数。長い文では数えるのに時間がかかるので、打つ手が少し止まってから数える */
+/** 一致した文字に色を付ける紙。入力欄の裏に敷く（文字そのものは透明） */
+const Marks = memo(
+  forwardRef<HTMLDivElement, { text: string; starts: number[]; length: number; at: number; style: React.CSSProperties }>(function Marks({ text, starts, length, at, style }, ref) {
+    // 一致がとても多いときは、いまの位置の近くだけ
+    const from = starts.length > 1000 ? Math.max(0, at - 500) : 0;
+    const to = Math.min(starts.length, from + 1000);
+    const parts: ReactNode[] = [];
+    let pos = 0;
+    for (let i = from; i < to; i++) {
+      const s = starts[i]!;
+      parts.push(
+        text.slice(pos, s),
+        <mark key={s} className={i === at ? "is-at" : undefined}>
+          {text.slice(s, s + length)}
+        </mark>,
+      );
+      pos = s + length;
+    }
+    parts.push(text.slice(pos));
+    return (
+      <div ref={ref} className="ed__text ed__marks" style={style} aria-hidden>
+        {parts}
+      </div>
+    );
+  }),
+);
+
+/** 字数と段落数。長い文では数えるのに時間がかかるので、打つ手が少し止まってから数える */
 const Count = memo(function Count({ text }: { text: string }) {
-  const [n, setN] = useState(() => countBody(text));
+  const count = (t: string) => `${countBody(t).toLocaleString()}字・${countParagraphs(t)}段落`;
+  const [n, setN] = useState(() => count(text));
   useEffect(() => {
-    const t = setTimeout(() => setN(countBody(text)), 100);
+    const t = setTimeout(() => setN(count(text)), 100);
     return () => clearTimeout(t);
   }, [text]);
-  return (
-    <span className="ed__count">
-      {n.toLocaleString()}
-      <span className="faint">字</span>
-    </span>
-  );
+  return <>{n}</>;
 });
 
-/** offset の行が見えるところまで送る。見えていれば動かさない（ratio を渡すと、いつもその位置に合わせる） */
-function reveal(ta: HTMLTextAreaElement, offset: number, vertical: boolean, ratio?: number) {
+/** 入力欄と同じ組みの、見えない写し。文字の位置 → その行の下端（入力欄の中での高さ）を測る */
+function measurer(ta: HTMLTextAreaElement) {
   const m = document.createElement("div");
-  const cs = getComputedStyle(ta);
-  for (const p of ["fontFamily", "fontSize", "lineHeight", "letterSpacing", "writingMode", "padding", "lineBreak", "overflowWrap", "textOrientation"] as const) m.style[p] = cs[p];
-  Object.assign(m.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre-wrap", inlineSize: `${vertical ? ta.clientHeight : ta.clientWidth}px`, boxSizing: "border-box" });
-  m.textContent = `${ta.value.slice(0, offset)}\u200b`;
+  m.className = "ed__text";
+  Object.assign(m.style, { position: "absolute", visibility: "hidden", height: "auto", paddingBottom: "0", width: `${ta.clientWidth}px`, fontFamily: ta.style.fontFamily, fontSize: ta.style.fontSize });
   ta.parentElement!.append(m);
-  const lh = parseFloat(cs.lineHeight);
-  const end = vertical ? m.offsetWidth : m.offsetHeight; // その行の終わりまでの長さ
-  m.remove();
-  const view = vertical ? ta.clientWidth : ta.clientHeight;
-  const now = vertical ? -ta.scrollLeft : ta.scrollTop;
-  if (ratio === undefined && end - lh >= now && end <= now + view) return;
-  const to = Math.max(0, end - lh - view * (ratio ?? 0.4));
-  if (vertical) ta.scrollLeft = -to;
-  else ta.scrollTop = to;
+  const text = ta.value;
+  return {
+    bottom: (offset: number) => {
+      m.textContent = `${text.slice(0, offset)}\u200b`;
+      return m.offsetHeight;
+    },
+    line: parseFloat(getComputedStyle(ta).lineHeight),
+    done: () => m.remove(),
+  };
+}
+
+/** offset の行が見えるところまで送る。見えていれば動かさない（ratio を渡すと、いつもその高さに合わせる） */
+function reveal(ta: HTMLTextAreaElement, offset: number, ratio?: number) {
+  const m = measurer(ta);
+  const end = m.bottom(offset);
+  m.done();
+  if (ratio === undefined && end - m.line >= ta.scrollTop && end <= ta.scrollTop + ta.clientHeight) return;
+  ta.scrollTop = Math.max(0, end - m.line - ta.clientHeight * (ratio ?? 0.3));
+}
+
+/** いま見ているところの文字の位置：カーソルが見えていればカーソル、なければ画面の上のほうの文 */
+function spotOf(ta: HTMLTextAreaElement) {
+  const m = measurer(ta);
+  const caret = ta.selectionEnd;
+  const end = m.bottom(caret);
+  let lo = caret;
+  if (end - m.line < ta.scrollTop || end > ta.scrollTop + ta.clientHeight) {
+    const y = ta.scrollTop + ta.clientHeight * 0.15;
+    lo = 0;
+    let hi = ta.value.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (m.bottom(mid) > y) hi = mid;
+      else lo = mid + 1;
+    }
+  }
+  m.done();
+  return lo;
 }

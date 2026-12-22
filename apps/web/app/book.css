@@ -48,7 +48,7 @@
   top: var(--vvtop, 0px);
   width: 100%;
   height: var(--vvh, 100dvh);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   background: var(--sheet-bg);
 }
 .book .tabbar {
@@ -66,6 +66,13 @@
   font-size: 13.5px;
   color: var(--ink-soft);
   transition: opacity 0.2s var(--ease);
+}
+/* 右に「あ」と「書く」が並ぶ帯。日付は残った幅のまん中に */
+.has-mode {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.has-mode .book__date {
+  text-align: center;
 }
 .is-quiet .book__bar,
 .is-quiet .leaf__foot,
@@ -431,10 +438,6 @@
   letter-spacing: 0.04em;
   color: var(--ink-faint);
 }
-.leaf__write {
-  min-height: 2.5rem;
-  padding: 0 1.5rem;
-}
 .leaf__foot {
   transition: opacity 0.2s var(--ease);
   display: flex;
@@ -491,41 +494,230 @@
 }
 
 /* ------------------------------------------------------------ 書く画面 */
-.pad {
+/* 本の「書く」と、書く画面の「プレビュー」。同じ場所・同じ大きさで行き来する */
+.modeswitch {
+  min-height: 2.3rem;
+  min-width: 5.6rem;
+  padding: 0 0.6rem;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.ed {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.ed__head {
+  flex: none;
+  color: var(--ink);
+}
+.ed__head .modeswitch {
+  justify-self: end;
+}
+.ed__title {
+  min-width: 0;
+  text-align: center;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.ed__title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.ed__title .is-note {
+  color: var(--shu-ink);
+}
+.ed__tools {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px 0.8rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.ed__tools button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 3.4rem;
+  min-height: 2.75rem;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ed__tools button:active:not([disabled]) {
+  background: var(--paper-deep);
+}
+.ed__tools button[disabled] {
+  opacity: 0.3;
+}
+.ed__tools button[aria-pressed="true"] {
+  background: var(--shu-wash);
+  color: var(--shu-ink);
+}
+.ed__tools svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ed__tools i {
+  width: 1px;
+  margin: 8px 6px;
+  background: var(--rule-strong);
+}
+.ed__find {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px 0.8rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.ed__find > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.ed__find input {
+  flex: 1;
+  min-width: 0;
+  height: 2.3rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  outline: none;
+  background: var(--paper-sheet);
+  color: inherit;
+  font-size: 16px;
+}
+/* 端末が付ける消すボタンは出さない（検索を閉じる ✕ と紛らわしいため） */
+.ed__find input::-webkit-search-cancel-button {
+  display: none;
+}
+.ed__find input:focus {
+  border-color: var(--shu);
+}
+.ed__find button {
+  min-width: 2.4rem;
+  height: 2.3rem;
+  padding: 0 0.5rem;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.ed__find button[disabled] {
+  opacity: 0.35;
+}
+.ed__hits {
+  min-width: 2.6rem;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.ed__field {
   position: relative;
+  flex: 1;
   min-height: 0;
   overflow: hidden;
 }
-/* 紙いっぱいを入力欄にする。余白をさわっても書ける */
-.pad__ta {
+/* しおりと同じ、メモ帳のような文字組み。入力欄・色付けの紙・測るための写しで共用する */
+.ed__text {
   display: block;
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 0.9rem max(1.2rem, calc((100% - 38em) / 2)) 2.5em;
+  padding: 14px max(20px, calc((100% - 640px) / 2)) 3em;
   border: 0;
   border-radius: 0;
+  line-height: 1.65;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+textarea.ed__text {
+  position: relative;
+  z-index: 1;
   outline: none;
   resize: none;
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
   color: var(--ink);
-  letter-spacing: 0;
-  overflow-wrap: break-word;
   caret-color: var(--shu);
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
-.pad__ta.is-v {
-  writing-mode: vertical-rl;
-  padding: 0.9rem 1.2rem;
-  overflow: auto hidden;
-}
-.pad__ta::placeholder {
+.ed__text::placeholder {
   color: var(--ink-faint);
   opacity: 1;
 }
+.ed__marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: auto;
+  color: transparent;
+  pointer-events: none;
+}
+.ed__marks mark {
+  border-radius: 2px;
+  background: rgba(242, 200, 75, 0.5);
+  color: transparent;
+}
+.ed__marks .is-at {
+  background: rgba(240, 138, 60, 0.75);
+}
+/* キーボードが出て背が低いときは、帯と道具を薄くして書くところを広く取る */
+.book.is-editing {
+  container: editor / size;
+}
+@container editor (max-height: 330px) {
+  .ed__head {
+    min-height: calc(2.5rem + env(safe-area-inset-top));
+  }
+  .ed__head .modeswitch {
+    min-height: 2rem;
+  }
+  .ed__tools {
+    padding-block: 0;
+  }
+  .ed__tools button {
+    flex-direction: row;
+    gap: 4px;
+    min-width: 0;
+    min-height: 2.3rem;
+    font-size: 12px;
+  }
+  .ed__tools svg {
+    width: 15px;
+    height: 15px;
+  }
+  .ed__tools i {
+    margin-inline: 2px;
+  }
+  .is-finding .ed__head,
+  .is-finding .ed__tools {
+    display: none;
+  }
+}
+
 /* 書いているあいだは、下の紙の繊維（重い模様）を描かない */
 body:has(.is-editing) {
   background: #fbf8f0;
@@ -536,108 +728,6 @@ body:has(.is-editing[data-paper="white"]) {
 body:has(.is-editing[data-paper="night"]) {
   background: #211f1c;
 }
-.tools {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  mask-image: linear-gradient(to left, transparent, #000 2rem);
-  -webkit-mask-image: linear-gradient(to left, transparent, #000 2rem);
-  scrollbar-width: none;
-}
-.tools::after {
-  content: "";
-  flex: none;
-  width: 1.6rem;
-}
-.tools::-webkit-scrollbar {
-  display: none;
-}
-.tools button {
-  flex: none;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  padding: 0 0.55rem;
-  font-size: 14px;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.tools button:active:not([disabled]) {
-  background: var(--paper-deep);
-  border-radius: 8px;
-}
-.tools button[disabled] {
-  color: var(--ink-faint);
-  opacity: 0.5;
-}
-.ed__bar {
-  display: grid;
-  grid-template: "title info done" "tools tools tools" / auto 1fr auto;
-  align-items: center;
-  column-gap: 0.8rem;
-  padding: calc(0.35rem + env(safe-area-inset-top)) 0.7rem 0 1.2rem;
-  border-bottom: 1px solid var(--rule);
-  background: var(--paper);
-}
-.ed__title {
-  grid-area: title;
-  font-size: 13.5px;
-  white-space: nowrap;
-}
-.ed__info {
-  grid-area: info;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.6rem;
-  min-width: 0;
-  max-height: 2.9em;
-  overflow: hidden;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-}
-.ed__done {
-  grid-area: done;
-  min-height: 2.4rem;
-  padding: 0 1.1rem;
-}
-.ed__bar .tools {
-  grid-area: tools;
-  margin: 0 -0.7rem 0 -1.2rem;
-  padding: 0 0.3rem;
-}
-/* キーボードが出て背が低いときは一段にまとめ、書くところを広く取る */
-.book.is-editing {
-  container: editor / size;
-}
-@container editor (max-height: 330px) {
-  .ed__bar {
-    grid-template: "tools info done" / 1fr auto auto;
-    column-gap: 0.4rem;
-    padding: calc(0.15rem + env(safe-area-inset-top)) 0.6rem 0.15rem 0;
-  }
-  .ed__title {
-    display: none;
-  }
-  .ed__info {
-    flex-direction: column;
-    align-items: flex-end;
-    flex-wrap: nowrap;
-    max-width: 5.6rem;
-  }
-  .ed__status {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 10px;
-  }
-  .ed__bar .tools {
-    margin: 0;
-  }
-}
-
 /* ------------------------------------------------------------ 設定 */
 .sheet-overlay--clear {
   background: linear-gradient(transparent 35%, rgba(43, 39, 34, 0.14));
