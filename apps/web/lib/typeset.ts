@@ -154,6 +154,7 @@ export function indentParagraphs(text: string, start: number, end: number): Edit
 /**
  * メモなどから貼り付けた文を、この本の書き方に整える。
  * - 見えない文字（幅のない空白など）と行末の空白を落とす
+ * - 日本語の句読点のあとに紛れた半角の空白を落とす（「。 そして」→「。そして」）
  * - 行頭の半角の空白・タブは、字下げの全角一つにする（会話文などの前なら落とす）
  * - すべての段落のあいだが空行のメモは、空行を一つずつ減らす（しおりの「段落扱い」と同じ）。
  *   改行だけの段落と混ざっているなら、空行は場面の切れ目とみなして残す
@@ -162,7 +163,8 @@ export function tidyPaste(raw: string): string {
   const text = raw
     .replace(/\r\n?|[\u2028\u2029]/g, "\n")
     .replace(/[\u200b\u2060\ufeff]/g, "")
-    .replace(/\u00a0/g, " ");
+    .replace(/\u00a0/g, " ")
+    .replace(/([。、」』）！？]) +(?=[^\x00-\x7f])/g, "$1");
   if (!text.includes("\n")) return text;
   const lines = text.split("\n").map((l, i) => {
     const line = l.replace(/[ \t　]+$/, "");

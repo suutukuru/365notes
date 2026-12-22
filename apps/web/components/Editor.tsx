@@ -205,17 +205,25 @@ export const Editor = forwardRef<
   // キーボードに隠れないよう、見えている範囲に合わせる
   useEffect(() => {
     const el = rootRef.current!;
+    const ta = taRef.current!;
     const vv = window.visualViewport;
     const root = document.documentElement;
     const full = window.innerHeight;
-    // ほかのアプリの中に埋め込まれているとき（お試し版など）は、キーボードの高さが伝わってこない。
-    // 指で使う端末なら、書いているあいだは下にキーボードがあるものとして空けておく
+    // ほかのアプリの中に埋め込まれているとき（お試し版など）は、キーボードの出入りも高さも伝わってこない。
+    // 画面を縮めると、キーボードだけ閉じたときに空きが残る。画面はそのままにして、
+    // 文の下に余白を足し、書いている行がキーボードの上に来るように送る
     const embedded = window.parent !== window && window.matchMedia("(pointer: coarse)").matches;
     const set = () => {
       const seen = Math.min(vv?.height ?? full, window.innerHeight);
-      const covered = embedded && (document.activeElement?.matches("textarea, input") ?? false) && seen > full - 100;
-      root.style.setProperty("--vvh", `${covered ? Math.max(210, full - KEYBOARD) : seen}px`);
+      const known = seen <= full - 100; // キーボードの高さが分かっている
+      const guess = embedded && !known && (document.activeElement?.matches("textarea, input") ?? false);
+      root.style.setProperty("--vvh", `${seen}px`);
       root.style.setProperty("--vvtop", `${vv?.offsetTop ?? 0}px`);
+      el.toggleAttribute("data-keyboard", known);
+      el.toggleAttribute("data-compact", (guess ? full - KEYBOARD : seen) < 330);
+      const cover = guess ? Math.max(0, ta.getBoundingClientRect().bottom - Math.max(210, full - KEYBOARD)) : 0;
+      ta.dataset.cover = String(cover);
+      ta.style.paddingBottom = cover ? `${cover + 12}px` : "";
     };
     // 入力欄から検索欄へ移るときなど、次のフォーカスが決まってから見る
     const later = () => setTimeout(set);
@@ -234,9 +242,35 @@ export const Editor = forwardRef<
     };
   }, []);
 
+  /** 下に余白を足してあるとき、書いている行をキーボードの上に出しておく */
+  const following = useRef({ frame: 0, timer: 0 });
+  const follow = (ta: HTMLTextAreaElement) => {
+    const f = following.current;
+    if (!Number(ta.dataset.cover)) return;
+    if (ta.selectionEnd === ta.value.length) {
+      f.frame ||= requestAnimationFrame(() => {
+        f.frame = 0;
+        const end = ta.scrollHeight - ta.clientHeight;
+        if (ta.scrollTop < end) ta.scrollTop = end;
+      });
+      return;
+    }
+    // 途中を書いているときは位置を測るのに手間がかかるので、手が止まってから
+    clearTimeout(f.timer);
+    f.timer = window.setTimeout(() => reveal(ta, ta.selectionEnd), 250);
+  };
+  useEffect(() => {
+    const f = following.current;
+    return () => {
+      cancelAnimationFrame(f.frame);
+      clearTimeout(f.timer);
+    };
+  }, []);
+
   const onInput = (ta: HTMLTextAreaElement) => {
     // 変換の途中は控えを渡すだけ（入力欄には触らない）。履歴には、決まったところでまとめて一つ残す
     onChange(ta.value);
+    follow(ta);
     if (composing.current) return;
     history.push({ text: ta.value, start: ta.selectionStart, end: ta.selectionEnd }, "type");
     syncButtons();
@@ -422,6 +456,7 @@ export const Editor = forwardRef<
           defaultValue={value}
           onInput={(e) => onInput(e.currentTarget)}
           onPaste={onPaste}
+          onClick={(e) => follow(e.currentTarget)}
           onScroll={syncLayer}
           onCompositionStart={(e) => {
             composing.current = true;
@@ -518,13 +553,17 @@ function measurer(ta: HTMLTextAreaElement) {
   };
 }
 
+/** キーボードに隠れる分を除いた、入力欄の見えている高さ */
+const seenHeight = (ta: HTMLTextAreaElement) => ta.clientHeight - Number(ta.dataset.cover ?? 0);
+
 /** offset の行が見えるところまで送る。見えていれば動かさない（ratio を渡すと、いつもその高さに合わせる） */
 function reveal(ta: HTMLTextAreaElement, offset: number, ratio?: number) {
   const m = measurer(ta);
   const end = m.bottom(offset);
   m.done();
-  if (ratio === undefined && end - m.line >= ta.scrollTop && end <= ta.scrollTop + ta.clientHeight) return;
-  ta.scrollTop = Math.max(0, end - m.line - ta.clientHeight * (ratio ?? 0.3));
+  const seen = seenHeight(ta);
+  if (ratio === undefined && end - m.line >= ta.scrollTop && end <= ta.scrollTop + seen) return;
+  ta.scrollTop = Math.max(0, end - m.line - seen * (ratio ?? 0.3));
 }
 
 /** いま見ているところの文字の位置：カーソルが見えていればカーソル、なければ画面の上のほうの文 */
@@ -534,8 +573,8 @@ function spotOf(ta: HTMLTextAreaElement) {
   const end = m.bottom(caret);
   let lo = caret;
   // 端末によっては、カーソルの行が端に少し隠れたままになる。一行ぶんまでは見えているとみなす
-  if (end < ta.scrollTop || end - m.line * 2 > ta.scrollTop + ta.clientHeight) {
-    const y = ta.scrollTop + ta.clientHeight * 0.15;
+  if (end < ta.scrollTop || end - m.line * 2 > ta.scrollTop + seenHeight(ta)) {
+    const y = ta.scrollTop + seenHeight(ta) * 0.15;
     lo = 0;
     let hi = ta.value.length;
     while (lo < hi) {

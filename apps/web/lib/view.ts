@@ -23,7 +23,7 @@ export const writeFontCss = (id: "mincho" | "gothic") =>
   id === "gothic" ? `-apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "Noto Sans CJK JP", sans-serif` : `"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif`;
 
 export const SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 25] as const;
-export const LEADINGS = { tight: 1.55, normal: 1.75, loose: 2 } as const;
+export const LEADINGS = { tight: 1.55, normal: 1.7, loose: 2 } as const;
 export const MARGINS = { narrow: 1, normal: 1.7, wide: 2.6 } as const;
 
 /** 書く画面の文字の大きさ。16px 未満だと iOS が画面を拡大するので、そこを下限にする */
@@ -55,7 +55,7 @@ const DEFAULTS: ViewSettings = {
   direction: "work",
   font: "standard",
   layout: "fit",
-  size: 16,
+  size: 14,
   leading: "normal",
   margin: "normal",
   turn: "curl",
@@ -89,7 +89,9 @@ function read(): ViewSettings {
   if (current) return current;
   const v: Record<string, unknown> = { ...DEFAULTS };
   try {
+    // 変えたところだけを残す。古い版は全部を残していたので、当時の既定（16）のままなら、いまの既定に合わせる
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+    if (saved.v !== 2 && saved.size === 16) delete saved.size;
     for (const k of Object.keys(DEFAULTS) as (keyof ViewSettings)[]) {
       // 知らない値（古い版・新しい版のもの）は既定に戻す
       const ok = OPTIONS[k] ? OPTIONS[k]!.includes(saved[k]) : typeof saved[k] === "boolean";
@@ -102,7 +104,8 @@ function read(): ViewSettings {
 export function setView(change: Partial<ViewSettings>) {
   current = { ...read(), ...change };
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    const changed = Object.entries(current).filter(([k, v]) => v !== DEFAULTS[k as keyof ViewSettings]);
+    localStorage.setItem(KEY, JSON.stringify({ v: 2, ...Object.fromEntries(changed) }));
   } catch {}
   listeners.forEach((f) => f());
 }

@@ -51,11 +51,9 @@
   grid-template-rows: minmax(0, 1fr) auto;
   background: var(--sheet-bg);
 }
-/* 打っているあいだ（キーボードが出ているあいだ）は、下のタブをしまう */
-@media (pointer: coarse) {
-  .book.is-editing:has(:is(textarea, input):focus) .tabbar {
-    display: none;
-  }
+/* キーボードが出ているあいだは、下のタブをしまう */
+.book:has(.ed[data-keyboard]) .tabbar {
+  display: none;
 }
 .book.is-editing .tabbar {
   border-top-color: var(--rule);
@@ -448,7 +446,7 @@
   width: 100%;
   max-width: 40rem;
   margin: 0 auto;
-  padding: 0.5rem 0.6rem 0;
+  padding: 0.4rem 0.6rem calc(0.4rem + env(safe-area-inset-bottom));
 }
 .leaf__arrow {
   display: grid;
@@ -703,10 +701,7 @@ textarea.ed__text {
   background: rgba(240, 138, 60, 0.75);
 }
 /* キーボードが出て背が低いときは、帯と道具を薄くして書くところを広く取る */
-.book.is-editing {
-  container: editor / size;
-}
-@container editor (max-height: 330px) {
+.ed[data-compact] {
   .ed__head {
     min-height: calc(2.5rem + env(safe-area-inset-top));
   }
@@ -730,11 +725,12 @@ textarea.ed__text {
   .ed__tools i {
     margin-inline: 2px;
   }
-  .ed__where,
-  .is-finding .ed__head,
-  .is-finding .ed__tools {
+  .ed__where {
     display: none;
   }
+}
+.ed.is-finding[data-compact] :is(.ed__head, .ed__tools) {
+  display: none;
 }
 
 /* 書いているあいだは、下の紙の繊維（重い模様）を描かない */

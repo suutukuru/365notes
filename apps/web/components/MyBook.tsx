@@ -141,8 +141,8 @@ export function MyBook({
     <div className={`book ${editing ? "is-editing" : quiet ? "is-quiet" : ""}`} data-paper={paper}>
       {!editing && (
         <header className="book__bar has-mode">
-          <Link href="/works" className="book__side">
-            ‹ 作品
+          <Link href="/toc" className="book__side">
+            ‹ 目次
           </Link>
           <span />
           <span className="book__end">
@@ -182,7 +182,8 @@ export function MyBook({
         settings={settings}
         closeSettings={() => setSettings(false)}
       />
-      <TabBar />
+      {/* 読むときは、紙を広く取るためにタブをしまう（ほかの人の本を読むときと同じ） */}
+      {editing && <TabBar />}
       {isOpening && <BookOpening work={work} today={today} onOpen={setDay} onDone={() => setIsOpening(false)} />}
     </div>
   );
