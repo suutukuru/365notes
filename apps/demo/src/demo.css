@@ -2,6 +2,9 @@
 :root {
   --font-mincho: "Shippori Mincho";
   --font-gothic: "Zen Kaku Gothic New";
+  --font-noto: "Noto Serif JP";
+  --font-oldmin: "Zen Old Mincho";
+  --font-klee: "Klee One";
 }
 .demo-note {
   display: flex;

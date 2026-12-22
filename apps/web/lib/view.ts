@@ -1,0 +1,163 @@
+"use client";
+
+import { useSyncExternalStore, type CSSProperties } from "react";
+import type { Direction } from "./config";
+
+/**
+ * 本の見え方と、書くときの設定。この端末に残す（作品の中身や、ほかの人の見え方は変わらない）。
+ * 作品ごとの組みの決まり（字下げ・空行・頁の頭）は、書き手が決めて API に持つ。
+ */
+export const FONTS = {
+  standard: { label: "明朝", note: "文庫の本文に近い、端末の明朝体", css: `"Hiragino Mincho ProN", "Yu Mincho", var(--font-noto), "Noto Serif JP", serif` },
+  shippori: { label: "しっぽり明朝", note: "昔の活字のような、やわらかい明朝", css: `var(--font-mincho), "Hiragino Mincho ProN", serif` },
+  oldmin: { label: "オールド明朝", note: "ふところの狭い、文芸書らしい明朝", css: `var(--font-oldmin), "Hiragino Mincho ProN", serif` },
+  klee: { label: "教科書体", note: "鉛筆で書いたような字", css: `var(--font-klee), "Klee", serif` },
+  gothic: { label: "ゴシック", note: "線の太さがそろった字", css: `var(--font-gothic), "Hiragino Sans", sans-serif` },
+} as const;
+/**
+ * 書くときは、端末に入っている書体だけを使う。Web フォントは使う字の分だけあとから届くので、
+ * 初めての漢字を打つたびに通信を待つことになり、入力が遅れて見える（本に戻れば選んだ書体で組む）
+ */
+export const padFont = (id: FontId) =>
+  id === "gothic" ? `"Hiragino Sans", "Noto Sans CJK JP", sans-serif` : `"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif`;
+export type FontId = keyof typeof FONTS;
+
+export const SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 25] as const;
+export const LEADINGS = { tight: 1.55, normal: 1.75, loose: 2 } as const;
+export const MARGINS = { narrow: 1, normal: 1.7, wide: 2.6 } as const;
+
+export interface ViewSettings {
+  font: FontId;
+  /** fit = 字の大きさを決めて画面に合わせる / bunko = 文庫の版面（38字×16行）を画面に収める */
+  layout: "fit" | "bunko";
+  size: number;
+  leading: keyof typeof LEADINGS;
+  margin: keyof typeof MARGINS;
+  turn: "curl" | "slide" | "fade" | "none";
+  paper: "kinari" | "white" | "night";
+  folio: boolean;
+  runningTitle: boolean;
+  /** 書くとき：book = 本と同じ組み / memo = 横書きのメモ */
+  pad: "book" | "memo";
+  /** 字下げした行で改行したら、次の行も字下げする */
+  autoIndent: boolean;
+  /** 書くときの道具（字下げ・改ページ・ルビなど）を出す */
+  tools: boolean;
+}
+
+const DEFAULTS: ViewSettings = {
+  font: "standard",
+  layout: "fit",
+  size: 16,
+  leading: "normal",
+  margin: "normal",
+  turn: "curl",
+  paper: "kinari",
+  folio: true,
+  runningTitle: true,
+  pad: "book",
+  autoIndent: true,
+  tools: true,
+};
+
+const KEY = "365notes:view";
+const listeners = new Set<() => void>();
+let current: ViewSettings | null = null;
+
+const OPTIONS: { [K in keyof ViewSettings]?: readonly unknown[] } = {
+  font: Object.keys(FONTS),
+  layout: ["fit", "bunko"],
+  size: SIZES,
+  leading: Object.keys(LEADINGS),
+  margin: Object.keys(MARGINS),
+  turn: ["curl", "slide", "fade", "none"],
+  paper: ["kinari", "white", "night"],
+  pad: ["book", "memo"],
+};
+
+function read(): ViewSettings {
+  if (current) return current;
+  const v: Record<string, unknown> = { ...DEFAULTS };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+    for (const k of Object.keys(DEFAULTS) as (keyof ViewSettings)[]) {
+      // 知らない値（古い版・新しい版のもの）は既定に戻す
+      const ok = OPTIONS[k] ? OPTIONS[k]!.includes(saved[k]) : typeof saved[k] === "boolean";
+      if (ok) v[k] = saved[k];
+    }
+  } catch {}
+  return (current = v as unknown as ViewSettings);
+}
+
+export function setView(change: Partial<ViewSettings>) {
+  current = { ...read(), ...change };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(current));
+  } catch {}
+  listeners.forEach((f) => f());
+}
+
+export function useView(): ViewSettings {
+  return useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => listeners.delete(f);
+    },
+    read,
+    () => DEFAULTS,
+  );
+}
+
+export interface Geometry {
+  fs: number;
+  lh: number;
+  /** 一行の字数・一頁の行数 */
+  chars: number;
+  lines: number;
+  paperW: number;
+  paperH: number;
+  /** 版面のまわりの余白 */
+  top: number;
+  bottom: number;
+  side: number;
+}
+
+/** 紙の大きさと設定から、文字の大きさと「何字 × 何行」を決める（字数・行数はいつも整数。半端な余りは余白に回す） */
+export function geometry(w: number, h: number, v: ViewSettings, direction: Direction): Geometry | null {
+  if (w < 80 || h < 120) return null;
+  const vertical = direction === "vertical";
+  if (v.layout === "bunko") {
+    // 文庫本（105×148mm）の版面を、文字の大きさに対する比で表す
+    const leading = 1.7;
+    const chars = vertical ? 38 : 26;
+    const lines = vertical ? 16 : 22;
+    const textW = vertical ? lines * leading : chars;
+    const textH = vertical ? chars : lines * leading;
+    const fs = Math.floor(Math.min(w / (textW + 6.4), h / (textH + 8.8)) * 4) / 4;
+    const lh = fs * leading;
+    return { fs, lh, chars, lines, paperW: Math.min(w, fs * (textW + 6.4)), paperH: Math.min(h, fs * (textH + 8.8)), top: fs * 3.8, bottom: fs * 5, side: fs * 3.2 };
+  }
+  const fs = v.size;
+  const lh = Math.round(fs * LEADINGS[v.leading]);
+  const m = MARGINS[v.margin] * 16;
+  const top = Math.max(m, 34);
+  const bottom = Math.max(m, 34);
+  if (vertical) {
+    const paperW = Math.min(w, 24 * lh + m * 2);
+    const chars = Math.max(6, Math.min(42, Math.floor((h - top - bottom) / fs)));
+    const lines = Math.max(3, Math.floor((paperW - m * 2) / lh));
+    return { fs, lh, chars, lines, paperW, paperH: Math.min(h, chars * fs + top + bottom + fs), top, bottom, side: m };
+  }
+  const paperW = Math.min(w, 36 * fs + m * 2);
+  const chars = Math.max(6, Math.floor((paperW - m * 2) / fs));
+  const lines = Math.max(3, Math.floor((h - top - bottom) / lh));
+  return { fs, lh, chars, lines, paperW, paperH: h, top, bottom, side: m };
+}
+
+/** 本文の書体・大きさを CSS 変数で渡す */
+export const typeVars = (v: ViewSettings, g: Geometry | null) =>
+  ({
+    "--bf": FONTS[v.font].css,
+    "--fs": `${g?.fs ?? v.size}px`,
+    "--lh": `${g?.lh ?? v.size * LEADINGS[v.leading]}px`,
+  }) as CSSProperties;

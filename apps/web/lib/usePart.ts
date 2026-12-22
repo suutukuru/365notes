@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, type OwnPart } from "./api";
+import { api, ApiError, type Heading, type OwnPart } from "./api";
 import { CONFIG } from "./config";
 import { clearLocal, clearLocalIf, dirtyPages, loadLocal, saveLocal } from "./draftStore";
 
@@ -399,6 +399,21 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     [enqueue, flush, url, reconcile],
   );
 
+  /** この頁の頭に刷るもの。文と版はそのまま */
+  const setHeading = useCallback(
+    (heading: Heading | null) =>
+      enqueue(async () => {
+        try {
+          const r = await api<{ part: OwnPart }>("PATCH", url, { heading });
+          const p = s.current.part;
+          if (p) setPartBoth({ ...p, heading: r.part.heading });
+        } catch {
+          setNotice("頁の頭を変えられませんでした");
+        }
+      }),
+    [enqueue, url],
+  );
+
   /** 競合の解決：mine = この端末の文を残す（サーバの最新版の上に送り直す） */
   const resolve = useCallback(
     (keep: "mine" | "theirs") => {
@@ -432,6 +447,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     loaded: status !== "loading",
     onInput,
     setReleased,
+    setHeading,
     resolve,
     flush,
   };

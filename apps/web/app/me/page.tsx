@@ -57,7 +57,7 @@ export default function MePage() {
           </Link>
         </div>
 
-        <h2 className="section-title">設定</h2>
+        <h2 className="section-title">設定<Link href="/settings">本の見え方・書き方 ›</Link></h2>
         <dl className="panel settings">
           <div className="settings__row">
             <dt>新しい作品の向き</dt>

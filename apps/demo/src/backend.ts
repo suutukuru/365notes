@@ -10,6 +10,7 @@ import wasm from "sql.js/dist/sql-wasm-browser.wasm";
 import schema from "../../api/migrations/0001_init.sql";
 import tombstones from "../../api/migrations/0002_entry_tombstones.sql";
 import worksMigration from "../../api/migrations/0003_works.sql";
+import typesetting from "../../api/migrations/0004_typesetting.sql";
 import type { AppEnv } from "../../api/src/env";
 import { meRoutes } from "../../api/src/routes/me";
 import { publicRoutes } from "../../api/src/routes/public";
@@ -114,10 +115,12 @@ export function loadLocal(): Saved | null {
 
 function scheduleSave() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(flush, 250);
+  // 全体を書き出すので、続けて打っているあいだは避ける（打った文は、頁ごとの退避が先に端末に残している）
+  saveTimer = setTimeout(flush, 900);
 }
 export function flush() {
   clearTimeout(saveTimer);
+  saveTimer = undefined;
   const s = snapshot();
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(s));
@@ -126,6 +129,11 @@ export function flush() {
   }
   listeners.forEach((f) => f(s));
 }
+
+// 閉じる・ほかのアプリへ移るときは、待っている書き出しをすぐ済ませる
+const flushPending = () => saveTimer !== undefined && flush();
+window.addEventListener("pagehide", flushPending);
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flushPending());
 
 /** はじめからやり直す（自分の作品をすべて消す） */
 export function resetAll() {
@@ -186,6 +194,7 @@ function seedOthers() {
         days: 365,
         writing_direction: w.dir,
         visibility: w.vis,
+        heading: w.heading ?? "day",
         created_at: now,
         updated_at: now,
       });
@@ -217,6 +226,7 @@ export async function boot() {
   db.exec(schema);
   db.exec(tombstones);
   db.exec(worksMigration);
+  db.exec(typesetting);
   seedOthers();
   seedMe();
   const local = loadLocal();

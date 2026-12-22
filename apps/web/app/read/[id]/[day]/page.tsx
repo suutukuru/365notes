@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheerButton } from "@/components/CheerButton";
-import { Reader } from "@/components/Reader";
-import { api, type PublicWork } from "@/lib/api";
-import { dayLabel } from "@/lib/dates";
+import { BookPages } from "@/components/BookPages";
+import { pageHeading } from "@/components/PageHeading";
+import { SettingsSheet, ViewPanel } from "@/components/ViewPanel";
+import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
+import { useView } from "@/lib/view";
 import { setBookmark, workTitle } from "@/lib/works";
 
-type Part = { part: { day: number; content: string; char_count: number }; prev: number | null; next: number | null };
+type Part = { part: { day: number; content: string; char_count: number; heading: Heading; date: string | null }; prev: number | null; next: number | null };
 type Info = { work: PublicWork; cheered: boolean };
 
 /** 作品を続けて読む。その日を読み終えてめくると次の日へ。いちばん新しい日のあとに「続きを楽しみにしてる」 */
@@ -19,6 +21,10 @@ export default function ReadDayPage() {
   const [info, setInfo] = useState<Info | null>(null);
   const [cur, setCur] = useState<{ data: Part; enter: "first" | "last" } | null>(null);
   const [error, setError] = useState<"none" | "offline" | null>(null);
+  /** 真ん中をさわると、上の帯を隠して本だけにする */
+  const [quiet, setQuiet] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const { paper } = useView();
   const cache = useRef(new Map<number, Promise<Part>>());
   const wanted = useRef(0);
   const shown = useRef(0);
@@ -38,32 +44,35 @@ export default function ReadDayPage() {
   );
 
   const open = useCallback(
-    async (day: number, enter: "first" | "last") => {
+    async (day: number, enter: "first" | "last"): Promise<boolean> => {
       wanted.current = day;
       setError(null);
       try {
         const data = await fetchDay(day);
-        if (wanted.current !== day) return;
+        if (wanted.current !== day) return true;
         shown.current = day;
         setCur({ data, enter });
         setBookmark(id, day);
         if (data.next) void fetchDay(data.next).catch(() => {}); // 次の日を先に取っておく
+        return true;
       } catch (e) {
-        if (wanted.current !== day) return;
+        if (wanted.current !== day) return true;
         const status = (e as { status?: number }).status;
         // 読んでいる間に次の日がひっこめられた：いまの日を取り直して、前後を新しくする
         const from = shown.current;
         if (status === 404 && from && from !== day) {
           cache.current.delete(from);
           const fresh = await fetchDay(from).catch(() => null);
-          if (wanted.current !== day) return;
+          if (wanted.current !== day) return true;
           if (fresh) {
             const to = day > from ? fresh.next : fresh.prev;
-            if (to && to !== day) return void open(to, enter);
-            return setCur((c) => c && { ...c, data: fresh });
+            if (to && to !== day) return open(to, enter);
+            setCur((c) => c && { ...c, data: fresh });
+            return false;
           }
         }
         setError(status === 404 ? "none" : "offline");
+        return false;
       }
     },
     [fetchDay, id],
@@ -89,51 +98,53 @@ export default function ReadDayPage() {
   const { part, prev, next } = cur.data;
   const complete = work.last_day >= work.days && !next;
   return (
-    <Reader
-      key={part.day}
-      content={part.content}
-      direction={work.writing_direction}
-      enter={cur.enter}
-      onEdge={(d) => {
-        const to = d > 0 ? next : prev;
-        if (to) void open(to, d > 0 ? "first" : "last");
-      }}
-      topBar={
-        <>
-          <Link href={`/read/${id}`}>‹ 目次</Link>
-          <span className="reader__title">{error ? "続きをひらけませんでした" : workTitle(work)}</span>
-        </>
-      }
-      heading={
-        <div className="dateline">
-          <span className="dateline__main">{dayLabel(part.day)}</span>
-        </div>
-      }
-      folio={
-        <>
-          {part.day}
-          <span className="faint"> ／ {work.days}</span>
-        </>
-      }
-      colophon={
-        next ? null : (
-          <div className="tail">
-            <p className="tail__title">{complete ? "おわり" : "つづく"}</p>
-            <p className="muted small">{complete ? `${work.days}日の作品を読み終えました。` : "書かれているのは、ここまでです。"}</p>
-            {!complete && (
-              <CheerButton
-                workId={id}
-                authorHandle={work.author.handle}
-                value={{ cheers: work.cheers, cheered: info.cheered }}
-                onChange={(c) => setInfo({ work: { ...work, cheers: c.cheers }, cheered: c.cheered })}
-              />
-            )}
-            <Link href={`/@${work.author.handle}`} className="text-btn">
-              {work.author.display_name}の作品を見る ›
-            </Link>
-          </div>
-        )
-      }
-    />
+    <div className={`reader ${quiet ? "is-quiet" : ""}`} data-paper={paper}>
+      <header className="book__bar">
+        <Link href={`/read/${id}`} className="book__side">
+          ‹ 目次
+        </Link>
+        <span className="book__date">{error ? "続きをひらけませんでした" : workTitle(work)}</span>
+        <span className="book__end">
+          <button type="button" className="book__aa" aria-label="見え方の設定" onClick={() => setSettings(true)}>
+            あ
+          </button>
+        </span>
+      </header>
+      <main className="book__stage">
+        <BookPages
+          key={part.day}
+          text={part.content}
+          direction={work.writing_direction}
+          rules={rulesOf(work)}
+          heading={pageHeading({ heading: part.heading, day: part.day, date: part.date, direction: work.writing_direction })}
+          title={workTitle(work)}
+          folio={String(part.day)}
+          enter={cur.enter}
+          canEdge={(d) => !!(d > 0 ? next : prev)}
+          onEdge={(d) => open((d > 0 ? next : prev)!, d > 0 ? "first" : "last")}
+          onTap={() => setQuiet((q) => !q)}
+          tail={
+            next ? null : (
+              <div className="tail">
+                <p className="tail__title">{complete ? "おわり" : "つづく"}</p>
+                <p className="muted small">{complete ? `${work.days}日の作品を読み終えました。` : "書かれているのは、ここまでです。"}</p>
+                {!complete && (
+                  <CheerButton
+                    workId={id}
+                    authorHandle={work.author.handle}
+                    value={{ cheers: work.cheers, cheered: info.cheered }}
+                    onChange={(c) => setInfo({ work: { ...work, cheers: c.cheers }, cheered: c.cheered })}
+                  />
+                )}
+                <Link href={`/@${work.author.handle}`} className="text-btn">
+                  {work.author.display_name}の作品を見る ›
+                </Link>
+              </div>
+            )
+          }
+        />
+      </main>
+      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "view", label: "見え方", body: <ViewPanel /> }]} />}
+    </div>
   );
 }

@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Shippori_Mincho, Zen_Kaku_Gothic_New } from "next/font/google";
+import { Klee_One, Noto_Serif_JP, Shippori_Mincho, Zen_Kaku_Gothic_New, Zen_Old_Mincho } from "next/font/google";
 import { SessionProvider } from "@/lib/session";
 import "./globals.css";
+import "./book.css";
 
 const mincho = Shippori_Mincho({
   weight: ["400", "500", "600"],
@@ -19,6 +20,11 @@ const gothic = Zen_Kaku_Gothic_New({
   preload: false,
 });
 
+// 本文の書体（設定で選んだものだけが読み込まれる）
+const noto = Noto_Serif_JP({ weight: "400", variable: "--font-noto", display: "swap", preload: false });
+const oldmin = Zen_Old_Mincho({ weight: "400", variable: "--font-oldmin", display: "swap", preload: false });
+const klee = Klee_One({ weight: "400", variable: "--font-klee", display: "swap", preload: false });
+
 export const metadata: Metadata = {
   title: { default: "365notes", template: "%s ― 365notes" },
   description: "365日かけて、小説やエッセイを一冊書く。",
@@ -35,7 +41,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ja" className={`${mincho.variable} ${gothic.variable}`}>
+    <html lang="ja" className={`${mincho.variable} ${gothic.variable} ${noto.variable} ${oldmin.variable} ${klee.variable}`}>
       <body>
         <SessionProvider>{children}</SessionProvider>
       </body>

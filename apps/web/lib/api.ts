@@ -1,4 +1,5 @@
 import type { Direction, Visibility } from "./config";
+import type { BlankLines, Rules } from "./typeset";
 
 export class ApiError extends Error {
   constructor(
@@ -33,6 +34,9 @@ export interface Profile {
   default_direction: Direction;
 }
 
+/** 頁の頭に刷るもの：第N日／第N日と日付／日付／なし */
+export type Heading = "day" | "day_date" | "date" | "none";
+
 export interface OwnWork {
   id: string;
   title: string;
@@ -41,6 +45,10 @@ export interface OwnWork {
   days: number;
   writing_direction: Direction;
   visibility: Visibility;
+  /** 頁の頭・改行で段落（一字下げ）にするか・空行の扱い */
+  heading: Heading;
+  indent: 0 | 1;
+  blank_lines: BlankLines;
   /** 書いた日数・字数・出した日数・楽しみにしている人の数 */
   written: number;
   chars: number;
@@ -56,6 +64,8 @@ export interface OwnPart {
   /** 読者に出してあるか／出したあとに書き直しているか */
   released: boolean;
   changed: boolean;
+  /** null は作品の決まりどおり */
+  heading: Heading | null;
   updated_at: string;
 }
 
@@ -65,12 +75,16 @@ export interface PublicWork {
   synopsis: string;
   days: number;
   writing_direction: Direction;
+  indent: 0 | 1;
+  blank_lines: BlankLines;
   released: number;
   chars: number;
   last_day: number;
   cheers: number;
   author: { handle: string; display_name: string };
 }
+
+export const rulesOf = (w: { indent: 0 | 1; blank_lines: BlankLines }): Rules => ({ indent: !!w.indent, blankLines: w.blank_lines });
 
 export interface TocPart {
   day: number;

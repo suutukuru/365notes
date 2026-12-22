@@ -4,8 +4,8 @@ import type { AppEnv } from "../env";
 import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId } from "../lib/ids";
-import { countChars, normalizeContent } from "../lib/text";
-import { listVisibleWorks, VISIBLE_WORK } from "./public";
+import { countBody, countChars, normalizeContent } from "../lib/text";
+import { type Heading, HEADINGS, listVisibleWorks, VISIBLE_WORK } from "./public";
 
 /** 世界で最も早く日付が変わるタイムゾーン。これより先の日付は誰にとっても未来 */
 const EARLIEST_TZ = "Etc/GMT-14";
@@ -30,6 +30,9 @@ interface WorkRow {
   days: number;
   writing_direction: Direction;
   visibility: Visibility;
+  heading: Heading;
+  indent: number;
+  blank_lines: "literal" | "paragraph";
   written: number;
   chars: number;
   released: number;
@@ -42,11 +45,13 @@ interface PartRow {
   char_count: number;
   revision: number;
   released_content: string | null;
+  heading: Heading | null;
   updated_at: string;
 }
 
 const isDirection = (v: unknown): v is Direction => v === "vertical" || v === "horizontal";
 const isVisibility = (v: unknown): v is Visibility => v === "public" || v === "private";
+const isHeading = (v: unknown): v is Heading => HEADINGS.includes(v as Heading);
 const isRevision = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
 function partView(p: PartRow) {
@@ -59,6 +64,8 @@ function partView(p: PartRow) {
     released: p.released_content !== null,
     /** 出したあとに書き直していて、読者に見えている文と違うか */
     changed: p.released_content !== null && p.released_content !== p.content,
+    /** 頁の頭に刷るもの。null は作品の決まりどおり */
+    heading: p.heading,
     updated_at: p.updated_at,
   };
 }
@@ -169,6 +176,7 @@ meRoutes.use("*", async (c, next) => {
 // ============================================================ 作品
 
 const WORK_COLUMNS = `w.id, w.title, w.synopsis, w.start_date, w.days, w.writing_direction, w.visibility,
+  w.heading, w.indent, w.blank_lines,
   (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS written,
   (SELECT COALESCE(SUM(p.char_count), 0) FROM parts p WHERE p.work_id = w.id) AS chars,
   (SELECT COUNT(*) FROM parts p WHERE p.work_id = w.id AND p.released_content IS NOT NULL) AS released,
@@ -259,7 +267,7 @@ meRoutes.get("/works/:id", async (c) => {
   return c.json({ work, parts: results });
 });
 
-/** 題・あらすじ・文字の向き・公開設定。始まる日は変えられない（第N日がずれるため） */
+/** 題・あらすじ・文字の向き・公開設定・組みの決まり。始まる日は変えられない（第N日がずれるため） */
 meRoutes.patch("/works/:id", async (c) => {
   const body = await readJson(c);
   if (!body) return badRequest(c, "invalid_body");
@@ -269,14 +277,19 @@ meRoutes.patch("/works/:id", async (c) => {
   if (dir !== undefined && !isDirection(dir)) return badRequest(c, "invalid_direction");
   const vis = body.visibility;
   if (vis !== undefined && !isVisibility(vis)) return badRequest(c, "invalid_visibility");
+  const { heading, indent, blank_lines: blank } = body;
+  if (heading !== undefined && !isHeading(heading)) return badRequest(c, "invalid_heading");
+  if (indent !== undefined && typeof indent !== "boolean") return badRequest(c, "invalid_indent");
+  if (blank !== undefined && blank !== "literal" && blank !== "paragraph") return badRequest(c, "invalid_blank_lines");
   const userId = uid(c);
   const id = c.req.param("id");
   const r = await c.env.DB.prepare(
     `UPDATE works SET title = COALESCE(?, title), synopsis = COALESCE(?, synopsis),
-            writing_direction = COALESCE(?, writing_direction), visibility = COALESCE(?, visibility), updated_at = ?
+            writing_direction = COALESCE(?, writing_direction), visibility = COALESCE(?, visibility),
+            heading = COALESCE(?, heading), indent = COALESCE(?, indent), blank_lines = COALESCE(?, blank_lines), updated_at = ?
       WHERE id = ? AND user_id = ?`,
   )
-    .bind(texts.title ?? null, texts.synopsis ?? null, dir ?? null, vis ?? null, new Date().toISOString(), id, userId)
+    .bind(texts.title ?? null, texts.synopsis ?? null, dir ?? null, vis ?? null, heading ?? null, indent === undefined ? null : Number(indent), blank ?? null, new Date().toISOString(), id, userId)
     .run();
   if (r.meta.changes === 0) return notFound(c);
   return c.json({ work: await ownWork(c.env.DB, userId, id) });
@@ -315,7 +328,7 @@ meRoutes.get("/works/:id/glimpses/:day", async (c) => {
 
 function loadPart(db: D1Database, workId: string, day: number) {
   return db
-    .prepare(`SELECT day, content, char_count, revision, released_content, updated_at FROM parts WHERE work_id = ? AND day = ?`)
+    .prepare(`SELECT day, content, char_count, revision, released_content, heading, updated_at FROM parts WHERE work_id = ? AND day = ?`)
     .bind(workId, day)
     .first<PartRow>();
 }
@@ -373,11 +386,12 @@ meRoutes.put("/works/:id/parts/:day", async (c) => {
   if (typeof body.content !== "string") return badRequest(c, "invalid_content");
   if (body.content.length > CONFIG.maxEntryCodeUnits) return badRequest(c, "too_long");
   const content = normalizeContent(body.content);
-  const chars = countChars(content);
-  if (chars > CONFIG.maxEntryChars) return badRequest(c, "too_long");
+  if (countChars(content) > CONFIG.maxEntryChars) return badRequest(c, "too_long");
+  const empty = content === "";
+  const chars = countBody(content);
   const baseRev = body.base_revision;
   if (!isRevision(baseRev)) return badRequest(c, "invalid_revision");
-  if (chars === 0 && baseRev === 0) return badRequest(c, "empty_content");
+  if (empty && baseRev === 0) return badRequest(c, "empty_content");
 
   const now = new Date().toISOString();
   let changed: number;
@@ -397,14 +411,14 @@ meRoutes.put("/works/:id/parts/:day", async (c) => {
     const r = await db
       .prepare(
         `UPDATE parts SET content = ?, char_count = ?, revision = revision + 1, updated_at = ?
-          WHERE work_id = ? AND day = ? AND revision = ? AND (? > 0 OR released_content IS NOT NULL)`,
+          WHERE work_id = ? AND day = ? AND revision = ? AND (? <> '' OR released_content IS NOT NULL)`,
       )
-      .bind(content, chars, now, work.id, day, baseRev, chars)
+      .bind(content, chars, now, work.id, day, baseRev, content)
       .run();
     changed = r.meta.changes;
   }
   if (changed === 0) {
-    if (chars === 0) {
+    if (empty) {
       const cur = await loadPart(db, work.id, day);
       if (cur?.revision === baseRev && cur.released_content === null) return badRequest(c, "empty_content");
     }
@@ -434,6 +448,18 @@ meRoutes.delete("/works/:id/parts/:day", async (c) => {
   // 既に無いなら、消えている状態は同じなので成功とする
   if (r!.meta.changes === 0 && (await loadPart(db, t.work.id, t.day))) return conflict(c, db, t.work.id, t.day);
   return c.body(null, 204);
+});
+
+/** この頁の頭に刷るもの（日付を入れる・入れない）。文は変わらないので版は進めない。null で作品の決まりに戻す */
+meRoutes.patch("/works/:id/parts/:day", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const body = await readJson(c);
+  if (!body || (body.heading !== null && !isHeading(body.heading))) return badRequest(c, "invalid_heading");
+  const db = c.env.DB;
+  await db.prepare(`UPDATE parts SET heading = ? WHERE work_id = ? AND day = ?`).bind(body.heading, t.work.id, t.day).run();
+  const part = await loadPart(db, t.work.id, t.day);
+  return part ? c.json({ part: partView(part) }) : notFound(c);
 });
 
 /** 出す：手元の文を読者に見せる。画面で見ている版（revision）と同じときだけ */

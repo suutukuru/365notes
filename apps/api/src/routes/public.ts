@@ -12,7 +12,8 @@ import { badRequest, notFound } from "../lib/http";
  * だけから結果を導く。書き手の手元の文（content）は決して参照しない。
  * 非公開の作品・まだ何も出していない作品・存在しない作品は、まったく同じ 404 になる。
  *
- * 返すフィールドは許可リスト方式。始まった日・更新日時・版番号は返さない。
+ * 返すフィールドは許可リスト方式。始まった日・更新日時・版番号は返さない
+ * （日付は、書き手が「頁の頭に日付を刷る」と決めた、出してある頁の分だけ）。
  * 目次の抜けが「白紙」なのか「出していない」のかは、読者には区別できない。
  */
 export const publicRoutes = new Hono<AppEnv>();
@@ -20,12 +21,18 @@ export const publicRoutes = new Hono<AppEnv>();
 export const VISIBLE_WORK = `w.visibility = 'public'
   AND EXISTS (SELECT 1 FROM parts vp WHERE vp.work_id = w.id AND vp.released_content IS NOT NULL)`;
 
+/** 頁の頭に刷るもの */
+export const HEADINGS = ["day", "day_date", "date", "none"] as const;
+export type Heading = (typeof HEADINGS)[number];
+
 interface PublicWorkRow {
   id: string;
   title: string;
   synopsis: string;
   days: number;
   writing_direction: "vertical" | "horizontal";
+  indent: number;
+  blank_lines: "literal" | "paragraph";
   released: number;
   chars: number;
   last_day: number;
@@ -41,6 +48,8 @@ function workView(r: PublicWorkRow) {
     synopsis: r.synopsis,
     days: r.days,
     writing_direction: r.writing_direction,
+    indent: r.indent,
+    blank_lines: r.blank_lines,
     /** 出した日数・その字数・いちばん新しい日 */
     released: r.released,
     chars: r.chars,
@@ -58,7 +67,7 @@ export async function listVisibleWorks(
 ) {
   const { results } = await db
     .prepare(
-      `SELECT w.id, w.title, w.synopsis, w.days, w.writing_direction, a.handle, a.display_name,
+      `SELECT w.id, w.title, w.synopsis, w.days, w.writing_direction, w.indent, w.blank_lines, a.handle, a.display_name,
               COUNT(*) AS released, SUM(p.released_chars) AS chars, MAX(p.day) AS last_day,
               (SELECT COUNT(*) FROM cheers ch WHERE ch.work_id = w.id) AS cheers
          FROM works w
@@ -116,13 +125,15 @@ publicRoutes.get("/works/:id/parts/:day", async (c) => {
   const row = await db
     .prepare(
       `SELECT p.day, p.released_content AS content, p.released_chars AS char_count,
+              COALESCE(p.heading, w.heading) AS heading,
+              CASE WHEN COALESCE(p.heading, w.heading) IN ('day_date', 'date') THEN date(w.start_date, '+' || (p.day - 1) || ' days') END AS date,
               (SELECT MAX(day) FROM parts WHERE work_id = p.work_id AND day < p.day AND released_content IS NOT NULL) AS prev,
               (SELECT MIN(day) FROM parts WHERE work_id = p.work_id AND day > p.day AND released_content IS NOT NULL) AS next
          FROM parts p JOIN works w ON w.id = p.work_id
         WHERE w.id = ? AND w.visibility = 'public' AND p.day = ? AND p.released_content IS NOT NULL`,
     )
     .bind(id, day)
-    .first<{ day: number; content: string; char_count: number; prev: number | null; next: number | null }>();
+    .first<{ day: number; content: string; char_count: number; heading: Heading; date: string | null; prev: number | null; next: number | null }>();
   if (!row) return notFound(c);
   const { prev, next, ...part } = row;
   return c.json({ part, prev, next });

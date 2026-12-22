@@ -37,7 +37,7 @@ describe("出していないものは他人から一切見えない", () => {
       const w = await json(v.req("GET", `/api/works/${s.work}`));
       expect(w.parts.map((p: any) => p.day)).toEqual([1, 3]);
       const p1 = await json(v.req("GET", `/api/works/${s.work}/parts/1`));
-      expect(p1).toEqual({ part: { day: 1, content: "第一日", char_count: 3 }, prev: null, next: 3 });
+      expect(p1).toEqual({ part: { day: 1, content: "第一日", char_count: 3, heading: "day", date: null }, prev: null, next: 3 });
     });
   }
 
@@ -94,7 +94,7 @@ describe("出していないものは他人から一切見えない", () => {
     const r = await json(reader.req("GET", `/api/works/${work}`));
     expect(Object.keys(r).sort()).toEqual(["cheered", "parts", "work"]);
     expect(Object.keys(r.work).sort()).toEqual(
-      ["author", "chars", "cheers", "days", "id", "last_day", "released", "synopsis", "title", "writing_direction"],
+      ["author", "blank_lines", "chars", "cheers", "days", "id", "indent", "last_day", "released", "synopsis", "title", "writing_direction"],
     );
     expect(Object.keys(r.work.author).sort()).toEqual(["display_name", "handle"]);
     expect(Object.keys(r.parts[0]).sort()).toEqual(["char_count", "day", "opening"]);

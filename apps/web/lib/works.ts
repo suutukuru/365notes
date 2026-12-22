@@ -8,9 +8,10 @@ export const workTitle = (w: { title: string }) => w.title || "無題";
 /** 表紙の色：作品ごとに和色から一つ（ID から決めるので、いつも同じ色） */
 const COLORS = ["--iro-ai", "--iro-enji", "--iro-uguisu", "--iro-nibi", "--iro-kuchiba"];
 export function coverColor(id: string): string {
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `var(${COLORS[h % COLORS.length]})`;
+  let h = 2166136261;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  h ^= h >>> 17; // 下の桁だけだと偏るので、上の桁も混ぜる
+  return `var(${COLORS[(h >>> 0) % COLORS.length]})`;
 }
 
 const get = (k: string) => {

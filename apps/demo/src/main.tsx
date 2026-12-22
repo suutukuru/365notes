@@ -3,6 +3,7 @@
  * そのまま一枚のページの中で動かす。
  */
 import "../../web/app/globals.css";
+import "../../web/app/book.css";
 import "./demo.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,6 +13,7 @@ import MePage from "../../web/app/me/page";
 import Home from "../../web/app/page";
 import ReadDayPage from "../../web/app/read/[id]/[day]/page";
 import ReadWorkPage from "../../web/app/read/[id]/page";
+import SettingsPage from "../../web/app/settings/page";
 import TocPage from "../../web/app/toc/page";
 import UserPage from "../../web/app/u/[handle]/page";
 import WorkDayPage from "../../web/app/w/[id]/[day]/page";
@@ -34,6 +36,7 @@ const PAGES: Record<string, () => React.ReactNode> = {
   workDay: WorkDayPage,
   editWork: EditWorkPage,
   toc: TocPage,
+  settings: SettingsPage,
   readWork: ReadWorkPage,
   readDay: ReadDayPage,
   user: UserPage,

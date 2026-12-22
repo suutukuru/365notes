@@ -70,6 +70,7 @@ export const ROUTES: Route[] = [
   route("/w/:id/edit", "editWork"),
   route("/w/:id/:day", "workDay"),
   route("/toc", "toc"),
+  route("/settings", "settings"),
   route("/read/:id", "readWork"),
   route("/read/:id/:day", "readDay"),
   route("/@:handle", "user"),

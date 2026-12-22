@@ -48,7 +48,7 @@ describe("第N日を書く", () => {
     const u = await newUser();
     const id = await newWork(u);
     const { part } = await json(write(u, id, 2, "書き初め𠮷\r\n二行目  "));
-    expect(part).toMatchObject({ day: 2, content: "書き初め𠮷\n二行目", char_count: 9, revision: 1, released: false });
+    expect(part).toMatchObject({ day: 2, content: "書き初め𠮷\n二行目", char_count: 8, revision: 1, released: false });
     expect((await write(u, id, 2, "もう一度新規で")).status).toBe(409);
     expect((await write(u, id, 2, "書き直し", 1)).status).toBe(200);
     const stale = await write(u, id, 2, "古い端末", 1);
@@ -144,3 +144,46 @@ describe("プロフィール", () => {
 });
 
 it("addDays（補助）", () => expect(addDays("2026-12-31", 1)).toBe("2027-01-01"));
+
+describe("組みの決まり", () => {
+  it("頁の頭の日付は、書き手が刷ると決めた頁だけ読む人に渡る", async () => {
+    const u = await newUser();
+    const id = await newWork(u);
+    for (const d of [1, 2]) {
+      await write(u, id, d, "文");
+      await release(u, id, d);
+    }
+    await publish(u, id);
+    const read = async (d: number) => (await json(anon().req("GET", `/api/works/${id}/parts/${d}`))).part;
+    expect(await read(1)).toMatchObject({ heading: "day", date: null });
+    const { part } = await json(u.req("PATCH", `/api/me/works/${id}/parts/1`, { heading: "day_date" }));
+    expect(part).toMatchObject({ heading: "day_date", revision: 1, changed: false });
+    const start = (await json(u.req("GET", `/api/me/works/${id}`))).work.start_date;
+    expect(await read(1)).toMatchObject({ heading: "day_date", date: start });
+    expect((await read(2)).date).toBeNull();
+    // 作品の決まりを変えると、上書きしていない頁だけが変わる
+    await u.req("PATCH", `/api/me/works/${id}`, { heading: "date", indent: false, blank_lines: "paragraph" });
+    expect(await read(2)).toMatchObject({ heading: "date", date: addDays(start, 1) });
+    expect(await read(1)).toMatchObject({ heading: "day_date" });
+    const pub = (await json(anon().req("GET", `/api/works/${id}`))).work;
+    expect(pub).toMatchObject({ indent: 0, blank_lines: "paragraph" });
+    expect(pub).not.toHaveProperty("start_date");
+    await u.req("PATCH", `/api/me/works/${id}/parts/1`, { heading: null });
+    expect((await read(1)).heading).toBe("date");
+
+    expect((await u.req("PATCH", `/api/me/works/${id}`, { heading: "x" })).status).toBe(400);
+    expect((await u.req("PATCH", `/api/me/works/${id}/parts/1`, { heading: "x" })).status).toBe(400);
+    expect((await u.req("PATCH", `/api/me/works/${id}/parts/9`, { heading: "day" })).status).toBe(404);
+    expect((await (await newUser()).req("PATCH", `/api/me/works/${id}/parts/1`, { heading: "day" })).status).toBe(404);
+  });
+
+  it("字数に、改ページ・空白・ルビの読み・傍点の記号を数えない。改ページだけの頁も消えない", async () => {
+    const u = await newUser();
+    const id = await newWork(u);
+    const count = async (d: number, t: string) => (await json(write(u, id, d, t))).part.char_count;
+    expect(await count(1, "　雨。\n[改ページ]\n｜薄荷飴《はっかあめ》と、紫陽花《あじさい》の《《色》》")).toBe(12);
+    expect(await count(3, "《《漢字》》《かんじ》")).toBe(7);
+    expect(await count(2, "［＃改ページ］")).toBe(0);
+    expect((await json(u.req("GET", `/api/me/works/${id}/parts/2`))).part.content).toBe("［＃改ページ］");
+  });
+});
