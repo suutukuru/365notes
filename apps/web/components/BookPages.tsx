@@ -66,7 +66,7 @@ export interface BookPagesProps {
   /** 柱（頁の上に小さく刷る題） */
   title: string;
   folio: string;
-  /** はじめに開く頁。数なら、その文字のある頁 */
+  /** はじめに開く頁 */
   enter?: "first" | "last";
   /** 端からさらにめくれるか・めくったとき。false を返すと元の頁に戻す */
   canEdge: (dir: 1 | -1) => boolean;
