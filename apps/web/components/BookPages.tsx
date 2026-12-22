@@ -66,8 +66,8 @@ export interface BookPagesProps {
   /** 柱（頁の上に小さく刷る題） */
   title: string;
   folio: string;
-  /** はじめに開く頁 */
-  enter?: "first" | "last";
+  /** はじめに開く頁。数なら、その文字のある頁 */
+  enter?: "first" | "last" | number;
   /** 端からさらにめくれるか・めくったとき。false を返すと元の頁に戻す */
   canEdge: (dir: 1 | -1) => boolean;
   onEdge: (dir: 1 | -1) => boolean | Promise<boolean>;
@@ -77,7 +77,7 @@ export interface BookPagesProps {
   /** 外の矢印ボタンから、めくる操作を呼ぶため */
   turnRef?: React.MutableRefObject<((dir: 1 | -1) => void) | null>;
   /** いま開いている頁の終わりの、文字の位置を尋ねる */
-  endRef?: React.MutableRefObject<(() => number) | null>;
+  endRef?: React.MutableRefObject<(() => { end: number; turned: boolean }) | null>;
 }
 
 export function BookPages({ text, direction, rules, heading, tail = null, title, folio, enter = "first", canEdge, onEdge, onTap, onPage, turnRef, endRef }: BookPagesProps) {
@@ -151,6 +151,8 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
   const entered = useRef(false);
   /** 読み終わりの頁を開いている（測り直しても、そこに留まる） */
   const onTail = useRef(false);
+  /** 開いてから、頁をめくったか */
+  const turned = useRef(false);
   const measure = useCallback(() => {
     const flow = measurerRef.current;
     if (!flow || !g) return;
@@ -183,8 +185,9 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     const last = out.length - 1;
     if (!entered.current) {
       entered.current = true;
+      if (typeof enter === "number") anchor.current = enter;
       if (enter === "last") anchor.current = offsetAtLine(out[last]![0]);
-      setPage(enter === "last" ? last : 0);
+      setPage(enter === "last" ? last : typeof enter === "number" ? pageOf(enter) : 0);
     } else if (onTail.current) setPage(out.length);
     else if (anchor.current !== null) setPage(pageOf(anchor.current));
     else setPage((p) => (p === 0 ? 0 : Math.min(p, last)));
@@ -224,6 +227,7 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
       return;
     }
     const to = t.to;
+    turned.current = true;
     onTail.current = to >= textPages;
     anchor.current = pages && to < pages.length ? offsetAtLine(pages[to]![0]) : null;
     flushSync(() => {
@@ -272,7 +276,7 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
   }, [turnRef]);
 
   useEffect(() => {
-    if (endRef) endRef.current = () => (pages && at < textPages - 1 ? offsetAtLine(pages[at]![1]) : text.length);
+    if (endRef) endRef.current = () => ({ end: pages && at < textPages - 1 ? offsetAtLine(pages[at]![1]) : text.length, turned: turned.current });
   });
 
   // キーボード：縦書きは ← が次、横書きは → が次

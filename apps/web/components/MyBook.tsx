@@ -250,7 +250,7 @@ function DayLeaf({
   const direction = directionOf(useView(), work.writing_direction);
   const vertical = direction === "vertical";
   const padRef = useRef<EditorHandle>(null);
-  const endRef = useRef<(() => number) | null>(null);
+  const endRef = useRef<(() => { end: number; turned: boolean }) | null>(null);
   const turnRef = useRef<((d: 1 | -1) => void) | null>(null);
   const [asking, setAsking] = useState(false);
   /** 公開・やめた直後の知らせ。押した紙の上で、そのまま結果を見せる */
@@ -261,13 +261,9 @@ function DayLeaf({
     setFailed(null);
   };
   /** 「読む」を押したときに書いていた位置。頁をめくらずに「書く」へ戻ったら、ここから続ける */
-  const [wrote, setWrote] = useState<number | null>(null);
-  const turned = useRef(false);
+  const [wrote, setWrote] = useState<{ at: number; placed: boolean } | null>(null);
   const [spot, setSpot] = useState({ page: 0, pages: 1 });
-  const onPage = useCallback((page: number, pages: number) => {
-    if (page > 0) turned.current = true;
-    setSpot({ page, pages });
-  }, []);
+  const onPage = useCallback((page: number, pages: number) => setSpot({ page, pages }), []);
 
   const startEditing = (offset: number) => {
     if (!leaf.loaded || leaf.conflict) return;
@@ -276,14 +272,18 @@ function DayLeaf({
     padRef.current?.focusAt(offset);
   };
   useEffect(() => {
-    writeRef.current = () =>
-      startEditing(!leaf.text.trim() ? 0 : wrote !== null && !turned.current ? Math.min(wrote, leaf.text.length) : (endRef.current?.() ?? leaf.text.length));
+    writeRef.current = () => {
+      const page = endRef.current?.();
+      startEditing(!leaf.text.trim() ? 0 : Math.min(wrote && !page?.turned ? wrote.at : (page?.end ?? leaf.text.length), leaf.text.length));
+    };
   });
-  /** 本で読む。はじめて開くとき（アプリを開くたびに一度）は、本が開く演出を見せる */
-  const finish = (offset: number) => {
+  /**
+   * 本で読む。カーソルを置いた頁を開く。開いてからまだ文にさわっていなければ（カーソルは見えないまま末尾にある）、最初の頁から。
+   * はじめて開くとき（アプリを開くたびに一度）は、本が開く演出を見せる
+   */
+  const finish = (at: number, placed: boolean) => {
     leaf.flush();
-    setWrote(offset);
-    turned.current = false;
+    setWrote({ at, placed });
     setEditing(false);
     if (isToday) playOpening();
   };
@@ -378,7 +378,7 @@ function DayLeaf({
             heading={heading}
             title={workTitle(work)}
             folio={String(day)}
-            enter={wrote === null ? enter : "first"}
+            enter={!wrote ? enter : wrote.placed ? Math.max(0, wrote.at - 1) : "first"}
             canEdge={(d) => canGo(d, leaf.neighbors)}
             onEdge={(d) => {
               leaf.flush();

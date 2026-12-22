@@ -57,7 +57,8 @@ export const Editor = forwardRef<
     /** 道具の下に出す断り（今日でない日・公開中の日）と、今日へ戻るボタン */
     banner: { text: string; action: { label: string; run: () => void } | null } | null;
     /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
-    onRead: (offset: number) => void;
+    /** placed：開いてから文にさわって、カーソルを置いたか */
+    onRead: (offset: number, placed: boolean) => void;
   }
 >(function Editor({ value, currentText, epoch, back, onChange, listVersions, readVersion, dateLine, placeholder, label, readOnly, status, banner, onRead }, ref) {
   const view = useView();
@@ -66,6 +67,7 @@ export const Editor = forwardRef<
   const composing = useRef(false);
   const [note, setNote] = useState("");
   const [versions, setVersions] = useState(false);
+  const placed = useRef(false);
   const historyRef = useRef<TextHistory | null>(null);
   historyRef.current ??= new TextHistory({ text: value, start: value.length, end: value.length });
   const history = historyRef.current;
@@ -403,7 +405,7 @@ export const Editor = forwardRef<
             </>
           )}
         </span>
-        <ModeSwitch mode="write" onPick={() => onRead(spotOf(taRef.current!))} />
+        <ModeSwitch mode="write" onPick={() => onRead(spotOf(taRef.current!), placed.current)} />
       </header>
       <div className="ed__tools" role="toolbar" aria-label="書くときの道具" onPointerDown={keepFocus} onMouseDown={keepFocus}>
         {tools.map((t, i) =>
@@ -484,6 +486,7 @@ export const Editor = forwardRef<
             e.preventDefault();
           }}
           placeholder={placeholder}
+          onFocus={() => (placed.current = true)}
           readOnly={readOnly}
           aria-label={label}
         />
