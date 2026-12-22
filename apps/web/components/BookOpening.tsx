@@ -6,7 +6,7 @@ import { api, type OwnWork } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays } from "@/lib/dates";
 import { excerptText } from "@/lib/typeset";
-import { typeVars, useView } from "@/lib/view";
+import { directionOf, typeVars, useView } from "@/lib/view";
 import { coverColor, workTitle } from "@/lib/works";
 import { pageHeading } from "./PageHeading";
 
@@ -68,8 +68,8 @@ export function BookOpening({
   onOpen: (day: number) => void;
   onDone: () => void;
 }) {
-  const binding = work.writing_direction;
   const view = useView();
+  const binding = directionOf(view, work.writing_direction);
   const [opened, setOpened] = useState<{ day: number; sheets: Glimpse[] } | null>(null);
   const [touched, setTouched] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -168,11 +168,12 @@ export function BookOpening({
 }
 
 function SheetFace({ work, sheet, turning, style }: { work: OwnWork; sheet: Glimpse; turning?: boolean; style?: CSSProperties }) {
-  const vertical = work.writing_direction === "vertical";
+  const direction = directionOf(useView(), work.writing_direction);
+  const vertical = direction === "vertical";
   return (
     <div className={`opening__sheet ${turning ? "is-turning" : ""}`} style={style}>
       <div className={`opening__type ${vertical ? "is-v" : ""}`}>
-        <div className="sheet-head">{pageHeading({ heading: work.heading, day: sheet.day, date: addDays(work.start_date, sheet.day - 1), direction: work.writing_direction })}</div>
+        <div className="sheet-head">{pageHeading({ heading: work.heading, day: sheet.day, date: addDays(work.start_date, sheet.day - 1), direction })}</div>
         <div className="opening__text">
           {excerptText(sheet.text)
             .split("\n")

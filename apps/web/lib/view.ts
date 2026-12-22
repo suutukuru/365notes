@@ -14,19 +14,24 @@ export const FONTS = {
   klee: { label: "教科書体", note: "鉛筆で書いたような字", css: `var(--font-klee), "Klee", serif` },
   gothic: { label: "ゴシック", note: "線の太さがそろった字", css: `var(--font-gothic), "Hiragino Sans", sans-serif` },
 } as const;
+export type FontId = keyof typeof FONTS;
 /**
  * 書くときは、端末に入っている書体だけを使う。Web フォントは使う字の分だけあとから届くので、
  * 初めての漢字を打つたびに通信を待つことになり、入力が遅れて見える（本に戻れば選んだ書体で組む）
  */
-export const padFont = (id: FontId) =>
+export const padFont = (id: "mincho" | "gothic") =>
   id === "gothic" ? `"Hiragino Sans", "Noto Sans CJK JP", sans-serif` : `"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif`;
-export type FontId = keyof typeof FONTS;
 
 export const SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 25] as const;
 export const LEADINGS = { tight: 1.55, normal: 1.75, loose: 2 } as const;
 export const MARGINS = { narrow: 1, normal: 1.7, wide: 2.6 } as const;
 
+/** 書く画面の文字の大きさ。16px 未満だと iOS が画面を拡大するので、そこを下限にする */
+export const PAD_SIZES = [16, 17, 18, 20, 22, 25] as const;
+
 export interface ViewSettings {
+  /** 本を開く向き。work = 作品の決まりどおり。読む人が好きに変えられる */
+  direction: "work" | Direction;
   font: FontId;
   /** fit = 字の大きさを決めて画面に合わせる / bunko = 文庫の版面（38字×16行）を画面に収める */
   layout: "fit" | "bunko";
@@ -37,8 +42,13 @@ export interface ViewSettings {
   paper: "kinari" | "white" | "night";
   folio: boolean;
   runningTitle: boolean;
-  /** 書くとき：book = 本と同じ組み / memo = 横書きのメモ */
-  pad: "book" | "memo";
+  /**
+   * 書く画面の向き。本の向きとは別に選ぶ。
+   * 既定は横書き：iOS の縦書きの入力欄は、変換中の表示やカーソルが乱れることがあるため
+   */
+  padDirection: Direction;
+  padSize: number;
+  padFont: "mincho" | "gothic";
   /** 字下げした行で改行したら、次の行も字下げする */
   autoIndent: boolean;
   /** 書くときの道具（字下げ・改ページ・ルビなど）を出す */
@@ -46,6 +56,7 @@ export interface ViewSettings {
 }
 
 const DEFAULTS: ViewSettings = {
+  direction: "work",
   font: "standard",
   layout: "fit",
   size: 16,
@@ -55,7 +66,9 @@ const DEFAULTS: ViewSettings = {
   paper: "kinari",
   folio: true,
   runningTitle: true,
-  pad: "book",
+  padDirection: "horizontal",
+  padSize: 17,
+  padFont: "mincho",
   autoIndent: true,
   tools: true,
 };
@@ -72,7 +85,10 @@ const OPTIONS: { [K in keyof ViewSettings]?: readonly unknown[] } = {
   margin: Object.keys(MARGINS),
   turn: ["curl", "slide", "fade", "none"],
   paper: ["kinari", "white", "night"],
-  pad: ["book", "memo"],
+  direction: ["work", "vertical", "horizontal"],
+  padDirection: ["vertical", "horizontal"],
+  padSize: PAD_SIZES,
+  padFont: ["mincho", "gothic"],
 };
 
 function read(): ViewSettings {
@@ -107,6 +123,9 @@ export function useView(): ViewSettings {
     () => DEFAULTS,
   );
 }
+
+/** 本を開く向き：見る人の設定が先、なければ作品の決まり */
+export const directionOf = (v: ViewSettings, work: Direction): Direction => (v.direction === "work" ? work : v.direction);
 
 export interface Geometry {
   fs: number;

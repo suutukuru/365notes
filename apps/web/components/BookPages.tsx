@@ -71,14 +71,16 @@ export interface BookPagesProps {
   /** 端からさらにめくれるか・めくったとき。false を返すと元の頁に戻す */
   canEdge: (dir: 1 | -1) => boolean;
   onEdge: (dir: 1 | -1) => boolean | Promise<boolean>;
-  /** 真ん中をさわったとき。さわった文字の位置（文のないところなら、その頁の終わり）を渡す */
-  onTap?: (offset: number) => void;
+  /** 真ん中をさわったとき */
+  onTap?: () => void;
   onPage?: (page: number, pages: number) => void;
   /** 外の矢印ボタンから、めくる操作を呼ぶため */
   turnRef?: React.MutableRefObject<((dir: 1 | -1) => void) | null>;
+  /** いま開いている頁の終わりの、文字の位置を尋ねる */
+  endRef?: React.MutableRefObject<(() => number) | null>;
 }
 
-export function BookPages({ text, direction, rules, heading, tail = null, title, folio, enter = "first", canEdge, onEdge, onTap, onPage, turnRef }: BookPagesProps) {
+export function BookPages({ text, direction, rules, heading, tail = null, title, folio, enter = "first", canEdge, onEdge, onTap, onPage, turnRef, endRef }: BookPagesProps) {
   const view = useView();
   const vertical = direction === "vertical";
   const stageRef = useRef<HTMLDivElement>(null);
@@ -270,6 +272,10 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     };
   }, [turnRef]);
 
+  useEffect(() => {
+    if (endRef) endRef.current = () => (pages && at < textPages - 1 ? offsetAtLine(pages[at]![1]) : text.length);
+  });
+
   // キーボード：縦書きは ← が次、横書きは → が次
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -340,11 +346,10 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     // 端をさわるとめくる。真ん中は、書く・道具を隠すなど
     const rect = e.currentTarget.getBoundingClientRect();
     const x = (t.x - rect.left) / rect.width;
-    const edge = onTap ? 0.17 : 0.3;
+    const edge = 0.3;
     if (x < edge) go(vertical ? 1 : -1);
     else if (x > 1 - edge) go(vertical ? -1 : 1);
-    else if (at >= textPages) onTap?.(text.length);
-    else if (onTap) onTap(charAtPoint(e.currentTarget as HTMLElement, t.x, t.y, vertical, g!.lh) ?? offsetAtLine(pages![at]![1]));
+    else onTap?.();
   };
   const onPointerCancel = () => {
     const d = drag.current;
@@ -437,40 +442,4 @@ function charRect(node: Node, i: number): DOMRect {
   r.setStart(node, Math.max(0, i));
   r.setEnd(node, Math.max(0, i) + 1);
   return r.getClientRects()[0] ?? r.getBoundingClientRect();
-}
-
-/** 画面のその点にいちばん近い文字の位置。行のない余白なら null */
-function charAtPoint(root: HTMLElement, x: number, y: number, vertical: boolean, lh: number): number | null {
-  // 行方向（一行の中）と、行の進む方向のずれ
-  const gap = (a: number, b: number, v: number) => (v < a ? a - v : v > b ? v - b : 0);
-  const score = (r: DOMRect) => {
-    const inl = vertical ? gap(r.top, r.bottom, y) : gap(r.left, r.right, x);
-    const blk = vertical ? gap(r.left, r.right, x) : gap(r.top, r.bottom, y);
-    return blk > lh * 0.6 ? Infinity : (blk > lh * 0.3 ? 1e5 : 0) + inl;
-  };
-  let best: { s: number; el: HTMLElement } | null = null;
-  const page = root.querySelector(".layer .sheet-window");
-  if (!page) return null;
-  for (const el of page.querySelectorAll<HTMLElement>("[data-s]")) {
-    for (const r of el.getClientRects()) {
-      const s = score(r);
-      if (s < (best?.s ?? Infinity)) best = { s, el };
-    }
-  }
-  if (!best) return null;
-  const node = best.el.firstChild!;
-  let at = 0;
-  let min = Infinity;
-  let after = false;
-  for (let i = 0; i < node.textContent!.length; i++) {
-    const r = charRect(node, i);
-    const s = score(r);
-    if (s < min) {
-      min = s;
-      at = i;
-      after = vertical ? y > (r.top + r.bottom) / 2 : x > (r.left + r.right) / 2;
-    }
-  }
-  const blank = node.textContent === "\u00a0";
-  return Number(best.el.dataset.s) + (blank ? 0 : at + (after ? 1 : 0));
 }

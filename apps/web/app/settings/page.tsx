@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { BookPages } from "@/components/BookPages";
 import { pageHeading } from "@/components/PageHeading";
 import { PadPanel, ViewPanel } from "@/components/ViewPanel";
-import type { Direction } from "@/lib/config";
-import { useView } from "@/lib/view";
+import { directionOf, useView } from "@/lib/view";
 
 const SAMPLE = `　朝の光が、まだ冷たい机の上に落ちていた。
 「今日は、何を書くの」
@@ -16,20 +14,16 @@ const SAMPLE = `　朝の光が、まだ冷たい机の上に落ちていた。
 
 /** 本の見え方・書き方。見本を見ながら決める（この端末に残る） */
 export default function SettingsPage() {
-  const { paper } = useView();
-  const [direction, setDirection] = useState<Direction>("vertical");
+  const view = useView();
+  const direction = directionOf(view, "vertical");
   return (
-    <div className="settings-page" data-paper={paper}>
+    <div className="settings-page" data-paper={view.paper}>
       <header className="book__bar">
         <Link href="/me" className="book__side">
           ‹ 私
         </Link>
         <span className="book__date">本の見え方・書き方</span>
-        <span className="book__end">
-          <button type="button" className="text-btn" onClick={() => setDirection((d) => (d === "vertical" ? "horizontal" : "vertical"))}>
-            {direction === "vertical" ? "横で見る" : "縦で見る"}
-          </button>
-        </span>
+        <span />
       </header>
       <div className="book__stage">
         <BookPages

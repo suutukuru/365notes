@@ -6,22 +6,22 @@ import { flushSync } from "react-dom";
 import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
 import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
 import { STATUS_LABEL, usePart } from "@/lib/usePart";
-import { useView } from "@/lib/view";
+import { directionOf, useView } from "@/lib/view";
 import { rememberWork, workTitle } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages } from "./BookPages";
 import { Cover } from "./Cover";
+import { Editor, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
 import { Choice, PadPanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
-import { WritingPad, type PadHandle } from "./WritingPad";
 
 /**
  * 書いている作品の本。一日が一頁（長い日は数頁）で、頁をめくると前の日・次の日へ。
- * 頁をさわると、その場で書ける（書く画面と読む画面を分けない）。書いた文字はそのまま本に残る。
+ * ここは読む画面。「書く」を押すと、書く画面（Editor）に替わり、終えると書いたところの頁が開く。
  * 読者に見せるのは、頁の足もとの「この日を出す」を押したときだけ。
  *
- * 文字の向きと綴じ方向は作品ごと：縦書きの本は右から左へめくる。
+ * 本の向きは、見え方の設定が先、なければ作品の決まり。縦書きの本は右から左へめくる。
  * 白紙の日を並べるかどうかは、この端末の設定（bookShowsBlank）。
  */
 
@@ -114,6 +114,8 @@ export function MyBook({
     [work.id],
   );
   const [settings, setSettings] = useState(false);
+  /** 真ん中をさわると、まわりの帯を隠して本だけにする */
+  const [quiet, setQuiet] = useState(false);
   const { paper } = useView();
   const date = addDays(work.start_date, day - 1);
 
@@ -138,7 +140,7 @@ export function MyBook({
   }
 
   return (
-    <div className={`book ${editing ? "is-editing" : ""}`} data-paper={paper}>
+    <div className={`book ${editing ? "is-editing" : quiet ? "is-quiet" : ""}`} data-paper={paper}>
       {!editing && (
         <header className="book__bar">
           <Link href="/works" className="book__side">
@@ -175,6 +177,7 @@ export function MyBook({
         enter={enter}
         editing={editing}
         setEditing={setEditing}
+        toggleQuiet={() => setQuiet((q) => !q)}
         onEdge={leave}
         canGo={(d, n) => target(d, n) !== null}
         change={change}
@@ -202,6 +205,7 @@ function DayLeaf({
   enter,
   editing,
   setEditing,
+  toggleQuiet,
   onEdge,
   canGo,
   change,
@@ -215,6 +219,7 @@ function DayLeaf({
   enter: Enter;
   editing: boolean;
   setEditing: (v: boolean) => void;
+  toggleQuiet: () => void;
   onEdge: (delta: 1 | -1, n: N) => boolean;
   canGo: (delta: 1 | -1, n: N) => boolean;
   change: (body: Record<string, unknown>) => Promise<void>;
@@ -222,9 +227,10 @@ function DayLeaf({
   closeSettings: () => void;
 }) {
   const leaf = usePart({ userId, workId: work.id, day });
-  const direction = work.writing_direction;
+  const direction = directionOf(useView(), work.writing_direction);
   const vertical = direction === "vertical";
-  const padRef = useRef<PadHandle>(null);
+  const padRef = useRef<EditorHandle>(null);
+  const endRef = useRef<(() => number) | null>(null);
   const turnRef = useRef<((d: 1 | -1) => void) | null>(null);
   const [asking, setAsking] = useState(false);
   /** 書き終えたときのカーソル位置。その頁を開く */
@@ -288,18 +294,17 @@ function DayLeaf({
   if (editing) {
     return (
       <>
-        <WritingPad
+        <Editor
           ref={padRef}
           value={leaf.text}
           currentText={leaf.currentText}
           epoch={leaf.epoch}
           onChange={leaf.onInput}
-          direction={direction}
+          title={`${label}　${monthDay(date)}（${weekday(date)}）`}
           placeholder={day === 1 ? "書き出しを。" : "続きを。"}
           label={`${label}の文章`}
           readOnly={leaf.conflict !== null}
           status={leaf.notice ?? STATUS_LABEL[leaf.status]}
-          pending={leaf.status === "saving" || leaf.status === "local"}
           onDone={finish}
         />
         {leaf.conflict && <ConflictSheet leaf={leaf} />}
@@ -324,7 +329,8 @@ function DayLeaf({
               leaf.flush();
               return onEdge(d, leaf.neighbors);
             }}
-            onTap={startEditing}
+            onTap={empty ? () => startEditing(0) : toggleQuiet}
+            endRef={endRef}
             onPage={onPage}
             turnRef={turnRef}
           />
@@ -332,12 +338,7 @@ function DayLeaf({
         {leaf.loaded && empty && (
           <button type="button" className="leaf__blank" onClick={() => startEditing(0)}>
             {day === 1 ? "書き出しを、ここに。" : isToday ? "今日の続きを、ここに。" : "この日の分を、ここに。"}
-            <small>さわると書けます</small>
-          </button>
-        )}
-        {leaf.loaded && !empty && (
-          <button type="button" className="leaf__write" onClick={() => startEditing(leaf.text.length)}>
-            続きを書く
+            <small>さわって書く</small>
           </button>
         )}
       </main>
@@ -345,6 +346,11 @@ function DayLeaf({
       <footer className="leaf__foot">
         {arrow(vertical ? 1 : -1)}
         <div className="leaf__mid">
+          {leaf.loaded && (
+            <button type="button" className="btn btn--primary leaf__write" onClick={() => startEditing(empty ? 0 : (endRef.current?.() ?? leaf.text.length))}>
+              書く
+            </button>
+          )}
           {leaf.loaded && (released || !empty) ? (
             <button type="button" className={`visibility ${live && !changed ? "is-public" : ""}`} onClick={() => setAsking(true)}>
               <span className="visibility__dot" aria-hidden />

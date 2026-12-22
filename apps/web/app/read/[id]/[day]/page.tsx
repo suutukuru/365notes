@@ -8,7 +8,7 @@ import { BookPages } from "@/components/BookPages";
 import { pageHeading } from "@/components/PageHeading";
 import { SettingsSheet, ViewPanel } from "@/components/ViewPanel";
 import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
-import { useView } from "@/lib/view";
+import { directionOf, useView } from "@/lib/view";
 import { setBookmark, workTitle } from "@/lib/works";
 
 type Part = { part: { day: number; content: string; char_count: number; heading: Heading; date: string | null }; prev: number | null; next: number | null };
@@ -24,7 +24,7 @@ export default function ReadDayPage() {
   /** 真ん中をさわると、上の帯を隠して本だけにする */
   const [quiet, setQuiet] = useState(false);
   const [settings, setSettings] = useState(false);
-  const { paper } = useView();
+  const view = useView();
   const cache = useRef(new Map<number, Promise<Part>>());
   const wanted = useRef(0);
   const shown = useRef(0);
@@ -96,9 +96,10 @@ export default function ReadDayPage() {
 
   const { work } = info;
   const { part, prev, next } = cur.data;
+  const direction = directionOf(view, work.writing_direction);
   const complete = work.last_day >= work.days && !next;
   return (
-    <div className={`reader ${quiet ? "is-quiet" : ""}`} data-paper={paper}>
+    <div className={`reader ${quiet ? "is-quiet" : ""}`} data-paper={view.paper}>
       <header className="book__bar">
         <Link href={`/read/${id}`} className="book__side">
           ‹ 目次
@@ -114,9 +115,9 @@ export default function ReadDayPage() {
         <BookPages
           key={part.day}
           text={part.content}
-          direction={work.writing_direction}
+          direction={direction}
           rules={rulesOf(work)}
-          heading={pageHeading({ heading: part.heading, day: part.day, date: part.date, direction: work.writing_direction })}
+          heading={pageHeading({ heading: part.heading, day: part.day, date: part.date, direction })}
           title={workTitle(work)}
           folio={String(part.day)}
           enter={cur.enter}

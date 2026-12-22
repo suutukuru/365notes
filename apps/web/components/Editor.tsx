@@ -1,25 +1,28 @@
 "use client";
 
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { Direction } from "@/lib/config";
+import { flushSync } from "react-dom";
 import { TextHistory } from "@/lib/history";
 import { countBody, indentParagraphs, insertPageBreak, tidyPaste, wrap, type Edit } from "@/lib/typeset";
-import { LEADINGS, padFont, useView } from "@/lib/view";
+import { padFont, setView, useView } from "@/lib/view";
+import { PadPanel, SettingsSheet } from "./ViewPanel";
 
 /** キーボードの高さの見込み（変換候補の段まで） */
 const KEYBOARD = 336;
 
-export interface PadHandle {
+export interface EditorHandle {
   /** さわった操作の中で呼ぶ（iOS は操作の外の focus ではキーボードを出さない） */
   focusAt: (offset: number) => void;
 }
 
 /**
- * その場で書く紙。素の textarea を土台にする（日本語入力と iOS での安定のため）。
+ * 書く画面。本（読む画面）とは分ける。向きも本とは別に選べて、既定は横書き
+ * （カクヨムや Nola と同じく、横書きで書いて、縦書きは本で見る）。
+ * 素の textarea を土台にする（日本語入力と iOS での安定のため）。
  * 道具の決まり（字下げ・改ページ・取り消しの単位）は、しおりの執筆画面に合わせている。
  */
-export const WritingPad = forwardRef<
-  PadHandle,
+export const Editor = forwardRef<
+  EditorHandle,
   {
     /** 画面に出す文（字数に使う）。打っているあいだは少し遅れて届く */
     value: string;
@@ -27,17 +30,18 @@ export const WritingPad = forwardRef<
     currentText: () => string;
     epoch: number;
     onChange: (text: string) => void;
-    direction: Direction;
+    /** 第N日と日付 */
+    title: string;
     placeholder: string;
     label: string;
     readOnly: boolean;
     status: string;
-    pending: boolean;
     onDone: (offset: number) => void;
   }
->(function WritingPad({ value, currentText, epoch, onChange, direction, placeholder, label, readOnly, status, pending, onDone }, ref) {
+>(function Editor({ value, currentText, epoch, onChange, title, placeholder, label, readOnly, status, onDone }, ref) {
   const view = useView();
-  const vertical = direction === "vertical" && view.pad === "book";
+  const vertical = view.padDirection === "vertical";
+  const [settings, setSettings] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const [note, setNote] = useState("");
@@ -215,48 +219,57 @@ export const WritingPad = forwardRef<
     setNote(r.count ? `${r.count}段落を字下げしました` : "字下げする段落はありません");
     if (r.count) apply(r);
   };
+  /** 向きを変えても、書いていた文字のところを開いておく */
+  const turnPaper = () => {
+    const ta = taRef.current!;
+    const at = ta.selectionEnd;
+    flushSync(() => setView({ padDirection: vertical ? "horizontal" : "vertical" }));
+    ta.scrollTo(0, 0);
+    reveal(ta, at, !vertical, 0.4);
+  };
   const tools: { label: string; aria?: string; run: () => void; off?: boolean }[] = [
     { label: "↶", aria: "戻す", run: () => step("undo"), off: !history.canUndo },
     { label: "↷", aria: "進む", run: () => step("redo"), off: !history.canRedo },
     { label: "「」", aria: "かぎ括弧", run: tool((t, a, b) => wrap(t, a, b, "「", "」", 1)) },
-    { label: "――", aria: "ダッシュ", run: tool((t, _a, b) => wrap(t, b, b, "――", "")) },
-    { label: "……", aria: "三点リーダー", run: tool((t, _a, b) => wrap(t, b, b, "……", "")) },
-    { label: "字下げ", run: alignIndent },
-    { label: "改ページ", run: tool((t, _a, b) => insertPageBreak(t, b)) },
     // 選んでいれば《》の中（読み）へ、選んでいなければ親文字から書く
     { label: "ルビ", run: tool((t, a, b) => wrap(t, a, b, "｜", "《》", 1)) },
     { label: "傍点", run: tool((t, a, b) => wrap(t, a, b, "《《", "》》", 2)) },
+    { label: "……", aria: "三点リーダー", run: tool((t, _a, b) => wrap(t, b, b, "……", "")) },
+    { label: "――", aria: "ダッシュ", run: tool((t, _a, b) => wrap(t, b, b, "――", "")) },
+    { label: "字下げ", run: alignIndent },
+    { label: "改ページ", run: tool((t, _a, b) => insertPageBreak(t, b)) },
+    { label: vertical ? "横書きに" : "縦書きに", run: turnPaper },
+    { label: "設定", run: () => setSettings(true) },
   ];
 
-  const size = Math.max(16, view.size); // 16px 未満だと iOS が拡大する
-  const lh = Math.round(size * LEADINGS[view.leading]);
+  const lh = Math.round(view.padSize * 1.75);
   return (
     <>
-      <header className="pad__bar">
-        <div className="tools" role="toolbar" aria-label="書くときの道具">
-          {view.tools &&
-            tools.map((t) => (
-              // 押してもキーボードが閉じないように、フォーカスを移さない
-              <button key={t.label} type="button" aria-label={t.aria} disabled={t.off || readOnly} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={t.run}>
-                {t.label}
-              </button>
-            ))}
-        </div>
-        <span className="pad__info">
+      <header className={`ed__bar ${view.tools ? "" : "no-tools"}`}>
+        <span className="ed__title">{title}</span>
+        <span className="ed__info">
           <Count text={value} />
-          <span className="pad__status" aria-live="polite">
-            {note || (pending ? "" : status)}
+          <span className="ed__status" aria-live="polite">
+            {note || status}
           </span>
         </span>
-        <button type="button" className="btn btn--primary pad__done" onClick={() => onDone(taRef.current?.selectionEnd ?? value.length)}>
+        <button type="button" className="btn btn--primary ed__done" onClick={() => onDone(taRef.current?.selectionEnd ?? value.length)}>
           完了
         </button>
+        <div className="tools" role="toolbar" aria-label="書くときの道具">
+          {(view.tools ? tools : tools.slice(-1)).map((t) => (
+            // 押してもキーボードが閉じないように、フォーカスを移さない
+            <button key={t.label} type="button" aria-label={t.aria} disabled={t.off || readOnly} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={t.run}>
+              {t.label}
+            </button>
+          ))}
+        </div>
       </header>
       <div className="pad">
         <textarea
           ref={taRef}
           className={`pad__ta ${vertical ? "is-v" : ""}`}
-          style={{ fontFamily: padFont(view.font), fontSize: size, lineHeight: `${lh}px`, "--plh": `${lh}px` } as CSSProperties}
+          style={{ fontFamily: padFont(view.padFont), fontSize: view.padSize, lineHeight: `${lh}px`, "--plh": `${lh}px` } as CSSProperties}
           // 値は React に持たせない（打つたびに照合と書き戻しが入り、変換中の表示が遅れるため）
           defaultValue={value}
           onInput={(e) => onInput(e.currentTarget)}
@@ -278,13 +291,10 @@ export const WritingPad = forwardRef<
           }}
           placeholder={placeholder}
           readOnly={readOnly}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
           aria-label={label}
         />
       </div>
+      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "pad", label: "書き方", body: <PadPanel /> }]} />}
     </>
   );
 });
@@ -297,7 +307,7 @@ const Count = memo(function Count({ text }: { text: string }) {
     return () => clearTimeout(t);
   }, [text]);
   return (
-    <span className="pad__count">
+    <span className="ed__count">
       {n.toLocaleString()}
       <span className="faint">字</span>
     </span>

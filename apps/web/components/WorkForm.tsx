@@ -70,8 +70,8 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
         </div>
       )}
       <div className="field">
-        <span className="field__label">文字の向き</span>
-        <div className="segmented" role="group" aria-label="文字の向き">
+        <span className="field__label">本の向き</span>
+        <div className="segmented" role="group" aria-label="本の向き">
           <button type="button" aria-pressed={dir === "vertical"} onClick={() => setDir("vertical")}>
             縦書き
           </button>
@@ -79,7 +79,7 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
             横書き
           </button>
         </div>
-        <span className="field__hint">縦書きの本は、右から左へめくります。</span>
+        <span className="field__hint">はじめに開く向きです。読む人は、自分の見やすい向きに変えられます。書く向きは別に選べます。</span>
       </div>
       <label className="field">
         <span className="field__label">あらすじ（なくてもよい）</span>

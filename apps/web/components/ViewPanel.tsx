@@ -1,6 +1,6 @@
 "use client";
 
-import { FONTS, setView, SIZES, useView, type FontId, type ViewSettings } from "@/lib/view";
+import { FONTS, PAD_SIZES, setView, SIZES, useView, type FontId, type ViewSettings } from "@/lib/view";
 import { useEffect, useState } from "react";
 
 export function Choice<T extends string>({ label, value, options, onPick, hint, disabled }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void; hint?: string; disabled?: boolean }) {
@@ -31,9 +31,18 @@ export function Toggle({ label, value, onPick, hint, words = onOff }: { label: s
 export function ViewPanel() {
   const v = useView();
   const pick = <K extends keyof ViewSettings>(k: K) => (x: ViewSettings[K]) => setView({ [k]: x });
-  const i = SIZES.indexOf(v.size as (typeof SIZES)[number]);
   return (
     <>
+      <Choice
+        label="本の向き"
+        value={v.direction}
+        options={[
+          ["work", "作品のまま"],
+          ["vertical", "縦書き"],
+          ["horizontal", "横書き"],
+        ]}
+        onPick={pick("direction")}
+      />
       <div className="set">
         <span className="set__label">書体</span>
         <div className="set__fonts" role="group" aria-label="書体">
@@ -60,22 +69,7 @@ export function ViewPanel() {
       />
       {v.layout === "fit" && (
         <>
-          <div className="set">
-            <span className="set__label">文字の大きさ</span>
-            <div className="stepper">
-              <button type="button" disabled={i <= 0} onClick={() => setView({ size: SIZES[i - 1]! })} aria-label="小さく">
-                <span style={{ fontSize: 13 }}>あ</span>
-              </button>
-              <span className="stepper__dots" aria-label={`${v.size}`}>
-                {SIZES.map((s) => (
-                  <i key={s} className={s === v.size ? "is-on" : ""} />
-                ))}
-              </span>
-              <button type="button" disabled={i >= SIZES.length - 1} onClick={() => setView({ size: SIZES[i + 1]! })} aria-label="大きく">
-                <span style={{ fontSize: 21 }}>あ</span>
-              </button>
-            </div>
-          </div>
+          <SizeStepper sizes={SIZES} value={v.size} onPick={(size) => setView({ size })} />
           <Choice
             label="行間"
             value={v.leading}
@@ -131,18 +125,55 @@ export function PadPanel() {
   return (
     <>
       <Choice
-        label="書く画面"
-        value={v.pad}
+        label="書く向き"
+        value={v.padDirection}
         options={[
-          ["book", "本と同じ向き"],
-          ["memo", "横書きのメモ"],
+          ["horizontal", "横書き"],
+          ["vertical", "縦書き"],
         ]}
-        onPick={(pad) => setView({ pad })}
-        hint={`${v.pad === "memo" ? "書くときだけ横書きにします。本は作品の向きのまま組まれます。" : ""}書いているあいだは、入力が遅れないように端末の書体で出します`}
+        onPick={(padDirection) => setView({ padDirection })}
+        hint={
+          v.padDirection === "vertical"
+            ? "iPhoneでは、縦書きの入力欄は変換中の文字が遅れて出ることがあります。気になるときは横書きに"
+            : "本の向きとは別です。横書きで書いても、本は縦書きで開けます"
+        }
+      />
+      <SizeStepper sizes={PAD_SIZES} value={v.padSize} onPick={(padSize) => setView({ padSize })} />
+      <Choice
+        label="書体"
+        value={v.padFont}
+        options={[
+          ["mincho", "明朝"],
+          ["gothic", "ゴシック"],
+        ]}
+        onPick={(padFont) => setView({ padFont })}
+        hint="入力が遅れないよう、端末に入っている書体を使います"
       />
       <Toggle label="字下げを続ける" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行頭に全角の空白を入れて書いているとき、改行した次の行にも入れます" />
-      <Toggle label="書くときの道具" value={v.tools} onPick={(tools) => setView({ tools })} hint="戻す・字下げ・改ページ・ルビ・傍点など" words={[["on", "出す"], ["off", "しまう"]]} />
+      <Toggle label="書くときの道具" value={v.tools} onPick={(tools) => setView({ tools })} hint="戻す・ルビ・傍点・字下げ・改ページなど" words={[["on", "出す"], ["off", "しまう"]]} />
     </>
+  );
+}
+
+function SizeStepper({ sizes, value, onPick }: { sizes: readonly number[]; value: number; onPick: (n: number) => void }) {
+  const i = sizes.indexOf(value);
+  return (
+    <div className="set">
+      <span className="set__label">文字の大きさ</span>
+      <div className="stepper">
+        <button type="button" disabled={i <= 0} onClick={() => onPick(sizes[i - 1]!)} aria-label="小さく">
+          <span style={{ fontSize: 13 }}>あ</span>
+        </button>
+        <span className="stepper__dots" role="img" aria-label={`${sizes.length}段階の${i + 1}`}>
+          {sizes.map((s) => (
+            <i key={s} className={s === value ? "is-on" : ""} />
+          ))}
+        </span>
+        <button type="button" disabled={i >= sizes.length - 1} onClick={() => onPick(sizes[i + 1]!)} aria-label="大きく">
+          <span style={{ fontSize: 21 }}>あ</span>
+        </button>
+      </div>
+    </div>
   );
 }
 

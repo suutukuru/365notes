@@ -67,7 +67,9 @@
   color: var(--ink-soft);
   transition: opacity 0.2s var(--ease);
 }
-.is-quiet .book__bar {
+.is-quiet .book__bar,
+.is-quiet .leaf__foot,
+.is-quiet .tabbar {
   opacity: 0;
   pointer-events: none;
 }
@@ -429,24 +431,12 @@
   letter-spacing: 0.04em;
   color: var(--ink-faint);
 }
-/* 指では紙をさわれば書ける。キーボードや読み上げで使う人のための入口 */
-.leaf__write:not(:focus-visible) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.leaf__write:focus-visible {
-  position: absolute;
-  inset: auto auto 1rem 50%;
-  z-index: 6;
-  transform: translateX(-50%);
-  padding: 0.5rem 1rem;
-  background: var(--paper-sheet);
-  border-radius: 999px;
+.leaf__write {
+  min-height: 2.5rem;
+  padding: 0 1.5rem;
 }
 .leaf__foot {
+  transition: opacity 0.2s var(--ease);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -500,20 +490,19 @@
   writing-mode: horizontal-tb;
 }
 
-/* ------------------------------------------------------------ その場で書く紙 */
+/* ------------------------------------------------------------ 書く画面 */
 .pad {
   position: relative;
   min-height: 0;
   overflow: hidden;
-  padding: 0.8rem 1.3rem 0.5rem;
 }
+/* 紙いっぱいを入力欄にする。余白をさわっても書ける */
 .pad__ta {
   display: block;
   width: 100%;
   height: 100%;
-  max-width: 40em;
-  margin: 0 auto;
-  padding: 0;
+  margin: 0;
+  padding: 0.9rem max(1.2rem, calc((100% - 38em) / 2)) 2.5em;
   border: 0;
   border-radius: 0;
   outline: none;
@@ -523,22 +512,14 @@
   background: transparent;
   color: var(--ink);
   letter-spacing: 0;
-  font-kerning: none;
-  line-break: strict;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   caret-color: var(--shu);
   overflow: hidden auto;
-}
-/* 端の行が半分だけ見えないよう、行の送りの整数倍にそろえる */
-.pad__ta:not(.is-v) {
-  height: round(down, 100%, var(--plh));
+  overscroll-behavior: contain;
 }
 .pad__ta.is-v {
-  width: round(down, 100%, var(--plh));
   writing-mode: vertical-rl;
-  text-orientation: mixed;
-  max-width: none;
-  max-height: 42em;
+  padding: 0.9rem 1.2rem;
   overflow: auto hidden;
 }
 .pad__ta::placeholder {
@@ -589,37 +570,72 @@ body:has(.is-editing[data-paper="night"]) {
   color: var(--ink-faint);
   opacity: 0.5;
 }
-.pad__bar {
-  display: flex;
+.ed__bar {
+  display: grid;
+  grid-template: "title info done" "tools tools tools" / auto 1fr auto;
   align-items: center;
-  gap: 0.4rem;
-  padding: calc(0.2rem + env(safe-area-inset-top)) 0.7rem 0.2rem 0.3rem;
+  column-gap: 0.8rem;
+  padding: calc(0.35rem + env(safe-area-inset-top)) 0.7rem 0 1.2rem;
   border-bottom: 1px solid var(--rule);
   background: var(--paper);
 }
-.pad__info {
-  flex: none;
-  display: grid;
-  justify-items: end;
-  max-width: 5.4rem;
-  line-height: 1.35;
+.ed__title {
+  grid-area: title;
+  font-size: 13.5px;
+  white-space: nowrap;
 }
-.pad__count {
-  font-size: 12.5px;
+.ed__info {
+  grid-area: info;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  min-width: 0;
+  max-height: 2.9em;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
-.pad__status {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10.5px;
-  color: var(--ink-soft);
-}
-.pad__done {
-  flex: none;
+.ed__done {
+  grid-area: done;
   min-height: 2.4rem;
-  padding: 0 1rem;
+  padding: 0 1.1rem;
+}
+.ed__bar .tools {
+  grid-area: tools;
+  margin: 0 -0.7rem 0 -1.2rem;
+  padding: 0 0.3rem;
+}
+/* キーボードが出て背が低いときは一段にまとめ、書くところを広く取る */
+.book.is-editing {
+  container: editor / size;
+}
+@container editor (max-height: 330px) {
+  .ed__bar {
+    grid-template: "tools info done" / 1fr auto auto;
+    column-gap: 0.4rem;
+    padding: calc(0.15rem + env(safe-area-inset-top)) 0.6rem 0.15rem 0;
+  }
+  .ed__title {
+    display: none;
+  }
+  .ed__info {
+    flex-direction: column;
+    align-items: flex-end;
+    flex-wrap: nowrap;
+    max-width: 5.6rem;
+  }
+  .ed__status {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  .ed__bar .tools {
+    margin: 0;
+  }
 }
 
 /* ------------------------------------------------------------ 設定 */
