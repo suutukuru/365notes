@@ -25,7 +25,7 @@ const Flow = memo(function Flow({ rows }: { rows: Row[] }) {
     <>
       {rows.map((r) =>
         r.segs.length ? (
-          <p key={r.start} className={r.indent ? "is-indent" : undefined} data-break={r.pageBreak || undefined}>
+          <p key={r.start} className={r.scene ? "is-scene" : r.indent ? "is-indent" : undefined} data-break={r.pageBreak || undefined}>
             {r.segs.map((s) =>
               s.kind === "ruby" || s.kind === "dots" ? (
                 <span key={s.start} className={s.kind}>
@@ -44,7 +44,7 @@ const Flow = memo(function Flow({ rows }: { rows: Row[] }) {
             )}
           </p>
         ) : (
-          <p key={r.start}>
+          <p key={r.start} data-break={r.pageBreak || undefined}>
             <span data-s={r.start}>{"\u00a0"}</span>
           </p>
         ),

@@ -461,11 +461,11 @@ function DayLeaf({
                     label="空行"
                     value={work.blank_lines}
                     options={[
+                      ["paragraph", "詰める"],
                       ["literal", "書いたとおり空ける"],
-                      ["paragraph", "一つ目は詰める"],
                     ]}
                     onPick={(blank_lines) => setRule({ blank_lines })}
-                    hint={work.blank_lines === "paragraph" ? "空行一つは段落の区切りとみなします。二つ以上は一つ減らして空けます" : undefined}
+                    hint={work.blank_lines === "paragraph" ? "空けたいところには [改行] を入れます" : undefined}
                   />
                 </>
               ),

@@ -312,8 +312,8 @@ meRoutes.post("/works", async (c) => {
   const at = now.toISOString();
   const r = await db
     .prepare(
-      `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, created_at, updated_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
+      `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, blank_lines, created_at, updated_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, 'paragraph', ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
     )
     .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, at, at, userId, CONFIG.maxWorksPerUser)
     .run();

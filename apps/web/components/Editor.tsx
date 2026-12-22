@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextHistory } from "@/lib/history";
-import { countBody, countParagraphs, findAll, indentParagraphs, insertPageBreak, nearest, tidyPaste, type Edit } from "@/lib/typeset";
+import { countBody, countParagraphs, findAll, indentParagraphs, insertMark, MARKS, nearest, tidyLines, tidyPaste, type Edit } from "@/lib/typeset";
 import { useView, writeFontCss } from "@/lib/view";
 import { VersionSheet, type Version } from "./Versions";
 
@@ -26,12 +26,12 @@ const ICONS = {
   find: "m21 21-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   indent: "m3 8 4 4-4 4M21 12H11M21 6H11M21 18H11",
   versions: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2",
-  pageBreak: "M3 12h18M8 8l4-4 4 4M16 16l-4 4-4-4",
+  marks: "M4 5h16M4 19h16M9 12h.01M12 12h.01M15 12h.01",
 };
 
 /**
  * 書く画面。しおり（siori）の執筆画面に合わせてある：横書きのメモ帳のような文字組みと、
- * 戻す・進む・検索（置換）・字下げ・改ページの道具。縦書きの本は「読む」で見る。
+ * 戻す・進む・検索（置換）・字下げ・区切り（改行・場面・改ページ）の道具。縦書きの本は「読む」で見る。
  * 素の textarea を土台にする（日本語入力と iOS での安定のため）。
  */
 export const Editor = forwardRef<
@@ -67,6 +67,7 @@ export const Editor = forwardRef<
   const composing = useRef(false);
   const [note, setNote] = useState("");
   const [versions, setVersions] = useState(false);
+  const [marksOpen, setMarksOpen] = useState(false);
   const placed = useRef(false);
   const historyRef = useRef<TextHistory | null>(null);
   historyRef.current ??= new TextHistory({ text: value, start: value.length, end: value.length });
@@ -170,7 +171,7 @@ export const Editor = forwardRef<
     const next = put(tidy);
     history.push(next, "edit");
     write(next.text, next.start, next.end);
-    setNote("文を整えました");
+    setNote("文を整えました（戻せます）");
   };
 
   const step = useCallback(
@@ -299,6 +300,13 @@ export const Editor = forwardRef<
     setNote(r.count ? `${r.count}段落を字下げしました` : "字下げする段落はありません");
     if (r.count) apply(r);
   };
+  const tidyNow = () => {
+    const ta = taRef.current;
+    if (!ta || composing.current) return;
+    const e = tidyLines(ta.value, ta.selectionStart, ta.selectionEnd);
+    setNote(e.text === ta.value ? "整えるところはありません" : "文を整えました（戻せます）");
+    apply(e);
+  };
   const openFind = () => {
     const ta = taRef.current!;
     const { value: v, selectionStart: a, selectionEnd: b } = ta;
@@ -382,7 +390,7 @@ export const Editor = forwardRef<
     { label: "検索", icon: ICONS.find, run: () => (findOpen ? closeFind() : openFind()), on: findOpen },
     null,
     { label: "字下げ", icon: ICONS.indent, run: alignIndent },
-    { label: "改ページ", icon: ICONS.pageBreak, run: tool((t, _a, b) => insertPageBreak(t, b)) },
+    { label: "区切り", icon: ICONS.marks, run: () => setMarksOpen((o) => !o), on: marksOpen },
     { label: "前の文", icon: ICONS.versions, run: () => (taRef.current?.blur(), setVersions(true)) },
   ];
   // 押してもキーボードが閉じないように、フォーカスを移さない
@@ -419,6 +427,27 @@ export const Editor = forwardRef<
           ),
         )}
       </div>
+      {marksOpen && (
+        <div className="ed__tools ed__insert" role="toolbar" aria-label="区切りを入れる" onPointerDown={keepFocus} onMouseDown={keepFocus}>
+          {(
+            [
+              ["一行あける", MARKS.blank],
+              ["場面を変える", MARKS.scene],
+              ["頁を変える", MARKS.page],
+            ] as const
+          ).map(([label, mark]) => (
+            <button key={mark} type="button" disabled={readOnly} onClick={tool((t, _a, b) => insertMark(t, b, mark))}>
+              {label}
+              <small>{mark}</small>
+            </button>
+          ))}
+          <i />
+          <button type="button" disabled={readOnly} onClick={tidyNow}>
+            文を整える
+            <small>改行を直す</small>
+          </button>
+        </div>
+      )}
       {banner && (
         <p className="ed__where">
           {banner.text}

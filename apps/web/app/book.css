@@ -294,6 +294,11 @@
 .opening__text .is-indent {
   text-indent: 1em;
 }
+/* 場面の切りかえ：上下を一行ずつ空けて、真ん中に置く */
+.flow .is-scene {
+  padding-block: var(--lh);
+  text-align: center;
+}
 .is-v .tcy {
   text-combine-upright: all;
 }
@@ -593,6 +598,16 @@
   width: 1px;
   margin: 8px 6px;
   background: var(--rule-strong);
+}
+.ed__insert button {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 6.5rem;
+  font-size: 12px;
+}
+.ed__insert small {
+  font-size: 10.5px;
+  color: var(--ink-soft);
 }
 .ed__find {
   flex: none;

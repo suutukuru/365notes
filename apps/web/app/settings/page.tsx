@@ -30,7 +30,7 @@ export default function SettingsPage() {
           key={direction}
           text={SAMPLE}
           direction={direction}
-          rules={{ indent: true, blankLines: "literal" }}
+          rules={{ indent: true, blankLines: "paragraph" }}
           heading={pageHeading({ heading: "day", day: 12, date: null, direction })}
           title="見本"
           folio="12"

@@ -2,8 +2,9 @@
  * 本文の決まり（しおりの組版に合わせたもの）。書いた文はそのまま残し、組むときに解釈する。
  *
  * - 改行一つ＝段落。地の文は一字下げる。「『（ などで始まる行と、すでに字下げした行は下げない
- * - 空行：literal は書いたとおりに空ける。paragraph は一つ目を段落の区切りとみなして空けない
- * - [改ページ]（青空文庫の ［＃改ページ］ も）だけの行で、次の行から新しい頁になる。前後の空行は無視する
+ * - 空行：paragraph（新しい作品）は詰める。空けたいところには印を置く。literal は書いたとおりに空ける
+ * - 印だけの行（前後の空行は無視する。全角の括弧や、青空文庫の ［＃改ページ］ も同じ）
+ *   [改行] 一行空ける／[＊] 場面の切りかえ（真ん中に ＊。上下を一行ずつ空ける）／[改ページ] 次の行から新しい頁
  * - ルビ ｜親文字《よみ》・漢字《よみ》、傍点 《《文字》》（青空文庫・カクヨムなどと同じ書き方）
  */
 export type BlankLines = "literal" | "paragraph";
@@ -24,12 +25,20 @@ export interface Row {
   /** 空なら空行 */
   segs: Seg[];
   indent: boolean;
+  /** 場面の切りかえ */
+  scene?: boolean;
   /** この行から新しい頁にする */
   pageBreak: boolean;
 }
 
-export const PAGE_BREAK = "[改ページ]";
-const pageBreakLine = /^[ \t　]*[[［][＃#]?改ページ[\]］][ \t　]*$/;
+export const MARKS = { blank: "[改行]", scene: "[＊]", page: "[改ページ]" } as const;
+type Mark = keyof typeof MARKS;
+// API の lib/text.ts の countBody にも同じ並びがある
+const markLine = /^[ \t　]*[[［][＃#]?(?:(改行|空行|一行空き|一行あき)|([＊*]|切り替え|切りかえ|切替|場面転換)|改ページ)[\]］][ \t　]*$/;
+const markOf = (line: string): Mark | null => {
+  const m = markLine.exec(line);
+  return m && (m[1] ? "blank" : m[2] ? "scene" : "page");
+};
 /** 字下げしない書き出し：空白（字下げ済み）、会話文や括弧、ダッシュなど */
 const noIndentStart = /^[\s　「『（(〈《【〔“"―─…｢]/;
 
@@ -83,22 +92,31 @@ export function toRows(text: string, rules: Rules): Row[] {
   const rows: Row[] = [];
   let blanks: number[] = [];
   let pageBreak = false;
+  /** 直前が印の行（続く空行は無視する） */
+  let marked = false;
   let position = 0;
   for (const raw of text.split("\n")) {
     const start = position;
     position += raw.length + 1;
-    if (pageBreakLine.test(raw)) {
+    const mark = markOf(raw);
+    if (mark) {
       blanks = [];
-      pageBreak = rows.length > 0;
+      marked = true;
+      if (mark === "page") pageBreak = rows.length > 0;
+      else {
+        rows.push({ start, segs: mark === "scene" ? [{ text: "＊", start }] : [], indent: false, scene: mark === "scene", pageBreak });
+        pageBreak = false;
+      }
       continue;
     }
     const line = raw.replace(/\s+$/, "");
     if (!line) {
-      if (!pageBreak) blanks.push(start);
+      if (!marked) blanks.push(start);
       continue;
     }
-    for (const b of rules.blankLines === "paragraph" ? blanks.slice(1) : blanks) rows.push({ start: b, segs: [], indent: false, pageBreak: false });
+    if (rules.blankLines === "literal") for (const b of blanks) rows.push({ start: b, segs: [], indent: false, pageBreak: false });
     blanks = [];
+    marked = false;
     rows.push({ start, segs: parseLine(line, start), indent: rules.indent && !noIndentStart.test(line), pageBreak });
     pageBreak = false;
   }
@@ -109,7 +127,7 @@ export function toRows(text: string, rules: Rules): Row[] {
 export function plainText(text: string): string {
   return text
     .split("\n")
-    .filter((l) => !pageBreakLine.test(l))
+    .filter((l) => !markLine.test(l))
     .join("\n")
     .replace(NOTATION, (_, dots, base, _r, kanji) => dots ?? base ?? kanji);
 }
@@ -118,7 +136,7 @@ export function plainText(text: string): string {
 export const excerptText = (text: string) => plainText(text).replace(/[|｜]([^|｜《》\n]*)(《[^《》\n]*)?$/, "$1");
 
 let segmenter: Intl.Segmenter | null = null;
-/** 作品の字数：空白・改行・改ページ・ルビの読み・傍点の記号は数えない（API の countBody と同じ決まり） */
+/** 作品の字数：空白・改行・印の行・ルビの読み・傍点の記号は数えない（API の countBody と同じ決まり） */
 export function countBody(text: string): number {
   segmenter ??= new Intl.Segmenter("ja", { granularity: "grapheme" });
   let n = 0;
@@ -143,7 +161,7 @@ export function indentParagraphs(text: string, start: number, end: number): Edit
     const b = a + line.length;
     position = b + 1;
     const inRange = start === end || (b >= start && a <= end);
-    if (!inRange || !line.trim() || pageBreakLine.test(line) || noIndentStart.test(line)) return line;
+    if (!inRange || !line.trim() || markLine.test(line) || noIndentStart.test(line)) return line;
     count++;
     if (start > a) caret++;
     return `　${line}`;
@@ -151,14 +169,83 @@ export function indentParagraphs(text: string, start: number, end: number): Edit
   return { text: out.join("\n"), start: caret, end: caret, count };
 }
 
+/** 文の終わりとみなす行末 */
+const sentenceEnd = /[。．！？!?」』）)】〕》〉…―─♪♡☆★.]$/;
+/** 前の行とつながない書き出し：字下げ、会話文や括弧、箇条書き、URL */
+const ownLine = /^([\s　「『（(〈《【〔“"―─…｢・●○■□◆◇▼▽※＊*#＃-]|[0-9０-９]+[.．、)）]|https?:)/;
+/** 見出しらしい行：短くて、ひらがなや読点で終わらない（「第一章」「夜明けの街」「12月22日」） */
+const headingLike = (l: string) => l.length <= 20 && !sentenceEnd.test(l) && !/[\p{Script=Hiragana}、，,]$/u.test(l);
+const openQuotes = (l: string) => (l.match(/[「『]/g)?.length ?? 0) - (l.match(/[」』]/g)?.length ?? 0);
+
 /**
- * メモなどから貼り付けた文を、この本の書き方に整える。
- * - 見えない文字（幅のない空白など）と行末の空白を落とす
- * - 日本語の句読点のあとに紛れた半角の空白を落とす（「。 そして」→「。そして」）
- * - 行頭の半角の空白・タブは、字下げの全角一つにする（会話文などの前なら落とす）
- * - すべての段落のあいだが空行のメモは、空行を一つずつ減らす（しおりの「段落扱い」と同じ）。
- *   改行だけの段落と混ざっているなら、空行は場面の切れ目とみなして残す
+ * 改行だらけの文を、小説の形（改行＝段落の変わり目だけ）に整える。
+ * - 文の途中の改行は、つなぐ。「」が閉じるまでの改行もつなぐ
+ * - 空行はなくす。ほかより目立って広く空けてあるところだけは、わざと空けたものとみて [改行] を置く
+ * - ところどころの空行で段落を分け、その中を一文ごとに改行している文は、段落の中をつなぐ
+ * - 会話文・字下げした行・見出しらしい行・印の行は、いつも独立した行のまま
  */
+export function novelize(text: string): string {
+  const lines: { text: string; gap: number }[] = [];
+  let blank = 0;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    if (!line) blank++;
+    else {
+      lines.push({ text: line, gap: lines.length ? blank : 0 });
+      blank = 0;
+    }
+  }
+  if (lines.length < 2) return lines[0]?.text ?? "";
+  // 印の前後の空行は、数に入れずに詰める
+  const beside = (i: number) => markOf(lines[i]!.text) !== null || markOf(lines[i - 1]!.text) !== null;
+  const gaps = lines.flatMap((l, i) => (i > 0 && !beside(i) ? [l.gap] : [])).sort((a, b) => a - b);
+  const usual = gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.75))] ?? 0;
+  const wide = usual * 2 + 1;
+  const indented = lines.some((l) => l.text.startsWith("　"));
+  const blocks = usual > 0 && gaps[0] === 0 && !indented;
+  /** この行から先、空行までのあいだに文の終わりがあるか（なければ詩や一覧とみて、つながない） */
+  const ends = (i: number) => {
+    for (let j = i; j < lines.length && (j === i || lines[j]!.gap === 0); j++) if (sentenceEnd.test(lines[j]!.text)) return true;
+    return false;
+  };
+
+  /** 前の行が、見出しの置かれそうなところ（文の頭、空行や印のあと）か。文のすぐあとなら、ごく短い行だけ */
+  const headed = (i: number) =>
+    i === 1 ||
+    lines[i - 1]!.gap > 0 ||
+    markOf(lines[i - 2]!.text) !== null ||
+    (sentenceEnd.test(lines[i - 2]!.text) && lines[i - 1]!.text.length <= 12 && !/^\p{Script=Hiragana}/u.test(lines[i]!.text));
+
+  const out = [lines[0]!.text];
+  let quote = Math.max(0, openQuotes(lines[0]!.text));
+  for (let i = 1; i < lines.length; i++) {
+    const { text: line, gap } = lines[i]!;
+    const prev = lines[i - 1]!.text;
+    const apart = beside(i);
+    let join = false;
+    if (!apart && gap < wide) {
+      if (quote > 0) join = gap <= usual && !/^[「『]/.test(line);
+      else if (ownLine.test(line)) join = false;
+      else if (/[、，]$/.test(prev)) join = true;
+      else if (gap > 0) join = false;
+      else if (sentenceEnd.test(prev)) join = blocks && !/[」』）)]$/.test(prev) && !/^[「『（(]/.test(prev);
+      else join = !(headingLike(prev) && headed(i)) && ends(i);
+    }
+    if (join) {
+      const last = out.length - 1;
+      const space = /[!-~]$/.test(prev) && /^[!-~]/.test(line) ? " " : "";
+      out[last] += space + line.replace(/^[\s　]+/, "");
+      quote = Math.max(0, quote + openQuotes(line));
+    } else {
+      if (!apart && gap >= wide) out.push(MARKS.blank);
+      out.push(line);
+      quote = Math.max(0, openQuotes(line));
+    }
+  }
+  return out.join("\n");
+}
+
+/** メモなどから貼り付けた文を整える：見えない文字や紛れた空白を落とし、小説の形にする */
 export function tidyPaste(raw: string): string {
   const text = raw
     .replace(/\r\n?|[\u2028\u2029]/g, "\n")
@@ -166,26 +253,46 @@ export function tidyPaste(raw: string): string {
     .replace(/\u00a0/g, " ")
     .replace(/([。、」』）！？]) +(?=[^\x00-\x7f])/g, "$1");
   if (!text.includes("\n")) return text;
-  const lines = text.split("\n").map((l, i) => {
-    const line = l.replace(/[ \t　]+$/, "");
-    // 一行目は、行の途中に貼ることもあるので空白を触らない
-    return i === 0 ? line : line.replace(/^[ \t]+/, () => (noIndentStart.test(line.trimStart()) ? "" : "　"));
-  });
-  const body = lines.join("\n");
-  const gaps = body.trim().match(/\n+/g) ?? [];
-  return gaps.length >= 2 && gaps.every((g) => g.length >= 2) ? body.replace(/\n\n(?=\n*[^\n])/g, "\n") : body;
+  const body = novelize(
+    text
+      .split("\n")
+      // 行頭の半角の空白・タブは、字下げの全角一つにする。一行目は、行の途中に貼ることもあるので触らない
+      .map((l, i) => (i === 0 ? l : l.replace(/^[ \t]+/, () => (noIndentStart.test(l.trimStart()) ? "" : "　"))))
+      .join("\n"),
+  );
+  // 前後の改行は、続きを書く場所のしるしなので、一つだけ残す
+  return body && `${/^[ \t　]*\n/.test(text) ? "\n" : ""}${body}${/\n[ \t　]*$/.test(text) ? "\n" : ""}`;
 }
 
-export function insertPageBreak(text: string, at: number): Edit {
+/** いまある文を整える。範囲を選んでいれば、その行だけ */
+export function tidyLines(text: string, start: number, end: number): Edit {
+  const whole = start === end;
+  const a = whole ? 0 : text.lastIndexOf("\n", start - 1) + 1;
+  const stop = whole ? -1 : text.indexOf("\n", end);
+  const b = stop < 0 ? text.length : stop;
+  const body = tidyPaste(text.slice(a, b));
+  // カーソルは、空白と改行を除いて同じ文字のところに置く（足した [改行] も飛ばす）
+  const src = text.slice(a, Math.max(a, whole ? start : b)).replace(/\s/g, "");
+  let seen = 0;
+  let i = 0;
+  while (i < body.length && seen < src.length) {
+    if (body[i] === src[seen]) seen++;
+    i++;
+  }
+  return { text: text.slice(0, a) + body + text.slice(b), start: a + i, end: a + i };
+}
+
+/** 印だけの行を、カーソルのところに入れる */
+export function insertMark(text: string, at: number, mark: string): Edit {
   const before = at > 0 && text[at - 1] !== "\n" ? "\n" : "";
   const after = text[at] === "\n" ? "" : "\n";
-  const ins = `${before}${PAGE_BREAK}${after}`;
+  const ins = `${before}${mark}${after}`;
   const caret = at + ins.length + (after ? 0 : 1);
   return { text: text.slice(0, at) + ins + text.slice(at), start: caret, end: caret };
 }
 
-/** 空でない行の数（改ページの行は数えない） */
-export const countParagraphs = (text: string) => text.split("\n").filter((l) => l.trim() && !pageBreakLine.test(l)).length;
+/** 空でない行の数（印の行は数えない） */
+export const countParagraphs = (text: string) => text.split("\n").filter((l) => l.trim() && !markLine.test(l)).length;
 
 export interface Found {
   starts: number[];
