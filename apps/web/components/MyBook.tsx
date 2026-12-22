@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
 import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
+import { offlineEnabled } from "@/lib/offline";
 import { STATUS_LABEL, usePart } from "@/lib/usePart";
 import { directionOf, useView } from "@/lib/view";
 import { rememberWork, workTitle } from "@/lib/works";
@@ -63,6 +64,14 @@ export function MyBook({
   const [isOpening, setIsOpening] = useState(false);
 
   useEffect(() => rememberWork(work.id), [work.id]);
+  // 圏外でも前の日を開けるように、目次と作品まるごとの控えを端末に取っておく（書く手をじゃましないよう、ひと呼吸おいて）
+  useEffect(() => {
+    if (!offlineEnabled()) return;
+    const t = setTimeout(() => {
+      for (const u of ["", "/export"]) void api("GET", `/api/me/works/${work.id}${u}`).catch(() => {});
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [work.id]);
   // 開いたまま日付が変わっても「今日」を進める（「今日へ」で新しい頁へ）
   useEffect(() => {
     const tick = () => setRawToday(dayToday());
@@ -313,6 +322,8 @@ function DayLeaf({
           currentText={leaf.currentText}
           epoch={leaf.epoch}
           onChange={leaf.onInput}
+          listVersions={leaf.listVersions}
+          readVersion={leaf.readVersion}
           dateLine={`${monthDay(date)}（${weekday(date)}）`}
           placeholder={day === 1 ? "書き出しを。" : "続きを。"}
           label={`${label}の文章`}

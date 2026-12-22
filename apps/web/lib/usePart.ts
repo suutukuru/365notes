@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Heading, type OwnPart } from "./api";
 import { CONFIG } from "./config";
+import type { Version } from "@/components/Versions";
 import { clearLocal, clearLocalIf, dirtyPages, loadLocal, saveLocal } from "./draftStore";
+import { isKept } from "./offline";
 
 /**
  * 第N日の頁の保存。書いた文字はそのまま手元の文として残る。
@@ -109,6 +111,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     blocked: true, // 突き合わせ前・競合中はサーバへ送らない
     part: null as OwnPart | null,
     loaded: false,
+    keep: false, // 次の保存で、いまサーバにある文を「前の文」に必ず残す
   });
   const qkey = `${userId}:${page}`;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -191,6 +194,14 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
   );
 
   // ------------------------------------------------------------ 読み込み
+  /** 通信の失敗が一時的なこともあるので、間をあけて読み直す */
+  const loadRef = useRef<() => void>(() => {});
+  const reloadLater = () => {
+    if (!alive.current) return;
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(() => alive.current && loadRef.current(), retryDelay.current);
+    retryDelay.current = Math.min(retryDelay.current * 2, 30000);
+  };
   const load = useCallback(
     () =>
       enqueue(async () => {
@@ -208,15 +219,11 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
           }
           v.blocked = true;
           setStatus("offline");
-          // 通信の失敗が一時的なこともあるので、間をあけて読み直す
-          if (alive.current) {
-            if (retryTimer.current) clearTimeout(retryTimer.current);
-            retryTimer.current = setTimeout(() => alive.current && void load(), retryDelay.current);
-            retryDelay.current = Math.min(retryDelay.current * 2, 30000);
-          }
+          reloadLater();
           return;
         }
-        retryDelay.current = 2000;
+        const kept = isKept(data);
+        if (!kept) retryDelay.current = 2000;
         setNeighbors({ prev: data.prev, next: data.next });
         let mine: Mine | null = null;
         if (v.dirty) mine = { text: v.text, baseRevision: v.baseRevision };
@@ -226,10 +233,17 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
         }
         v.loaded = true;
         reconcile(data.part, mine);
+        // 圏外：控えから開いた。書いた文は控えの版を前提に端末へ残し、つながったら送る（食い違えば、そのとき選んでもらう）
+        if (kept) {
+          setStatus((st) => (st === "conflict" ? st : "offline"));
+          if (!v.dirty) reloadLater();
+        }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [enqueue, page, userId, reconcile],
   );
+
+  loadRef.current = () => void load();
 
   useEffect(() => {
     alive.current = true;
@@ -265,11 +279,12 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
             v.baseRevision = 0;
             setPartBoth(null);
           } else {
-            const r = await api<{ part: OwnPart }>("PUT", url, { content: emptying ? "" : sent, base_revision: v.baseRevision }, init);
+            const r = await api<{ part: OwnPart }>("PUT", url, { content: emptying ? "" : sent, base_revision: v.baseRevision, ...(v.keep ? { keep: true } : {}) }, init);
             v.baseRevision = r.part.revision;
             setPartBoth(r.part);
           }
           retryDelay.current = 2000;
+          v.keep = false;
           if (v.text === sent) {
             v.dirty = false;
             // 同じ日を別に開き直していれば、そちらの退避を消さない
@@ -367,8 +382,9 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
    * 画面（字数・保存の状態）は手が少し止まってから一度に直す
    */
   const onInput = useCallback(
-    (value: string) => {
+    (value: string, keep = false) => {
       const v = s.current;
+      if (keep) v.keep = true;
       v.text = value;
       v.dirty = true;
       persistLocalSoon();
@@ -379,6 +395,13 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     [persistLocalSoon, scheduleSave, showNow],
   );
   const currentText = useCallback(() => s.current.text, []);
+
+  /** 前の文の一覧。いまの文を送り終えてから取る（圏外なら undefined） */
+  const listVersions = useCallback(() => {
+    flush();
+    return enqueue(async () => (await api<{ versions: Version[] }>("GET", `${url}/versions`)).versions);
+  }, [enqueue, flush, url]);
+  const readVersion = useCallback((revision: number) => enqueue(async () => (await api<{ version: { content: string } }>("GET", `${url}/versions/${revision}`)).version.content), [enqueue, url]);
 
   /**
    * 出す（release）・ひっこめる（withdraw）。
@@ -470,6 +493,8 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     currentText,
     loaded: status !== "loading",
     onInput,
+    listVersions,
+    readVersion,
     setReleased,
     setHeading,
     resolve,

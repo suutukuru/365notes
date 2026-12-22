@@ -11,6 +11,7 @@ import schema from "../../api/migrations/0001_init.sql";
 import tombstones from "../../api/migrations/0002_entry_tombstones.sql";
 import worksMigration from "../../api/migrations/0003_works.sql";
 import typesetting from "../../api/migrations/0004_typesetting.sql";
+import partVersions from "../../api/migrations/0005_part_versions.sql";
 import type { AppEnv } from "../../api/src/env";
 import { meRoutes } from "../../api/src/routes/me";
 import { publicRoutes } from "../../api/src/routes/public";
@@ -21,6 +22,9 @@ export const ME = "demo-me";
 const LS_KEY = "365notes-demo:v2";
 /** 日記だったころの保存。読むだけで、書きかえない */
 const OLD_KEY = "365notes-demo:v1";
+
+/** 前の文。場所を取るので、この端末にだけ、頁ごとに新しい10個まで残す */
+const VERSIONS_KEY = "365notes-demo:versions";
 
 type Row = Record<string, unknown>;
 /** 残しておく表（自分の分だけ） */
@@ -127,6 +131,12 @@ export function flush() {
   } catch {
     /* 端末に残せなくても続ける */
   }
+  try {
+    const kept = rows(db, `SELECT work_id, day, revision, content, char_count, saved_at FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY work_id, day ORDER BY revision DESC) AS n FROM part_versions) WHERE n <= 10`);
+    localStorage.setItem(VERSIONS_KEY, JSON.stringify(kept));
+  } catch {
+    /* 同上 */
+  }
   listeners.forEach((f) => f(s));
 }
 
@@ -139,6 +149,8 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 export function resetAll() {
   try {
     localStorage.removeItem(LS_KEY);
+    localStorage.removeItem(VERSIONS_KEY);
+    db.run("DELETE FROM part_versions");
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (k?.startsWith("365notes:")) localStorage.removeItem(k);
@@ -227,10 +239,16 @@ export async function boot() {
   db.exec(tombstones);
   db.exec(worksMigration);
   db.exec(typesetting);
+  db.exec(partVersions);
   seedOthers();
   seedMe();
   const local = loadLocal();
   if (local) restore(local);
+  try {
+    (JSON.parse(localStorage.getItem(VERSIONS_KEY) ?? "[]") as Row[]).forEach((r) => insert(db, "part_versions", r));
+  } catch {
+    /* なくても続ける */
+  }
 }
 
 const env = () => ({ DB: d1(db, scheduleSave), APP_ORIGIN: location.origin, BETTER_AUTH_SECRET: "" }) as unknown as AppEnv["Bindings"];

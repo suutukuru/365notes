@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/lib/session";
+import { SITE_NAME } from "@/lib/site";
 
 /** 上の見出し：屋号だけ。行き先は下のタブで */
 export function Masthead({ aside }: { aside?: React.ReactNode }) {
   return (
     <header className="masthead">
       <Link href="/" className="masthead__title">
-        <span className="seal">綴</span>三六五
+        <span className="seal">綴</span>
+        {SITE_NAME}
       </Link>
       {aside && <div className="masthead__aside">{aside}</div>}
     </header>

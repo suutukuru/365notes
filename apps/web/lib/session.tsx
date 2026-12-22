@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, ApiError, type Profile } from "./api";
 import { clearAllLocal } from "./draftStore";
+import { forgetAll, remember } from "./offline";
 import { sendLeftovers } from "./usePart";
 
 interface SessionState {
@@ -25,13 +26,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const me = await api<{ user: { id: string }; profile: Profile | null }>("GET", "/api/me");
       // 別のユーザーでログインし直した場合、前のユーザーの退避原稿を消す
       const last = localStorage.getItem("365notes:last-user");
-      if (last && last !== me.user.id) clearAllLocal(last);
+      if (last && last !== me.user.id) {
+        clearAllLocal(last);
+        await forgetAll();
+        await remember("GET", "/api/me", me);
+      }
       localStorage.setItem("365notes:last-user", me.user.id);
       setUserId(me.user.id);
       setProfile(me.profile);
       setStatus("authenticated");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
+        await forgetAll(); // ログインが切れた端末で、圏外なら読める、とならないように
         setUserId(null);
         setProfile(null);
         setStatus("anonymous");
@@ -42,8 +48,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await api("POST", "/api/auth/sign-out", {}).catch(() => {});
+    // 圏外では離れられない（サーバ側のログインが残ったままになるため）
+    await api("POST", "/api/auth/sign-out", {}).catch((e) => {
+      if (!(e instanceof ApiError)) throw e;
+    });
     clearAllLocal(userId ?? undefined);
+    await forgetAll();
     localStorage.removeItem("365notes:last-user");
     setUserId(null);
     setProfile(null);

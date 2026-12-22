@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Backup } from "@/components/Keep";
 import { Shell } from "@/components/Masthead";
 import { bookShowsBlank, setBookShowsBlank } from "@/components/MyBook";
 import { api, ApiError, browserTimeZone } from "@/lib/api";
@@ -13,6 +14,7 @@ import { sendLeftovers } from "@/lib/usePart";
 export default function MePage() {
   const { status, userId, profile, refresh, signOut } = useSession();
   const [unsent, setUnsent] = useState(0);
+  const [stuck, setStuck] = useState(false);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
 
@@ -74,6 +76,7 @@ export default function MePage() {
             </dd>
           </div>
         </dl>
+        {userId && <Backup userId={userId} />}
         <button
           className="text-btn"
           style={{ marginTop: "1.6rem" }}
@@ -83,12 +86,17 @@ export default function MePage() {
               const left = await sendLeftovers(userId);
               if (left > 0) return setUnsent(left);
             }
-            await signOut();
-            router.replace("/");
+            try {
+              await signOut();
+              router.replace("/");
+            } catch {
+              setStuck(true);
+            }
           }}
         >
           {unsent ? "それでも離れる（送れていない文は消えます）" : "この端末から離れる"}
         </button>
+        {stuck && <p className="error">いまはつながっていないので、離れられません。つながっているところで、もう一度押してください。</p>}
         {unsent > 0 && <p className="error">まだ保存できていない頁が{unsent}日ぶん、この端末に残っています。通信できるところで開き直すと保存されます。</p>}
       </main>
     </Shell>
@@ -151,7 +159,7 @@ function ProfileForm({ initial, onDone }: { initial: import("@/lib/api").Profile
             spellCheck={false}
             placeholder="yuki_no_hi"
           />
-          <span className="field__hint">あなたのページの住所になります（365notes/@{handle || "…"}）。あとから変えられません。</span>
+          <span className="field__hint">あなたのページの住所になります（/@{handle || "…"}）。あとから変えられません。</span>
         </label>
       )}
       <label className="field">

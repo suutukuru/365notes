@@ -21,6 +21,7 @@ import EditWorkPage from "../../web/app/w/[id]/edit/page";
 import WorkPage from "../../web/app/w/[id]/page";
 import NewWorkPage from "../../web/app/works/new/page";
 import WorksPage from "../../web/app/works/page";
+import { setSaver } from "../../web/lib/files";
 import { SessionProvider } from "../../web/lib/session";
 import { boot, flush, installFetch, loadLocal, onSaved, parseSaved, resetAll, restore, type Saved } from "./backend";
 import { match, usePath } from "./shim/router";
@@ -85,6 +86,22 @@ function App() {
   );
 }
 
+/** ファイルの渡し方：アーティファクトの中では、決まった窓口（downloads）を通す */
+async function connectDownloads() {
+  const claude = (window as unknown as { claude?: { use(n: string): Promise<any> } }).claude;
+  const downloads = await claude?.use?.("downloads");
+  if (!downloads) return;
+  setSaver(async (filename, data) => {
+    try {
+      await downloads.save({ filename, data });
+      return "saved";
+    } catch (e) {
+      console.warn("downloads", e);
+      return "failed";
+    }
+  });
+}
+
 /** アーティファクトの保存場所（使えるときだけ）。端末を変えても残るようにする */
 async function connectStore() {
   const claude = (window as unknown as { claude?: { use(n: string): Promise<any> } }).claude;
@@ -140,6 +157,7 @@ async function main() {
   installFetch();
   createRoot(root).render(<App />);
   void connectStore();
+  void connectDownloads();
 }
 
 void main();

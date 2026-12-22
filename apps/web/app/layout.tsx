@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Klee_One, Noto_Serif_JP, Shippori_Mincho, Zen_Kaku_Gothic_New, Zen_Old_Mincho } from "next/font/google";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { SessionProvider } from "@/lib/session";
+import { SITE_NAME, SITE_SHORT } from "@/lib/site";
 import "./globals.css";
 import "./book.css";
 
@@ -26,7 +28,10 @@ const oldmin = Zen_Old_Mincho({ weight: "400", variable: "--font-oldmin", displa
 const klee = Klee_One({ weight: "400", variable: "--font-klee", display: "swap", preload: false });
 
 export const metadata: Metadata = {
-  title: { default: "365notes", template: "%s ― 365notes" },
+  title: { default: SITE_NAME, template: `%s ― ${SITE_NAME}` },
+  applicationName: SITE_NAME,
+  appleWebApp: { capable: true, title: SITE_SHORT, statusBarStyle: "default" },
+  formatDetection: { telephone: false },
   description: "365日かけて、小説やエッセイを一冊書く。",
   robots: { index: false }, // 暫定：検索エンジンへの掲載は本人が選べるようにするまで控える
 };
@@ -43,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ja" className={`${mincho.variable} ${gothic.variable} ${noto.variable} ${oldmin.variable} ${klee.variable}`}>
       <body>
+        <ServiceWorker />
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>

@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Gate } from "@/components/Gate";
+import { ExportWork } from "@/components/Keep";
 import { Shell } from "@/components/Masthead";
 import { Load } from "@/components/OpenWork";
 import { WorkForm } from "@/components/WorkForm";
@@ -16,7 +17,7 @@ export default function EditWorkPage() {
   return (
     <Shell>
       <Gate>
-        {({ profile }) => (
+        {({ userId, profile }) => (
           <Load id={id}>
             {(work) => (
               <main className="page fade-in">
@@ -24,6 +25,7 @@ export default function EditWorkPage() {
                   <h1 className="greeting__date">表紙と設定</h1>
                 </section>
                 <WorkForm profile={profile} work={work} onDone={() => router.replace("/works")} />
+                <ExportWork userId={userId} work={work} />
                 <Settings work={work} />
               </main>
             )}

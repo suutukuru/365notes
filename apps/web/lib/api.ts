@@ -1,5 +1,9 @@
 import type { Direction, Visibility } from "./config";
+import { canKeep, markKept, recall, remember } from "./offline";
 import type { BlankLines, Rules } from "./typeset";
+
+/** 控えがあるとき、電波の悪いところで待つ上限 */
+const SLOW_MS = 5000;
 
 export class ApiError extends Error {
   constructor(
@@ -11,7 +15,37 @@ export class ApiError extends Error {
   }
 }
 
+/** API を呼ぶ。自分の作品を読むときに通信できなければ、この端末の控えから返す（isKept で見分けられる） */
 export async function api<T = any>(method: string, path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  if (method !== "GET" || !canKeep(path)) {
+    const data = await call<T>(method, path, body, init);
+    await remember(method, path, data);
+    return data;
+  }
+  const net = call<T>(method, path, body, init);
+  // 控えに頼るのは、つながらないときとサーバが倒れているときだけ（401・404 などは、そのまま伝える）
+  const down = (e: unknown) => !(e instanceof ApiError) || e.status >= 500;
+  const slow = new Promise<"slow">((r) => setTimeout(() => r("slow"), SLOW_MS));
+  try {
+    const first = await Promise.race([net, slow]);
+    if (first === "slow") {
+      const kept = await recall<T>(path);
+      if (kept !== undefined) {
+        net.catch(() => {});
+        return markKept(kept);
+      }
+    }
+    const data = await net;
+    await remember(method, path, data);
+    return data;
+  } catch (e) {
+    const kept = down(e) ? await recall<T>(path) : undefined;
+    if (kept !== undefined) return markKept(kept);
+    throw e;
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     method,
     credentials: "same-origin",

@@ -301,7 +301,7 @@ meRoutes.delete("/works/:id", async (c) => {
   const work = await ownWork(db, uid(c), c.req.param("id"));
   if (!work) return notFound(c);
   await db.batch([
-    ...["cheers", "part_tombstones", "parts"].map((t) => db.prepare(`DELETE FROM ${t} WHERE work_id = ?`).bind(work.id)),
+    ...["cheers", "part_versions", "part_tombstones", "parts"].map((t) => db.prepare(`DELETE FROM ${t} WHERE work_id = ?`).bind(work.id)),
     db.prepare(`DELETE FROM works WHERE id = ?`).bind(work.id),
   ]);
   return c.body(null, 204);
@@ -369,9 +369,139 @@ meRoutes.get("/works/:id/parts/:day", async (c) => {
   return c.json({ part: part && partView(part), prev: near?.prev ?? null, next: near?.next ?? null });
 });
 
+// ------------------------------------------------------------ 前の文
+
+/**
+ * 書き直す前の文を残す（自動保存のたびに残すと多すぎるので、次のどれかのときだけ）
+ * - 前に残してから、または最後に保存してから、しばらくたっている
+ * - 文が大きく減る（まちがって消したのかもしれない）
+ */
+function keepVersion(db: D1Database, workId: string, day: number, revision: number, next: { content: string; chars: number; now: string; always: boolean }) {
+  return db
+    .prepare(
+      `INSERT INTO part_versions (work_id, day, revision, content, char_count, saved_at)
+       SELECT p.work_id, p.day, p.revision, p.content, p.char_count, p.updated_at FROM parts p
+        WHERE p.work_id = ?1 AND p.day = ?2 AND p.revision = ?3 AND p.content <> '' AND p.content <> ?4
+          AND (?7 OR p.char_count - ?5 >= ${CONFIG.versionShrinkChars} OR ?5 * 2 < p.char_count
+               OR (julianday(?6) - julianday(p.updated_at)) * 1440 >= ${CONFIG.versionEveryMinutes}
+               OR COALESCE((SELECT (julianday(p.updated_at) - julianday(MAX(v.saved_at))) * 1440
+                              FROM part_versions v WHERE v.work_id = ?1 AND v.day = ?2), ${CONFIG.versionEveryMinutes}) >= ${CONFIG.versionEveryMinutes})
+       ON CONFLICT DO NOTHING`,
+    )
+    .bind(workId, day, revision, next.content, next.chars, next.now, Number(next.always));
+}
+const pruneVersions = (db: D1Database, workId: string, day: number) =>
+  db
+    .prepare(
+      `DELETE FROM part_versions WHERE work_id = ?1 AND day = ?2 AND revision NOT IN
+         (SELECT revision FROM part_versions WHERE work_id = ?1 AND day = ?2 ORDER BY revision DESC LIMIT ${CONFIG.maxVersionsPerPart})`,
+    )
+    .bind(workId, day);
+
+meRoutes.get("/works/:id/parts/:day/versions", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const { results } = await c.env.DB.prepare(
+    `SELECT revision, char_count, saved_at, substr(content, 1, 60) AS opening
+       FROM part_versions WHERE work_id = ? AND day = ? ORDER BY revision DESC`,
+  )
+    .bind(t.work.id, t.day)
+    .all();
+  return c.json({ versions: results });
+});
+
+meRoutes.get("/works/:id/parts/:day/versions/:revision", async (c) => {
+  const t = await target(c);
+  if (t.error) return t.error;
+  const v = await c.env.DB.prepare(`SELECT revision, content, char_count, saved_at FROM part_versions WHERE work_id = ? AND day = ? AND revision = ?`)
+    .bind(t.work.id, t.day, Number(c.req.param("revision")))
+    .first();
+  return v ? c.json({ version: v }) : notFound(c);
+});
+
+// ------------------------------------------------------------ 書き出しと復元
+
+/** 作品まるごと（書き出し・バックアップ・圏外で開くための控え） */
+meRoutes.get("/works/:id/export", async (c) => {
+  const work = await ownWork(c.env.DB, uid(c), c.req.param("id"));
+  if (!work) return notFound(c);
+  const { results } = await c.env.DB.prepare(
+    `SELECT day, content, char_count, revision, released_content, heading, updated_at FROM parts WHERE work_id = ? ORDER BY day`,
+  )
+    .bind(work.id)
+    .all<PartRow>();
+  return c.json({ work, parts: results.map(partView) });
+});
+
+/**
+ * バックアップから作品を戻す。いつも新しい作品として足し、いまある作品には触らない。
+ * 公開の状態は戻さない（知らないうちに公開されないように、非公開で始める）
+ */
+meRoutes.post("/works/restore", async (c) => {
+  const body = await readJson(c);
+  if (!body) return badRequest(c, "invalid_body");
+  const texts = workTexts(body);
+  if (typeof texts === "string") return badRequest(c, texts);
+  const { start_date: start, days, writing_direction: dir, heading, indent, blank_lines: blank } = body;
+  const latest = `${yearOf(localDate(new Date(), EARLIEST_TZ)) + 1}-01-01`;
+  if (typeof start !== "string" || !/^\d{4}-\d\d-\d\d$/.test(start) || start < "2020-01-01" || start > latest || new Date(`${start}T00:00:00Z`).toJSON()?.slice(0, 10) !== start)
+    return badRequest(c, "invalid_start_date");
+  if (days !== 365 && days !== 366) return badRequest(c, "invalid_days");
+  if (!isDirection(dir)) return badRequest(c, "invalid_direction");
+  if (!isHeading(heading)) return badRequest(c, "invalid_heading");
+  if (blank !== "literal" && blank !== "paragraph") return badRequest(c, "invalid_blank_lines");
+  const userId = uid(c);
+  const id = newId();
+  const now = new Date().toISOString();
+  const r = await c.env.DB.prepare(
+    `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, heading, indent, blank_lines, created_at, updated_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
+  )
+    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, heading, indent ? 1 : 0, blank, now, now, userId, CONFIG.maxWorksPerUser)
+    .run();
+  if (r.meta.changes === 0) return badRequest(c, "too_many_works");
+  return c.json({ work: await ownWork(c.env.DB, userId, id) }, 201);
+});
+
+/** 戻した作品に、日ごとの文を入れる（長い作品は何度かに分けて送る）。もう文のある日には触らない */
+meRoutes.post("/works/:id/restore", async (c) => {
+  const db = c.env.DB;
+  const work = await ownWork(db, uid(c), c.req.param("id"));
+  if (!work) return notFound(c);
+  const parts = (await readJson(c))?.parts;
+  if (!Array.isArray(parts) || !parts.length || parts.length > CONFIG.maxRestoreParts) return badRequest(c, "invalid_parts");
+  const now = new Date().toISOString();
+  const inserts: D1PreparedStatement[] = [];
+  for (const p of parts as Record<string, unknown>[]) {
+    const day = p?.day;
+    if (typeof day !== "number" || !Number.isInteger(day) || day < 1 || day > work.days) return badRequest(c, "invalid_day");
+    if (isFuture(work, day)) return badRequest(c, "future_day");
+    if (typeof p.content !== "string") return badRequest(c, "invalid_content");
+    if (p.content.length > CONFIG.maxEntryCodeUnits) return badRequest(c, "too_long");
+    const content = normalizeContent(p.content);
+    if (countChars(content) > CONFIG.maxEntryChars) return badRequest(c, "too_long");
+    const heading = p.heading ?? null;
+    if (heading !== null && !isHeading(heading)) return badRequest(c, "invalid_heading");
+    if (!content) continue;
+    inserts.push(
+      db
+        .prepare(
+          `INSERT INTO parts (work_id, day, content, char_count, revision, heading, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 1, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        )
+        .bind(work.id, day, content, countBody(content), heading, now, now),
+    );
+  }
+  if (inserts.length) await db.batch(inserts);
+  return c.json({ restored: inserts.length });
+});
+
+// ------------------------------------------------------------ 保存
+
 /**
  * 手元の文の保存（自動保存もここ）。読者に見える文は変わらない。
  * - base_revision = 0 は新規。既にあれば 409。それ以外は版が一致するときだけ更新する。
+ * - 書き直す前の文は、ときどき残しておく（keepVersion）。keep = true なら必ず残す。
  * - 空の文は、出してある日だけ受け付ける（出していない日を空にするのは DELETE）。
  */
 meRoutes.put("/works/:id/parts/:day", async (c) => {
@@ -408,14 +538,17 @@ meRoutes.put("/works/:id/parts/:day", async (c) => {
       .run();
     changed = r.meta.changes;
   } else {
-    const r = await db
-      .prepare(
-        `UPDATE parts SET content = ?, char_count = ?, revision = revision + 1, updated_at = ?
-          WHERE work_id = ? AND day = ? AND revision = ? AND (? <> '' OR released_content IS NOT NULL)`,
-      )
-      .bind(content, chars, now, work.id, day, baseRev, content)
-      .run();
-    changed = r.meta.changes;
+    const [, r] = await db.batch([
+      keepVersion(db, work.id, day, baseRev, { content, chars, now, always: body.keep === true }),
+      db
+        .prepare(
+          `UPDATE parts SET content = ?, char_count = ?, revision = revision + 1, updated_at = ?
+            WHERE work_id = ? AND day = ? AND revision = ? AND (? <> '' OR released_content IS NOT NULL)`,
+        )
+        .bind(content, chars, now, work.id, day, baseRev, content),
+      pruneVersions(db, work.id, day),
+    ]);
+    changed = r!.meta.changes;
   }
   if (changed === 0) {
     if (empty) {
@@ -441,7 +574,8 @@ meRoutes.delete("/works/:id/parts/:day", async (c) => {
   if (!isRevision(rev) || rev === 0) return badRequest(c, "invalid_revision");
   const db = c.env.DB;
   const where = `work_id = ? AND day = ? AND revision = ? AND released_content IS NULL`;
-  const [, r] = await db.batch([
+  const [, , r] = await db.batch([
+    keepVersion(db, t.work.id, t.day, rev, { content: "", chars: 0, now: new Date().toISOString(), always: true }),
     buryPart(db, where).bind(t.work.id, t.day, rev),
     db.prepare(`DELETE FROM parts WHERE ${where}`).bind(t.work.id, t.day, rev),
   ]);

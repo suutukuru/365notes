@@ -562,7 +562,7 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 3.4rem;
+  min-width: 3.1rem;
   min-height: 2.75rem;
   padding: 3px 6px;
   border-radius: 8px;
@@ -724,6 +724,13 @@ textarea.ed__text {
   }
   .ed__tools i {
     margin-inline: 2px;
+  }
+  .ed__tools :is([data-tool="戻す"], [data-tool="進む"]) span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .ed__tools :is([data-tool="戻す"], [data-tool="進む"]) {
+    min-width: 2.4rem;
   }
   .ed__where {
     display: none;
@@ -924,4 +931,66 @@ body:has(.is-editing[data-paper="night"]) {
   margin: 0;
   text-align: justify;
   line-break: strict;
+}
+
+/* 前の文 */
+.sheet--versions {
+  display: flex;
+  flex-direction: column;
+  max-height: 80dvh;
+  padding-top: 0.6rem;
+}
+.sheet--versions .sheet__scroll {
+  flex: 1;
+  min-height: 0;
+}
+.versions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.versions button {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-size: 14px;
+}
+.versions button > span {
+  display: flex;
+  justify-content: space-between;
+}
+.versions small {
+  color: var(--ink-soft);
+}
+.versions button > .versions__opening {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.versions__when {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.versions__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  font-size: 15px;
+}
+.versions__foot {
+  display: block;
+  margin-top: 0.8rem;
+}
+.versions__foot p {
+  margin: 0.5rem 0 0;
+  text-align: center;
+}
+.sheet--versions :is(.sheet__bar, .sheet__scroll) {
+  padding-inline: 0;
 }

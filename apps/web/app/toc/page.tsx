@@ -120,6 +120,9 @@ function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
           <CalendarLegend />
         </>
       )}
+      <Link href={`/w/${work.id}/edit`} className="text-btn" style={{ marginTop: "1.4rem" }}>
+        表紙と設定・書き出し ›
+      </Link>
     </main>
   );
 }

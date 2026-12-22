@@ -5,6 +5,7 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayou
 import { TextHistory } from "@/lib/history";
 import { countBody, countParagraphs, findAll, indentParagraphs, insertPageBreak, nearest, tidyPaste, type Edit } from "@/lib/typeset";
 import { useView, writeFontCss } from "@/lib/view";
+import { VersionSheet, type Version } from "./Versions";
 
 /** キーボードの高さの見込み（変換候補の段まで） */
 const KEYBOARD = 336;
@@ -24,6 +25,7 @@ const ICONS = {
   redo: "m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
   find: "m21 21-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   indent: "m3 8 4 4-4 4M21 12H11M21 6H11M21 18H11",
+  versions: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2",
   pageBreak: "M3 12h18M8 8l4-4 4 4M16 16l-4 4-4-4",
 };
 
@@ -40,7 +42,10 @@ export const Editor = forwardRef<
     /** いちばん新しい文と、それが外から入れかえられた回数 */
     currentText: () => string;
     epoch: number;
-    onChange: (text: string) => void;
+    /** keep：書き直す前の文を、必ず「前の文」に残す */
+    onChange: (text: string, keep?: boolean) => void;
+    listVersions: () => Promise<Version[] | undefined>;
+    readVersion: (revision: number) => Promise<string | undefined>;
     /** その日の日付。「日付を入れて書きはじめる」のとき、白紙の一行目に入れる */
     dateLine: string;
     placeholder: string;
@@ -52,12 +57,13 @@ export const Editor = forwardRef<
     /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
     onRead: (offset: number) => void;
   }
->(function Editor({ value, currentText, epoch, onChange, dateLine, placeholder, label, readOnly, status, banner, onRead }, ref) {
+>(function Editor({ value, currentText, epoch, onChange, listVersions, readVersion, dateLine, placeholder, label, readOnly, status, banner, onRead }, ref) {
   const view = useView();
   const rootRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const [note, setNote] = useState("");
+  const [versions, setVersions] = useState(false);
   const historyRef = useRef<TextHistory | null>(null);
   historyRef.current ??= new TextHistory({ text: value, start: value.length, end: value.length });
   const history = historyRef.current;
@@ -128,23 +134,23 @@ export const Editor = forwardRef<
 
   /** 道具などで文を書き換える。普通に打つときは通らない */
   const write = useCallback(
-    (text: string, start: number, end: number) => {
+    (text: string, start: number, end: number, keep?: boolean) => {
       const ta = taRef.current!;
       ta.value = text;
       ta.setSelectionRange(start, end);
       reveal(ta, end);
       if (finding.current) setBody(text);
       syncButtons();
-      onChange(text);
+      onChange(text, keep);
     },
     [onChange, syncButtons],
   );
-  const apply = (e: Edit) => {
+  const apply = (e: Edit, keep?: boolean) => {
     const ta = taRef.current!;
     if (readOnly || e.text === ta.value) return;
     history.updateSelection(ta.selectionStart, ta.selectionEnd);
     history.push(e, "edit");
-    write(e.text, e.start, e.end);
+    write(e.text, e.start, e.end, keep);
   };
 
   /** 貼り付け：メモなどの文を整えて入れる。「戻す」を一度押せば、貼り付けたままの文になる */
@@ -373,6 +379,7 @@ export const Editor = forwardRef<
     null,
     { label: "字下げ", icon: ICONS.indent, run: alignIndent },
     { label: "改ページ", icon: ICONS.pageBreak, run: tool((t, _a, b) => insertPageBreak(t, b)) },
+    { label: "前の文", icon: ICONS.versions, run: () => (taRef.current?.blur(), setVersions(true)) },
   ];
   // 押してもキーボードが閉じないように、フォーカスを移さない
   const keepFocus = (e: React.SyntheticEvent) => {
@@ -399,9 +406,9 @@ export const Editor = forwardRef<
       <div className="ed__tools" role="toolbar" aria-label="書くときの道具" onPointerDown={keepFocus} onMouseDown={keepFocus}>
         {tools.map((t, i) =>
           t ? (
-            <button key={t.label} type="button" disabled={readOnly || t.off} aria-pressed={t.on} onClick={t.run}>
+            <button key={t.label} type="button" data-tool={t.label} disabled={readOnly || t.off} aria-pressed={t.on} onClick={t.run}>
               <Icon d={t.icon} />
-              {t.label}
+              <span>{t.label}</span>
             </button>
           ) : (
             <i key={i} />
@@ -479,6 +486,18 @@ export const Editor = forwardRef<
           aria-label={label}
         />
       </div>
+      {versions && (
+        <VersionSheet
+          list={listVersions}
+          read={readVersion}
+          onClose={() => setVersions(false)}
+          onPick={(text) => {
+            setVersions(false);
+            apply({ text, start: text.length, end: text.length }, true);
+            setNote("前の文に戻しました");
+          }}
+        />
+      )}
     </div>
   );
 });

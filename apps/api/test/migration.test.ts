@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 it("日記のデータを作品へ引き継ぐ（文章を一つも落とさず、公開していないものを公開しない）", async () => {
   const db = env.DB;
-  for (const t of ["cheers", "part_tombstones", "parts", "works", "legacy_drafts", "profiles", "session", "account", "verification", "user", "d1_migrations"])
+  for (const t of ["cheers", "part_versions", "part_tombstones", "parts", "works", "legacy_drafts", "profiles", "session", "account", "verification", "user", "d1_migrations"])
     await db.exec(`DROP TABLE IF EXISTS "${t}"`);
   const split = env.TEST_MIGRATIONS.findIndex((m) => m.name.startsWith("0003"));
   await applyD1Migrations(db, env.TEST_MIGRATIONS.slice(0, split));

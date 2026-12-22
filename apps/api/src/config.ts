@@ -11,6 +11,12 @@ export const CONFIG = {
   maxSynopsisChars: 400,
   /** 1人が作れる作品の数（悪用への安全弁） */
   maxWorksPerUser: 50,
+  /** 前の文：何分おきに残すか・何字減ったらすぐ残すか・一日の頁ごとにいくつまで残すか */
+  versionEveryMinutes: 10,
+  versionShrinkChars: 50,
+  maxVersionsPerPart: 50,
+  /** 復元で一度に送れる日数 */
+  maxRestoreParts: 60,
   /** みんなの本棚：1回に返す件数 */
   shelfLimit: 30,
   /** 目次に出す書き出しの文字数 */
