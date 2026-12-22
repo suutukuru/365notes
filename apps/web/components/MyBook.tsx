@@ -19,7 +19,7 @@ import { Choice, WritePanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPane
 /**
  * 書いている作品。開くと、まず今日の分を書く画面（Editor）。右上の「書く｜読む」で本の姿と行き来する。
  * 本は一日が一頁（長い日は数頁）で、頁をめくると前の日・次の日へ。
- * 読者に見せるのは、頁の足もとの「この日を出す」を押したときだけ。
+ * 読者に見せるのは、頁の足もとの「この日を公開する」を押したときだけ。
  *
  * 本の向きは、見え方の設定が先、なければ作品の決まり。縦書きの本は右から左へめくる。
  * 白紙の日を並べるかどうかは、この端末の設定（bookShowsBlank）。
@@ -116,7 +116,6 @@ export function MyBook({
   /** 真ん中をさわると、まわりの帯を隠して本だけにする */
   const [quiet, setQuiet] = useState(false);
   const { paper } = useView();
-  const date = addDays(work.start_date, day - 1);
 
   // まだ始まっていない作品（来年の1月1日からなど）
   if (rawToday < 1) {
@@ -145,9 +144,7 @@ export function MyBook({
           <Link href="/works" className="book__side">
             ‹ 作品
           </Link>
-          <Link href="/toc" className="book__date">
-            {monthDay(date)}（{weekday(date)}）{day === rawToday && <em>今日</em>}
-          </Link>
+          <span />
           <span className="book__end">
             <button type="button" className="book__aa" aria-label="見え方・頁・書き方の設定" onClick={() => setSettings(true)}>
               あ
@@ -293,7 +290,7 @@ function DayLeaf({
       if ((!released || changed) && !empty && !(await leaf.setReleased(true))) return;
       if (work.visibility === "private") await change({ visibility: "public" });
     }, "作品を公開できませんでした。もう一度お試しください");
-  const withdraw = () => run(async () => void (await leaf.setReleased(false)), "ひっこめられませんでした");
+  const withdraw = () => run(async () => void (await leaf.setReleased(false)), "公開をやめられませんでした");
   const setRule = (body: Record<string, unknown>) => void run(() => change(body), "設定を変えられませんでした");
 
   const canMove = (d: 1 | -1) => (d > 0 ? spot.page < spot.pages - 1 : spot.page > 0) || canGo(d, leaf.neighbors);
@@ -315,13 +312,18 @@ function DayLeaf({
           currentText={leaf.currentText}
           epoch={leaf.epoch}
           onChange={leaf.onInput}
-          title={`第${day}日　${monthDay(date)}（${weekday(date)}）`}
+          dateLine={`${monthDay(date)}（${weekday(date)}）`}
           placeholder={day === 1 ? "書き出しを。" : "続きを。"}
           label={`${label}の文章`}
           readOnly={leaf.conflict !== null}
           status={leaf.notice ?? STATUS_LABEL[leaf.status]}
           onRead={finish}
-          elsewhere={toToday && { text: `第${day}日を書いています`, ...toToday }}
+          // 公開中の日を直しているときは、直しても読む人に見えないことを断っておく
+          banner={
+            live || toToday
+              ? { text: `${toToday ? `第${day}日` : "この日"}${live ? "は公開中。直しは、まだ自分にだけ見えます" : "を書いています"}`, action: toToday }
+              : null
+          }
         />
         {leaf.conflict && <ConflictSheet leaf={leaf} />}
       </>
@@ -363,9 +365,9 @@ function DayLeaf({
         {arrow(vertical ? 1 : -1)}
         <div className="leaf__mid">
           {leaf.loaded && (released || !empty) ? (
-            <button type="button" className={`visibility ${live && !changed ? "is-public" : ""}`} onClick={() => setAsking(true)}>
+            <button type="button" className={`visibility ${live ? "is-public" : ""}`} onClick={() => setAsking(true)}>
               <span className="visibility__dot" aria-hidden />
-              {!released ? "この日を出す" : changed && !empty ? "直しを出す" : live ? "公開中" : "作品は非公開"}
+              {!released ? "この日を公開する" : !live ? "作品は非公開" : changed && !empty ? "公開中・直しは自分だけ" : "公開中"}
             </button>
           ) : (
             <span className="leaf__count">
@@ -439,39 +441,49 @@ function DayLeaf({
         <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title" onClick={() => setAsking(false)}>
           <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
             <h2 id="release-title" className="sheet__title">
-              {released && empty ? `${label}をひっこめますか` : !released
-                ? `${label}を出しますか`
-                : changed && !empty
-                  ? "書き直した文を出しますか"
-                  : live
-                    ? `${label}は公開中です`
-                    : "この作品は非公開です"}
+              {released && empty
+                ? `${label}の公開をやめますか`
+                : !released
+                  ? `${label}を公開しますか`
+                  : !live
+                    ? "この作品は非公開です"
+                    : changed
+                      ? "直す前の文が公開中です"
+                      : `${label}は公開中です`}
             </h2>
             <p className="muted small">
               {released && empty
-                ? "手元の頁は空ですが、前に出した文が残っています。読めないようにするには、ひっこめてください。"
+                ? "手元の頁は空ですが、前に公開した文が残っています。読めないようにするには、公開をやめてください。"
                 : work.visibility === "private"
-                ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、出した日だけが読まれます。`
-                : !released
-                  ? "ほかの人が読めるようになります。あとからひっこめることもできます。"
-                  : changed
-                    ? "いま読まれているのは、前に出したときの文です。"
-                    : "書き直しても、もう一度出すまで読む人には見えません。"}
+                  ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した日だけが読まれます。`
+                  : !released
+                    ? "ほかの人が読めるようになります。あとからやめることもできます。"
+                    : changed
+                      ? "直した文は保存してありますが、まだ自分にしか見えません。読む人にも見せるときだけ、入れかえてください。"
+                      : "書き直しても、読む人に見えている文は変わりません。"}
             </p>
             <div className="sheet__actions">
+              {/* 直している途中でうっかり公開しないよう、直した日は「このままにする」のほうを目立たせる */}
+              {live && changed && !empty && (
+                <button type="button" className="btn btn--primary" onClick={() => setAsking(false)}>
+                  このままにする
+                </button>
+              )}
               {(!live || changed) && !empty && (
-                <button type="button" className="btn btn--primary" disabled={busy} onClick={releaseNow}>
-                  {work.visibility === "private" ? (released && !changed ? "作品を公開する" : "作品を公開して出す") : "出す"}
+                <button type="button" className={`btn ${live ? "btn--ghost" : "btn--primary"}`} disabled={busy} onClick={releaseNow}>
+                  {live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : "作品とこの日を公開する") : "公開する"}
                 </button>
               )}
               {released && (
                 <button type="button" className="btn btn--ghost" disabled={busy} onClick={withdraw}>
-                  ひっこめる
+                  この日の公開をやめる
                 </button>
               )}
-              <button type="button" className="btn btn--ghost" onClick={() => setAsking(false)}>
-                やめる
-              </button>
+              {!(live && changed && !empty) && (
+                <button type="button" className="btn btn--ghost" onClick={() => setAsking(false)}>
+                  閉じる
+                </button>
+              )}
             </div>
           </div>
         </div>

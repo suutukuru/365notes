@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { daysInMonth, iso, WEEK_LABELS } from "@/lib/dates";
 
 export type DayMark = "released" | "changed" | "written";
-const MARK_LABEL: Record<DayMark, string> = { released: "（出した）", changed: "（出したあと直している）", written: "（書いた）" };
+const MARK_LABEL: Record<DayMark, string> = { released: "（公開した）", changed: "（公開したあと直している）", written: "（書いた）" };
 
 /** 月ごとの暦（書き手本人用）。書いた日＝淡い墨の丸 / 出した日＝朱の丸。日をさわるとその頁へ */
 export function Calendar({
@@ -114,7 +114,7 @@ export function CalendarLegend() {
     <div className="cal__legend">
       <span>
         <i style={{ background: "var(--shu)" }} />
-        出した
+        公開した
       </span>
       <span>
         <i style={{ background: "var(--paper-deep)", boxShadow: "inset 0 0 0 1px var(--rule-strong)" }} />

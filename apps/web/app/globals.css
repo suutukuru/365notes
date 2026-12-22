@@ -479,6 +479,7 @@ textarea.field__input {
   display: flex;
   gap: 0.7rem;
   margin-top: 1.3rem;
+  flex-wrap: wrap;
 }
 .sheet__excerpt {
   margin: 0 0 0.6rem;

@@ -135,6 +135,7 @@ export function WritePanel() {
         onPick={(writeFont) => setView({ writeFont })}
         hint="書く画面だけの書体です。入力が遅れないよう、端末に入っているものを使います"
       />
+      <Toggle label="日付を入れて書きはじめる" value={v.autoDate} onPick={(autoDate) => setView({ autoDate })} hint="白紙の日を開くと、一行目に「12月22日（火）」のように入っています。ふつうの文なので、消したり直したりできます" />
       <Toggle label="字下げを続ける" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行頭に全角の空白を入れて書いているとき、改行した次の行にも入れます" />
     </>
   );

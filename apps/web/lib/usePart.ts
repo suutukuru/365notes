@@ -411,8 +411,8 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
           if (e instanceof ApiError && e.status === 409) {
             // 別の端末で書き直されていた：最新の文を見せて、出すかどうかを選び直してもらう
             reconcile((e.body as { part: OwnPart | null }).part, v.dirty ? { text: v.text, baseRevision: v.baseRevision } : null);
-            setNotice("別の端末で書き直されていました。確かめてから、もう一度出してください");
-          } else setNotice(released ? "出せませんでした" : "ひっこめられませんでした");
+            setNotice("別の端末で書き直されていました。確かめてから、もう一度公開してください");
+          } else setNotice(released ? "公開できませんでした" : "公開をやめられませんでした");
           return false;
         }
       });

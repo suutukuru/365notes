@@ -41,18 +41,18 @@ export const Editor = forwardRef<
     currentText: () => string;
     epoch: number;
     onChange: (text: string) => void;
-    /** 第N日と日付 */
-    title: string;
+    /** その日の日付。「日付を入れて書きはじめる」のとき、白紙の一行目に入れる */
+    dateLine: string;
     placeholder: string;
     label: string;
     readOnly: boolean;
     status: string;
-    /** 今日でない日を書いているとき：その断りと、今日へ戻るボタン */
-    elsewhere: { text: string; label: string; run: () => void } | null;
+    /** 道具の下に出す断り（今日でない日・公開中の日）と、今日へ戻るボタン */
+    banner: { text: string; action: { label: string; run: () => void } | null } | null;
     /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
     onRead: (offset: number) => void;
   }
->(function Editor({ value, currentText, epoch, onChange, title, placeholder, label, readOnly, status, elsewhere, onRead }, ref) {
+>(function Editor({ value, currentText, epoch, onChange, dateLine, placeholder, label, readOnly, status, banner, onRead }, ref) {
   const view = useView();
   const rootRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -88,19 +88,12 @@ export const Editor = forwardRef<
       const ta = taRef.current;
       if (!ta) return;
       ta.focus({ preventScroll: true });
-      ta.setSelectionRange(offset, offset);
-      reveal(ta, offset, 0.3);
+      // 白紙に日付を入れてあれば、その次の行から
+      const at = value ? offset : ta.value.length;
+      ta.setSelectionRange(at, at);
+      reveal(ta, at, 0.3);
     },
   }));
-
-  // 続きから書けるように、文の終わりを出しておく。
-  // 指で使う端末では、さわるまでキーボードを出せないので、カーソルを置くだけにする
-  useLayoutEffect(() => {
-    const ta = taRef.current!;
-    ta.setSelectionRange(ta.value.length, ta.value.length);
-    ta.scrollTop = ta.scrollHeight;
-    if (!window.matchMedia("(pointer: coarse)").matches) ta.focus({ preventScroll: true });
-  }, []);
 
   // 外から文が書き換わったとき（別の端末の文を取り込んだときなど）だけ、入力欄と履歴を入れかえる
   useLayoutEffect(() => {
@@ -112,6 +105,21 @@ export const Editor = forwardRef<
     syncButtons();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [epoch]);
+
+  // 続きから書けるように、文の終わりを出しておく。
+  // 指で使う端末では、さわるまでキーボードを出せないので、カーソルを置くだけにする
+  useLayoutEffect(() => {
+    const ta = taRef.current!;
+    // 日付は入力欄に置くだけで、保存はしない（何か打ってはじめて、その日を書いたことになる）
+    if (!ta.value && view.autoDate && !readOnly) {
+      ta.value = `${dateLine}\n`;
+      history.reset({ text: ta.value, start: ta.value.length, end: ta.value.length });
+    }
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.scrollTop = ta.scrollHeight;
+    if (!window.matchMedia("(pointer: coarse)").matches) ta.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** 戻す・進むが押せるかどうかが変わったときだけ描き直す */
   const [steps, setSteps] = useState("");
@@ -344,16 +352,13 @@ export const Editor = forwardRef<
         <Link href="/works" className="book__side">
           ‹ 作品
         </Link>
-        <span className="ed__title">
-          {title}
-          <small aria-live="polite" className={note ? "is-note" : undefined}>
-            {note || (
-              <>
-                <Count text={value} />
-                {status && `・${status}`}
-              </>
-            )}
-          </small>
+        <span className={`ed__info ${note ? "is-note" : ""}`} aria-live="polite">
+          {note || (
+            <>
+              <Count text={value} />
+              {status && `・${status}`}
+            </>
+          )}
         </span>
         <ModeSwitch mode="write" onPick={() => onRead(spotOf(taRef.current!))} />
       </header>
@@ -369,12 +374,14 @@ export const Editor = forwardRef<
           ),
         )}
       </div>
-      {elsewhere && (
+      {banner && (
         <p className="ed__where">
-          {elsewhere.text}
-          <button type="button" onClick={elsewhere.run}>
-            {elsewhere.label}
-          </button>
+          {banner.text}
+          {banner.action && (
+            <button type="button" onClick={banner.action.run}>
+              {banner.action.label}
+            </button>
+          )}
         </p>
       )}
       {findOpen && (

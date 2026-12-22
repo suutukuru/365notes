@@ -68,7 +68,7 @@ function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
       <section className="greeting">
         <h1 className="greeting__date">{workTitle(work)}</h1>
         <p className="greeting__sub">
-          {work.written}日書いた・{work.released}日出した
+          {work.written}日書いた・{work.released}日公開
           {work.cheers > 0 && `・${work.cheers}人が続きを楽しみにしています`}
         </p>
       </section>
@@ -101,7 +101,7 @@ function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
           <Toc
             parts={parts}
             hrefFor={(d) => `/w/${work.id}/${d}`}
-            mark={(p) => <span className={`toc__mark is-${p.state}`}>{p.state === "released" ? "出した" : p.state === "changed" ? "直しあり" : ""}</span>}
+            mark={(p) => <span className={`toc__mark is-${p.state}`}>{p.state === "released" ? "公開" : p.state === "changed" ? "公開・直しあり" : ""}</span>}
           />
         ) : (
           <p className="empty-note">書いた日が、ここに並びます</p>

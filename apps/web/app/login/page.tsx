@@ -79,7 +79,7 @@ export default function LoginPage() {
           </button>
         </p>
         <p className="faint small" style={{ marginTop: "1.6rem", lineHeight: 2, textAlign: "center" }}>
-          実名は必要ありません。書いた文章は、自分で出すまであなただけのものです。
+          実名は必要ありません。書いた文章は、自分で公開するまであなただけのものです。
         </p>
       </main>
     </Shell>

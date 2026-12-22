@@ -47,6 +47,8 @@ export interface ViewSettings {
   writeFont: "gothic" | "mincho";
   /** 字下げした行で改行したら、次の行も字下げする */
   autoIndent: boolean;
+  /** 白紙の日を書きはじめるとき、一行目に日付を入れておく */
+  autoDate: boolean;
 }
 
 const DEFAULTS: ViewSettings = {
@@ -63,6 +65,7 @@ const DEFAULTS: ViewSettings = {
   writeSize: 16,
   writeFont: "gothic",
   autoIndent: true,
+  autoDate: false,
 };
 
 const KEY = "365notes:view";
