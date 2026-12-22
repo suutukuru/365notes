@@ -118,7 +118,7 @@ button {
 }
 .masthead__title {
   font-family: var(--font-body);
-  font-size: 14.5px;
+  font-size: clamp(11.5px, 3.7vw, 14.5px);
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -136,9 +136,66 @@ button {
   vertical-align: 2px;
   letter-spacing: 0;
 }
-.masthead__aside {
-  font-size: 13px;
-  color: var(--ink-soft);
+.menu-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.7rem;
+}
+.menu-btn svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(43, 39, 34, 0.18);
+}
+.menu {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(17.5rem, 82vw);
+  padding: calc(0.9rem + env(safe-area-inset-top)) 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--paper-sheet);
+  border-left: 1px solid var(--rule);
+  animation: menuIn 0.22s var(--ease) backwards;
+}
+@keyframes menuIn {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+}
+.menu > .menu-btn {
+  margin-left: auto;
+}
+.menu ul {
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+}
+.menu ul + ul {
+  border-top: 1px solid var(--rule);
+}
+.menu a {
+  display: block;
+  padding: 0.75rem 0;
+  font-size: 15px;
+}
+.menu a[aria-current="page"] {
+  color: var(--shu-ink);
 }
 
 .tabbar {
@@ -1259,4 +1316,87 @@ a.cal__cell:active {
   .stamp {
     animation: none;
   }
+}
+
+/* 読みもののページ（このサイトについて・規約など） */
+.doc {
+  font-size: 14.5px;
+  line-height: 1.95;
+}
+.doc h2 {
+  margin: 2.2rem 0 0.6rem;
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.doc h3,
+.doc dt {
+  margin: 1.1rem 0 0.1rem;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.doc p {
+  margin: 0 0 0.9rem;
+}
+.doc :is(ul, ol) {
+  margin: 0 0 0.9rem;
+  padding-left: 1.5em;
+}
+.doc ul {
+  list-style: disc;
+}
+.doc ol {
+  list-style: decimal;
+}
+.doc li + li {
+  margin-top: 0.35rem;
+}
+.doc dl,
+.doc dd {
+  margin: 0;
+}
+.doc dd {
+  color: var(--ink-soft);
+}
+.doc a {
+  color: var(--shu-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.doc table {
+  width: 100%;
+  margin-bottom: 1rem;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+.doc :is(th, td) {
+  padding: 0.6rem 0.6rem 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.doc th {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.doc td:first-child {
+  width: 38%;
+}
+.doc code {
+  font-family: inherit;
+  color: var(--shu-ink);
+}
+.doc__draft {
+  padding: 0.8rem 1rem;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.inline-link {
+  color: var(--shu-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

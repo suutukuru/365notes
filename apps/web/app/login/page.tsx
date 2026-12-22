@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Shell } from "@/components/Masthead";
@@ -78,6 +79,11 @@ export default function LoginPage() {
             {mode === "in" ? "はじめての方はこちら ›" : "すでに本をお持ちの方 ›"}
           </button>
         </p>
+        {mode === "up" && (
+          <p className="small" style={{ marginTop: "1rem", textAlign: "center" }}>
+            登録する前に、<Link href="/terms" className="inline-link">利用規約</Link>と<Link href="/privacy" className="inline-link">プライバシーポリシー</Link>をお読みください。
+          </p>
+        )}
         <p className="faint small" style={{ marginTop: "1.6rem", lineHeight: 2, textAlign: "center" }}>
           実名は必要ありません。書いた文章は、自分で公開するまであなただけのものです。
         </p>

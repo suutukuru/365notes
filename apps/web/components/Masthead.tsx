@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/lib/session";
 import { SITE_NAME } from "@/lib/site";
+import { Menu } from "./Menu";
 
-/** 上の見出し：屋号だけ。行き先は下のタブで */
-export function Masthead({ aside }: { aside?: React.ReactNode }) {
+/** 上の見出し：屋号と、サイトの案内のメニュー。ふだんの行き先は下のタブで */
+export function Masthead() {
   const { status, profile } = useSession();
   return (
     <header className="masthead">
@@ -14,7 +15,7 @@ export function Masthead({ aside }: { aside?: React.ReactNode }) {
         <span className="seal">綴</span>
         {SITE_NAME}
       </Link>
-      {aside && <div className="masthead__aside">{aside}</div>}
+      <Menu />
     </header>
   );
 }
@@ -80,10 +81,10 @@ export function TabBar() {
 }
 
 /** 通常画面の枠：見出し＋本文＋タブ */
-export function Shell({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Masthead aside={aside} />
+      <Masthead />
       {children}
       <TabBar />
     </>

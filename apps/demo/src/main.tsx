@@ -7,6 +7,11 @@ import "../../web/app/book.css";
 import "./demo.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import AboutPage from "../../web/app/about/page";
+import HelpPage from "../../web/app/help/page";
+import TermsPage from "../../web/app/terms/page";
+import PrivacyPage from "../../web/app/privacy/page";
+import ContactPage from "../../web/app/contact/page";
 import DiscoverPage from "../../web/app/discover/page";
 import LoginPage from "../../web/app/login/page";
 import MePage from "../../web/app/me/page";
@@ -41,6 +46,11 @@ const PAGES: Record<string, () => React.ReactNode> = {
   readWork: ReadWorkPage,
   readDay: ReadDayPage,
   user: UserPage,
+  about: AboutPage,
+  help: HelpPage,
+  terms: TermsPage,
+  privacy: PrivacyPage,
+  contact: ContactPage,
 };
 
 let bump: () => void = () => {};
