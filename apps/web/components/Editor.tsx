@@ -230,14 +230,10 @@ export const Editor = forwardRef<
   const tools: { label: string; aria?: string; run: () => void; off?: boolean }[] = [
     { label: "↶", aria: "戻す", run: () => step("undo"), off: !history.canUndo },
     { label: "↷", aria: "進む", run: () => step("redo"), off: !history.canRedo },
-    { label: "「」", aria: "かぎ括弧", run: tool((t, a, b) => wrap(t, a, b, "「", "」", 1)) },
+    { label: "改ページ", run: tool((t, _a, b) => insertPageBreak(t, b)) },
+    { label: "字下げ", run: alignIndent },
     // 選んでいれば《》の中（読み）へ、選んでいなければ親文字から書く
     { label: "ルビ", run: tool((t, a, b) => wrap(t, a, b, "｜", "《》", 1)) },
-    { label: "傍点", run: tool((t, a, b) => wrap(t, a, b, "《《", "》》", 2)) },
-    { label: "……", aria: "三点リーダー", run: tool((t, _a, b) => wrap(t, b, b, "……", "")) },
-    { label: "――", aria: "ダッシュ", run: tool((t, _a, b) => wrap(t, b, b, "――", "")) },
-    { label: "字下げ", run: alignIndent },
-    { label: "改ページ", run: tool((t, _a, b) => insertPageBreak(t, b)) },
     { label: vertical ? "横書きに" : "縦書きに", run: turnPaper },
     { label: "設定", run: () => setSettings(true) },
   ];

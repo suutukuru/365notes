@@ -150,7 +150,7 @@ export function PadPanel() {
         hint="入力が遅れないよう、端末に入っている書体を使います"
       />
       <Toggle label="字下げを続ける" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行頭に全角の空白を入れて書いているとき、改行した次の行にも入れます" />
-      <Toggle label="書くときの道具" value={v.tools} onPick={(tools) => setView({ tools })} hint="戻す・ルビ・傍点・字下げ・改ページなど" words={[["on", "出す"], ["off", "しまう"]]} />
+      <Toggle label="書くときの道具" value={v.tools} onPick={(tools) => setView({ tools })} hint="戻す・改ページ・字下げ・ルビなど" words={[["on", "出す"], ["off", "しまう"]]} />
     </>
   );
 }
