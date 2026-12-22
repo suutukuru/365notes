@@ -5,9 +5,12 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:cf": "opennextjs-cloudflare build && opennextjs-cloudflare populateCache local",
+    "deploy": "npm run build:cf && wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "@simplewebauthn/browser": "^13.3.0",
     "next": "^16.5.3",
     "react": "^19.3.1",

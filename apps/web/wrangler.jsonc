@@ -1,0 +1,21 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // 本番：画面と API を一つの Worker で動かす（apps/api/wrangler.jsonc は手元の開発とテスト用）
+  "name": "365notes",
+  "main": "worker.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // 正式な住所が決まったら "vars": { "APP_ORIGIN": "https://…" } を入れる
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "ratelimits": [{ "name": "LIMIT_AUTH", "namespace_id": "3651", "simple": { "limit": 20, "period": 60 } }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "365notes",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../api/migrations"
+    }
+  ]
+}

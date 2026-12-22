@@ -18,6 +18,7 @@ await esbuild.build({
   loader: { ".sql": "text", ".wasm": "binary" },
   alias: {
     "next/link": here("src/shim/link.tsx"),
+    "@/lib/browser": here("src/shim/browser.ts"),
     "@/lib/keys": here("src/shim/keys.ts"),
     "next/navigation": here("src/shim/navigation.ts"),
   },

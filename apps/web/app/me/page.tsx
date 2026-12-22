@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Backup } from "@/components/Keep";
+import { Install } from "@/components/Install";
 import { Keys } from "@/components/Keys";
 import { Shell } from "@/components/Masthead";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -115,6 +116,7 @@ export default function MePage() {
           </div>
         </dl>
         {!guest && <Keys />}
+        <Install />
         {userId && <Backup userId={userId} />}
         {admin && (
           <Link href="/admin" className="btn btn--ghost btn--block" style={{ marginTop: "1.4rem" }}>

@@ -54,7 +54,7 @@
 
 * **API を Next.js から分離**：公開/非公開の認可ロジックを 1 か所（Worker）に閉じ込め、テストを Workers 実ランタイム（`@cloudflare/vitest-pool-workers`）で行うため。フロントは表示に徹し、非公開データを一切受け取らない。
 * **同一オリジン**：本番は同一ドメインで `/api/*` を Worker にルーティング、開発時は Next.js の rewrites で中継。Cookie を `SameSite=Lax; HttpOnly; Secure` にでき、CORS を開けずに済む。
-* **フロントのデプロイ**：Next.js は `@opennextjs/cloudflare` で Workers 上にデプロイ可能（フェーズ2で設定）。
+* **デプロイ**：画面と API を一つの Worker にまとめる（「Cloudflare」を参照）。
 
 ### リポジトリ構成
 
@@ -382,3 +382,16 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 - パスキーは `APP_ORIGIN` のドメインに結びつく。**人に使ってもらう前にドメインを決める**（あとで変えると、鍵が使えなくなる）。
 - アプリの中のブラウザ（LINE・X など）では、書く前に Safari か Chrome へ案内する。判定は UA によるので、見落とすことはある。
 - お試し版の鍵と復旧コードは見せかけ。ゲストで書いたものは、保存するときに「あなた」の本にまとめる。
+
+## Cloudflare
+
+- 本番は一つの Worker（`apps/web/worker.ts`、設定は `apps/web/wrangler.jsonc`）。`/api/*` は Hono、ほかは `@opennextjs/cloudflare` で組み立てた Next.js が返す。`apps/api/wrangler.jsonc` は手元の開発とテスト用。
+- 反映：`npm run deploy -w apps/web`（組み立て → D1 の移行 → 反映）。`BETTER_AUTH_SECRET` は `wrangler secret put` で入れ、**一度決めたら変えない**（全員のログインが切れる）。管理者は `ADMIN_USER_IDS`（これも secret）。
+- `APP_ORIGIN` を入れるまでは、開かれた住所をそのまま使う。正式なドメインが決まったら入れる。
+- 中身の決まった画面は、組み立てたときのものを返す（`populateCache` を抜くと、毎回描き直して無料枠の処理時間を使う）。
+- 大きさは圧縮後およそ1.6MB（無料枠の上限は3MB）。
+
+## ホーム画面に置く（PWA）
+
+- `app/manifest.ts` と `public/sw.js`。圏外でも開いて書け、つながったら送る。
+- iPhone では、ホーム画面のものと Safari とで Cookie や保存が分かれる。ゲストの本は引き継げないので、「私」の案内では、先に「この本を残す」を勧める。

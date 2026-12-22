@@ -1,6 +1,7 @@
 "use client";
 
 import { api, browserTimeZone } from "./api";
+import { installed } from "@/lib/browser";
 
 /** 登録とログインの入口まわりの覚え：この端末で本を残した（登録した）ことがあるか、終わったらどこへ戻るか */
 const KNOWN = "365notes:known";
@@ -15,9 +16,10 @@ export interface AfterLogin {
   cheer?: string;
 }
 
+/** 前に残した本があるはずの人か。ホーム画面から開いたものは、記録が別になっているので、置いた人は残した人とみなす */
 export const cameBefore = (): boolean => {
   try {
-    return localStorage.getItem(KNOWN) !== null;
+    return installed() || localStorage.getItem(KNOWN) !== null;
   } catch {
     return false;
   }
