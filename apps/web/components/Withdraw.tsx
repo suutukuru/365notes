@@ -34,7 +34,7 @@ export function Withdraw() {
   };
   return (
     <>
-      <button type="button" className="text-btn" style={{ color: "var(--shu-ink)" }} onClick={() => setOpen(true)}>
+      <button type="button" className="text-btn" style={{ color: "var(--danger, var(--shu-ink))" }} onClick={() => setOpen(true)}>
         退会する
       </button>
       {open && (

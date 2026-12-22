@@ -56,7 +56,7 @@ export function AdminActions({ work, onDone }: { work: { id: string; title: stri
           非表示にする
         </button>
       )}
-      <button type="button" className="btn btn--ghost btn--small" style={{ color: "var(--shu-ink)" }} onClick={() => open("delete")}>
+      <button type="button" className="btn btn--ghost btn--small" style={{ color: "var(--danger, var(--shu-ink))" }} onClick={() => open("delete")}>
         削除する
       </button>
       {!work.departed && (

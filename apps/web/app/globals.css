@@ -238,7 +238,7 @@ button {
   stroke-linejoin: round;
 }
 .tabbar a[aria-current="page"] {
-  color: var(--ink);
+  color: var(--main, var(--ink));
 }
 .tabbar a[aria-current="page"] svg {
   stroke-width: 1.8;
@@ -315,18 +315,18 @@ button {
 }
 /* 主：墨の地に生成りの文字 */
 .btn--primary {
-  background: var(--ink);
-  color: var(--paper-sheet);
-  border: 1px solid var(--ink);
+  background: var(--main, var(--ink));
+  color: var(--on-main, var(--paper-sheet));
+  border: 1px solid var(--main, var(--ink));
 }
 .btn--primary:hover:not([disabled]) {
-  background: #3a352f;
+  background: var(--main-deep, #3a352f);
 }
 /* 朱：綴じる */
 .btn--shu {
   background: var(--shu);
   border: 1px solid var(--shu);
-  color: #fff;
+  color: var(--on-main, #fff);
 }
 .btn--shu:hover:not([disabled]) {
   background: var(--shu-ink);
@@ -409,7 +409,7 @@ textarea.field__input {
   color: var(--ink-faint);
 }
 .error {
-  color: var(--shu-ink);
+  color: var(--danger, var(--shu-ink));
   font-size: 13px;
 }
 
@@ -647,7 +647,7 @@ textarea.field__input {
 }
 .has-released .cal__num,
 .has-changed .cal__num {
-  color: #fff;
+  color: var(--on-main, #fff);
   font-weight: 500;
 }
 /* 書いた日（まだ出していない）：淡い墨の丸 */

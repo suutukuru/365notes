@@ -358,3 +358,11 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 **フェーズ2**：Cloudflare への本番デプロイ設定、Turnstile、Google/Apple ログイン
 
 **フェーズ3**：画像、栞、PDF 書き出し
+
+## 見た目の組み合わせ（試しているあいだの仕組み）
+
+- 標準は「藍・凝った・手書き風・二重線と花」。見出しは日本語だけで、英字は使わない。
+- `apps/web/lib/look.ts` に選択肢と標準、`app/looks.css` に見た目を置く。html の `data-palette` などで切り替え、端末にだけ覚える。
+- 「生成りと朱・紙と墨」は前の見た目で、`globals.css` のまま。
+- 見た目が決まったら `DEFAULT_LOOK` をそれに変え、`LOOK_LAB` を false にすると、試すボタンが消える（使わない選択肢の CSS も消してよい）。
+- 書く欄の書体はここでは変えない（Web フォントにすると入力が遅れるため）。

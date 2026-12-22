@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Klee_One, Noto_Serif_JP, Shippori_Mincho, Zen_Kaku_Gothic_New, Zen_Old_Mincho } from "next/font/google";
+import { LookLab } from "@/components/LookLab";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { DEFAULT_LOOK, EARLY_LOOK, LOOK_LAB, lookAttributes } from "@/lib/look";
 import { SessionProvider } from "@/lib/session";
 import { SITE_NAME, SITE_SHORT } from "@/lib/site";
 import "./globals.css";
 import "./book.css";
+import "./looks.css";
 
 const mincho = Shippori_Mincho({
   weight: ["400", "500", "600"],
@@ -25,7 +28,7 @@ const gothic = Zen_Kaku_Gothic_New({
 // 本文の書体（設定で選んだものだけが読み込まれる）
 const noto = Noto_Serif_JP({ weight: "400", variable: "--font-noto", display: "swap", preload: false });
 const oldmin = Zen_Old_Mincho({ weight: "400", variable: "--font-oldmin", display: "swap", preload: false });
-const klee = Klee_One({ weight: "400", variable: "--font-klee", display: "swap", preload: false });
+const klee = Klee_One({ weight: ["400", "600"], variable: "--font-klee", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: { default: SITE_NAME, template: `%s ― ${SITE_NAME}` },
@@ -40,16 +43,18 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f5f1e8",
+  themeColor: "#f6f7fb",
   interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ja" className={`${mincho.variable} ${gothic.variable} ${noto.variable} ${oldmin.variable} ${klee.variable}`}>
+    <html lang="ja" suppressHydrationWarning {...lookAttributes(DEFAULT_LOOK)} className={`${mincho.variable} ${gothic.variable} ${noto.variable} ${oldmin.variable} ${klee.variable}`}>
       <body>
+        {LOOK_LAB && <script dangerouslySetInnerHTML={{ __html: EARLY_LOOK }} />}
         <ServiceWorker />
         <SessionProvider>{children}</SessionProvider>
+        <LookLab />
       </body>
     </html>
   );

@@ -87,7 +87,7 @@ function Settings({ work }: { work: OwnWork }) {
           : "作品があることも、ほかの人には分かりません。"}
       </p>
       {error && <p className="error">{error}</p>}
-      <button type="button" className="text-btn" style={{ marginTop: "2.4rem", color: "var(--shu-ink)" }} onClick={() => setAsking(true)}>
+      <button type="button" className="text-btn" style={{ marginTop: "2.4rem", color: "var(--danger, var(--shu-ink))" }} onClick={() => setAsking(true)}>
         この作品を消す
       </button>
       {asking && (

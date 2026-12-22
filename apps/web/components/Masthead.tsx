@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/lib/session";
 import { SITE_NAME } from "@/lib/site";
+import { LookButton } from "./LookLab";
 import { Menu } from "./Menu";
 
 /** 上の見出し：屋号と、サイトの案内のメニュー。ふだんの行き先は下のタブで */
@@ -15,7 +16,10 @@ export function Masthead() {
         <span className="seal">綴</span>
         {SITE_NAME}
       </Link>
-      <Menu />
+      <div className="masthead__end">
+        <LookButton />
+        <Menu />
+      </div>
     </header>
   );
 }
@@ -46,6 +50,12 @@ const Icon = {
   ),
 };
 
+const PEN = (
+  <svg viewBox="0 0 24 24" aria-hidden>
+    <path d="M5 19l1-4L16.5 4.5l3 3L9 18l-4 1zM14.5 6.5l3 3" />
+  </svg>
+);
+
 /** 下のタブ */
 export function TabBar() {
   const path = usePathname();
@@ -53,6 +63,7 @@ export function TabBar() {
   const cur = (match: (p: string) => boolean) => (match(path) ? "page" : undefined);
   const authed = status === "authenticated";
   return (
+    <>
     <nav className="tabbar" aria-label="メイン">
       <div className="tabbar__inner">
         {/* 何冊も書いていることがあるので、書く画面ではなく一覧へ。書く画面はアプリを開いたときに出る */}
@@ -78,6 +89,14 @@ export function TabBar() {
         )}
       </div>
     </nav>
+    {/* 見た目で「書くの丸ボタン」を選んだときだけ出る。書く画面では要らない */}
+    {authed && profile && path !== "/" && !path.startsWith("/w/") && (
+      <Link href="/" className="tabbar__pen">
+        {PEN}
+        書く
+      </Link>
+    )}
+    </>
   );
 }
 

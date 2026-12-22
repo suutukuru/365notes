@@ -515,8 +515,8 @@
   white-space: nowrap;
 }
 .modeswitch button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper-sheet);
+  background: var(--main, var(--ink));
+  color: var(--on-main, var(--paper-sheet));
 }
 /* 今日でない日を書いているとき */
 .ed__where {
@@ -792,7 +792,7 @@ textarea.ed__text {
 
 /* 書いているあいだは、下の紙の繊維（重い模様）を描かない */
 body:has(.is-editing) {
-  background: #fbf8f0;
+  background: var(--sheet-bg);
 }
 body:has(.is-editing[data-paper="white"]) {
   background: #fefefd;

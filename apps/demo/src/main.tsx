@@ -4,6 +4,7 @@
  */
 import "../../web/app/globals.css";
 import "../../web/app/book.css";
+import "../../web/app/looks.css";
 import "./demo.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -29,6 +30,8 @@ import WorkPage from "../../web/app/w/[id]/page";
 import NewWorkPage from "../../web/app/works/new/page";
 import WorksPage from "../../web/app/works/page";
 import { setSaver } from "../../web/lib/files";
+import { LookLab } from "../../web/components/LookLab";
+import { applyLook, loadLook } from "../../web/lib/look";
 import { SessionProvider, useSession } from "../../web/lib/session";
 import { boot, flush, installFetch, loadLocal, onSaved, parseSaved, resetAll, restore, type Saved } from "./backend";
 import { match, navigate, usePath } from "./shim/router";
@@ -182,6 +185,7 @@ async function connectStore() {
 }
 
 async function main() {
+  applyLook(loadLook());
   const root = document.getElementById("root")!;
   try {
     await boot();
@@ -191,7 +195,12 @@ async function main() {
     return;
   }
   installFetch();
-  createRoot(root).render(<App />);
+  createRoot(root).render(
+    <>
+      <App />
+      <LookLab />
+    </>,
+  );
   void connectStore();
   void connectDownloads();
 }

@@ -135,7 +135,7 @@ function LeftBehind() {
           <div key={w.id} className="settings__row">
             <dt className="small">{about(w)}</dt>
             <dd>
-              <button type="button" className="text-btn" style={{ color: "var(--shu-ink)" }} onClick={() => setTarget(w)}>
+              <button type="button" className="text-btn" style={{ color: "var(--danger, var(--shu-ink))" }} onClick={() => setTarget(w)}>
                 削除する
               </button>
             </dd>
