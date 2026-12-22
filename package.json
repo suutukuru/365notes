@@ -9,6 +9,6 @@
     "dev:web": "npm run dev -w apps/web",
     "test": "npm test -w apps/api",
     "build:demo": "npm run build -w apps/demo",
-    "deploy": "npm run deploy -w apps/web"
+    "deploy": "node apps/web/scripts/deploy.mjs"
   }
 }
