@@ -7,7 +7,7 @@ import { MyBook } from "./MyBook";
 
 /** 自分の作品を ID で開く。day があればその日の頁を、なければ表紙から今日の頁を */
 export function OpenWork({ id, day }: { id: string; day?: number }) {
-  return <Gate>{({ userId, profile }) => <Load id={id}>{(work) => <MyBook userId={userId} profile={profile} work={work} startDay={day} opening={day ? false : "auto"} />}</Load>}</Gate>;
+  return <Gate>{({ userId, profile }) => <Load id={id}>{(work) => <MyBook userId={userId} profile={profile} work={work} startDay={day} />}</Load>}</Gate>;
 }
 
 export function Load({ id, children }: { id: string; children: (w: OwnWork) => React.ReactNode }) {

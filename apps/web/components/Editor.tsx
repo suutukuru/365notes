@@ -29,7 +29,7 @@ const ICONS = {
 
 /**
  * 書く画面。しおり（siori）の執筆画面に合わせてある：横書きのメモ帳のような文字組みと、
- * 戻す・進む・検索（置換）・字下げ・改ページの道具。縦書きの本は「プレビュー」で見る。
+ * 戻す・進む・検索（置換）・字下げ・改ページの道具。縦書きの本は「読む」で見る。
  * 素の textarea を土台にする（日本語入力と iOS での安定のため）。
  */
 export const Editor = forwardRef<
@@ -47,10 +47,12 @@ export const Editor = forwardRef<
     label: string;
     readOnly: boolean;
     status: string;
-    /** 本で見る。書いていた（見えていた）ところの文字の位置を渡す */
-    onPreview: (offset: number) => void;
+    /** 今日でない日を書いているとき：その断りと、今日へ戻るボタン */
+    elsewhere: { text: string; label: string; run: () => void } | null;
+    /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
+    onRead: (offset: number) => void;
   }
->(function Editor({ value, currentText, epoch, onChange, title, placeholder, label, readOnly, status, onPreview }, ref) {
+>(function Editor({ value, currentText, epoch, onChange, title, placeholder, label, readOnly, status, elsewhere, onRead }, ref) {
   const view = useView();
   const rootRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -90,6 +92,15 @@ export const Editor = forwardRef<
       reveal(ta, offset, 0.3);
     },
   }));
+
+  // 続きから書けるように、文の終わりを出しておく。
+  // 指で使う端末では、さわるまでキーボードを出せないので、カーソルを置くだけにする
+  useLayoutEffect(() => {
+    const ta = taRef.current!;
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.scrollTop = ta.scrollHeight;
+    if (!window.matchMedia("(pointer: coarse)").matches) ta.focus({ preventScroll: true });
+  }, []);
 
   // 外から文が書き換わったとき（別の端末の文を取り込んだときなど）だけ、入力欄と履歴を入れかえる
   useLayoutEffect(() => {
@@ -329,7 +340,7 @@ export const Editor = forwardRef<
 
   return (
     <div ref={rootRef} className={`ed ${findOpen ? "is-finding" : ""}`}>
-      <header className="book__bar ed__head">
+      <header className="book__bar has-mode ed__head">
         <Link href="/works" className="book__side">
           ‹ 作品
         </Link>
@@ -344,9 +355,7 @@ export const Editor = forwardRef<
             )}
           </small>
         </span>
-        <button type="button" className="btn btn--ghost modeswitch" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => onPreview(spotOf(taRef.current!))}>
-          プレビュー
-        </button>
+        <ModeSwitch mode="write" onPick={() => onRead(spotOf(taRef.current!))} />
       </header>
       <div className="ed__tools" role="toolbar" aria-label="書くときの道具" onPointerDown={keepFocus} onMouseDown={keepFocus}>
         {tools.map((t, i) =>
@@ -360,6 +369,14 @@ export const Editor = forwardRef<
           ),
         )}
       </div>
+      {elsewhere && (
+        <p className="ed__where">
+          {elsewhere.text}
+          <button type="button" onClick={elsewhere.run}>
+            {elsewhere.label}
+          </button>
+        </p>
+      )}
       {findOpen && (
         <div className="ed__find" onPointerDown={keepFocus} onMouseDown={keepFocus}>
           <div>
@@ -423,6 +440,21 @@ export const Editor = forwardRef<
     </div>
   );
 });
+
+/** 書く｜読む。二つの画面で同じ場所に置く */
+export function ModeSwitch({ mode, onPick }: { mode: "write" | "read"; onPick: () => void }) {
+  return (
+    // 押したときに入力欄からフォーカスを奪わない（帯が動いて、押しそこねるため）
+    <span className="segmented modeswitch" role="group" aria-label="書く・読むの切り替え" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
+      <button type="button" aria-pressed={mode === "write"} onClick={mode === "read" ? onPick : undefined}>
+        書く
+      </button>
+      <button type="button" aria-pressed={mode === "read"} onClick={mode === "write" ? onPick : undefined}>
+        読む
+      </button>
+    </span>
+  );
+}
 
 /** 一致した文字に色を付ける紙。入力欄の裏に敷く（文字そのものは透明） */
 const Marks = memo(
@@ -494,7 +526,8 @@ function spotOf(ta: HTMLTextAreaElement) {
   const caret = ta.selectionEnd;
   const end = m.bottom(caret);
   let lo = caret;
-  if (end - m.line < ta.scrollTop || end > ta.scrollTop + ta.clientHeight) {
+  // 端末によっては、カーソルの行が端に少し隠れたままになる。一行ぶんまでは見えているとみなす
+  if (end < ta.scrollTop || end - m.line * 2 > ta.scrollTop + ta.clientHeight) {
     const y = ta.scrollTop + ta.clientHeight * 0.15;
     lo = 0;
     let hi = ta.value.length;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
 import { api, type OwnWork } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays } from "@/lib/dates";
@@ -50,20 +49,17 @@ export function buildSheets(today: number, days: number, glimpses: Glimpse[]): G
 }
 
 /**
- * 閉じた本が置いてあり、さわると開く。第1日から今日までの頁がめくれて、今日の頁で止まる。
- * めくれている途中でもう一度さわると飛ばせる。
+ * 「読む」を押すと、閉じた本が開く。第1日から今日までの頁がめくれて、今日の頁で止まる。
+ * 途中でさわると飛ばせる。
  */
 export function BookOpening({
   work,
   today: liveToday,
-  auto,
   onOpen,
   onDone,
 }: {
   work: OwnWork;
   today: number;
-  /** さわるのを待たずに開く（棚から表紙をさわって来たとき） */
-  auto: boolean;
   /** 開きはじめたとき。閉じたまま日付が変わっていることもあるので、開く日を渡す */
   onOpen: (day: number) => void;
   onDone: () => void;
@@ -95,7 +91,7 @@ export function BookOpening({
   }, []);
 
   const open = async () => {
-    if (touched) return onDone(); // 二度目は飛ばす
+    if (touched) return;
     setTouched(true);
     played.add(work.id);
     const day = liveToday;
@@ -107,10 +103,9 @@ export function BookOpening({
   const openRef = useRef(open);
   openRef.current = open;
   useEffect(() => {
-    if (!auto) return;
     const t = setTimeout(() => void openRef.current(), 250); // 閉じた表紙がひと呼吸見えてから
     return () => clearTimeout(t);
-  }, [auto]);
+  }, []);
 
   // はじめと終わりはゆっくり、途中は速く。年末の9枚でも、開きはじめからめくり終わりまで 1.7 秒ほど
   const delays = useMemo(() => {
@@ -142,7 +137,7 @@ export function BookOpening({
         // 本の厚み：書いた字数が文庫本一冊ぶんに近づくほど厚くなる
         "--thick": `${(2 + 16 * Math.min(1, work.chars / CONFIG.bookChars)).toFixed(1)}px`,
       } as CSSProperties}
-      onClick={open}
+      onClick={onDone}
     >
       <div className="opening__book" aria-hidden>
         <div className="opening__block" />
@@ -154,14 +149,9 @@ export function BookOpening({
           <span className="opening__label">{workTitle(work)}</span>
         </div>
       </div>
-      {!auto && (
-        <Link href="/works" className={`opening__others ${touched ? "is-gone" : ""}`} onClick={(e) => e.stopPropagation()}>
-          作品をえらぶ
-        </Link>
-      )}
-      {/* 画面のどこをさわっても開く。ボタンはキーボードと読み上げのため（押すと外側の onClick に届く） */}
-      <button type="button" className={`opening__hint ${touched || auto ? "is-gone" : ""}`} aria-label={touched ? "演出を飛ばす" : undefined}>
-        本を開く
+      {/* 画面のどこをさわっても飛ばせる。ボタンはキーボードと読み上げのため（押すと外側の onClick に届く） */}
+      <button type="button" className="sr-only">
+        演出を飛ばす
       </button>
     </div>
   );

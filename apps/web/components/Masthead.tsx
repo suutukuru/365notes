@@ -68,7 +68,7 @@ export function TabBar() {
         )}
         <Link href="/discover" aria-current={cur((p) => p.startsWith("/discover") || p.startsWith("/read") || p.startsWith("/u/") || p.startsWith("/@"))}>
           {Icon.shelf}
-          読む
+          本棚
         </Link>
         {authed ? (
           <Link href="/me" aria-current={cur((p) => p.startsWith("/me"))}>

@@ -8,7 +8,7 @@ import { useSession } from "@/lib/session";
 
 type Page = { works: PublicWork[]; next_offset: number | null };
 
-/** 読む：楽しみにしている作品と、みんなの本棚（新しい日が出た順。人気順はない） */
+/** 本棚：楽しみにしている作品と、みんなの本棚（新しい日が出た順。人気順はない） */
 export default function DiscoverPage() {
   const { status, profile } = useSession();
   const [mine, setMine] = useState<PublicWork[]>([]);

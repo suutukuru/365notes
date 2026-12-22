@@ -48,8 +48,17 @@
   top: var(--vvtop, 0px);
   width: 100%;
   height: var(--vvh, 100dvh);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   background: var(--sheet-bg);
+}
+/* 打っているあいだ（キーボードが出ているあいだ）は、下のタブをしまう */
+@media (pointer: coarse) {
+  .book.is-editing:has(:is(textarea, input):focus) .tabbar {
+    display: none;
+  }
+}
+.book.is-editing .tabbar {
+  border-top-color: var(--rule);
 }
 .book .tabbar {
   position: static;
@@ -494,13 +503,32 @@
 }
 
 /* ------------------------------------------------------------ 書く画面 */
-/* 本の「書く」と、書く画面の「プレビュー」。同じ場所・同じ大きさで行き来する */
-.modeswitch {
-  min-height: 2.3rem;
-  min-width: 5.6rem;
-  padding: 0 0.6rem;
+/* 書く｜読む。二つの画面で同じ場所・同じ大きさ */
+.modeswitch button {
+  min-height: 2.1rem;
+  padding: 0 0.8rem;
   font-size: 13.5px;
   white-space: nowrap;
+}
+.modeswitch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper-sheet);
+}
+/* 今日でない日を書いているとき */
+.ed__where {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+  background: var(--shu-wash);
+}
+.ed__where button {
+  padding: 0.5rem;
+  color: var(--shu-ink);
 }
 .ed {
   display: flex;
@@ -520,6 +548,11 @@
   text-align: center;
   line-height: 1.35;
   white-space: nowrap;
+}
+.ed__title,
+.ed__title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ed__title small {
   display: block;
@@ -692,8 +725,8 @@ textarea.ed__text {
   .ed__head {
     min-height: calc(2.5rem + env(safe-area-inset-top));
   }
-  .ed__head .modeswitch {
-    min-height: 2rem;
+  .ed__head .modeswitch button {
+    min-height: 1.75rem;
   }
   .ed__tools {
     padding-block: 0;
@@ -712,6 +745,7 @@ textarea.ed__text {
   .ed__tools i {
     margin-inline: 2px;
   }
+  .ed__where,
   .is-finding .ed__head,
   .is-finding .ed__tools {
     display: none;

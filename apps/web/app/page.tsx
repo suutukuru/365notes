@@ -7,7 +7,7 @@ import type { Profile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useMyWorks } from "@/lib/works";
 
-/** ひらくと、書いている本が机の上にある。さわると今日の頁が開く */
+/** ひらくと、そのまま今日の分を書ける */
 export default function Home() {
   const { status, userId, profile } = useSession();
   if (status === "loading") return <div className="loading">ひらいています</div>;
@@ -45,7 +45,7 @@ function Desk({ userId, profile }: { userId: string; profile: Profile }) {
       </Door>
     );
   }
-  return <MyBook userId={userId} profile={profile} work={current} opening="tap" />;
+  return <MyBook userId={userId} profile={profile} work={current} />;
 }
 
 function Welcome() {

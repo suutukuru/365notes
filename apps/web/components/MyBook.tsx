@@ -11,14 +11,14 @@ import { rememberWork, workTitle } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages } from "./BookPages";
 import { Cover } from "./Cover";
-import { Editor, type EditorHandle } from "./Editor";
+import { Editor, ModeSwitch, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
 import { Choice, WritePanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
 
 /**
- * 書いている作品の本。一日が一頁（長い日は数頁）で、頁をめくると前の日・次の日へ。
- * ここは読む画面。上の帯の「書く」と、書く画面（Editor）の「プレビュー」で行き来する。
+ * 書いている作品。開くと、まず今日の分を書く画面（Editor）。右上の「書く｜読む」で本の姿と行き来する。
+ * 本は一日が一頁（長い日は数頁）で、頁をめくると前の日・次の日へ。
  * 読者に見せるのは、頁の足もとの「この日を出す」を押したときだけ。
  *
  * 本の向きは、見え方の設定が先、なければ作品の決まり。縦書きの本は右から左へめくる。
@@ -47,15 +47,12 @@ export function MyBook({
   profile,
   work: initialWork,
   startDay,
-  opening = false,
 }: {
   userId: string;
   profile: Profile;
   work: OwnWork;
   /** はじめに開く日。なければ今日 */
   startDay?: number;
-  /** 本を開く演出：tap = 閉じた本を置いて待つ / auto = すぐ開く */
-  opening?: "tap" | "auto" | false;
 }) {
   const [work, setWork] = useState(initialWork);
   const dayToday = useCallback(() => dayNumber(work.start_date, todayIn(profile.timezone)), [work.start_date, profile.timezone]);
@@ -63,7 +60,7 @@ export function MyBook({
   /** 今日の頁。書き終えた作品（365日を過ぎた）では最後の日 */
   const today = Math.min(rawToday, work.days);
   const [day, setDay] = useState(() => Math.min(startDay ?? today, today));
-  const [isOpening, setIsOpening] = useState(() => !!opening && rawToday >= 1 && shouldPlayOpening(work.id));
+  const [isOpening, setIsOpening] = useState(false);
 
   useEffect(() => rememberWork(work.id), [work.id]);
   // 開いたまま日付が変わっても「今日」を進める（「今日へ」で新しい頁へ）
@@ -77,7 +74,8 @@ export function MyBook({
     };
   }, [dayToday]);
   const [enter, setEnter] = useState<Enter>("first");
-  const [editing, setEditing] = useState(false);
+  // 書くためのアプリなので、開いたら書く画面。目次から前の日を選んだときだけ、本で開く
+  const [editing, setEditing] = useState(() => day === today);
   const [showBlank, setShowBlank] = useState(true);
   useEffect(() => setShowBlank(bookShowsBlank()), []);
 
@@ -154,9 +152,7 @@ export function MyBook({
             <button type="button" className="book__aa" aria-label="見え方・頁・書き方の設定" onClick={() => setSettings(true)}>
               あ
             </button>
-            <button type="button" className="btn btn--primary modeswitch" onClick={() => writeRef.current?.()}>
-              書く
-            </button>
+            <ModeSwitch mode="read" onPick={() => writeRef.current?.()} />
           </span>
         </header>
       )}
@@ -181,6 +177,7 @@ export function MyBook({
               }
         }
         writeRef={writeRef}
+        playOpening={() => shouldPlayOpening(work.id) && setIsOpening(true)}
         toggleQuiet={() => setQuiet((q) => !q)}
         onEdge={leave}
         canGo={(d, n) => target(d, n) !== null}
@@ -188,8 +185,8 @@ export function MyBook({
         settings={settings}
         closeSettings={() => setSettings(false)}
       />
-      {!editing && <TabBar />}
-      {isOpening && <BookOpening work={work} today={today} auto={opening === "auto"} onOpen={setDay} onDone={() => setIsOpening(false)} />}
+      <TabBar />
+      {isOpening && <BookOpening work={work} today={today} onOpen={setDay} onDone={() => setIsOpening(false)} />}
     </div>
   );
 }
@@ -210,6 +207,7 @@ function DayLeaf({
   editing,
   setEditing,
   toggleQuiet,
+  playOpening,
   toToday,
   writeRef,
   onEdge,
@@ -226,6 +224,7 @@ function DayLeaf({
   editing: boolean;
   setEditing: (v: boolean) => void;
   toggleQuiet: () => void;
+  playOpening: () => void;
   toToday: { label: string; run: () => void } | null;
   /** 上の帯の「書く」から呼ぶ */
   writeRef: React.MutableRefObject<(() => void) | null>;
@@ -256,10 +255,12 @@ function DayLeaf({
   useEffect(() => {
     writeRef.current = () => startEditing(leaf.text.trim() ? (endRef.current?.() ?? leaf.text.length) : 0);
   });
+  /** 本で読む。はじめて開くとき（アプリを開くたびに一度）は、本が開く演出を見せる */
   const finish = (offset: number) => {
     leaf.flush();
     setResume(Math.max(0, offset - 1));
     setEditing(false);
+    if (isToday) playOpening();
   };
 
   const empty = !leaf.text.trim();
@@ -304,6 +305,8 @@ function DayLeaf({
   const notice = failed ?? leaf.notice;
 
   if (editing) {
+    // 読み込みが済むまでは白い紙だけ（空の入力欄を先に出すと、打った文と読み込んだ文がぶつかる）
+    if (!leaf.loaded) return <div />;
     return (
       <>
         <Editor
@@ -312,12 +315,13 @@ function DayLeaf({
           currentText={leaf.currentText}
           epoch={leaf.epoch}
           onChange={leaf.onInput}
-          title={`${label}　${monthDay(date)}（${weekday(date)}）`}
+          title={`第${day}日　${monthDay(date)}（${weekday(date)}）`}
           placeholder={day === 1 ? "書き出しを。" : "続きを。"}
           label={`${label}の文章`}
           readOnly={leaf.conflict !== null}
           status={leaf.notice ?? STATUS_LABEL[leaf.status]}
-          onPreview={finish}
+          onRead={finish}
+          elsewhere={toToday && { text: `第${day}日を書いています`, ...toToday }}
         />
         {leaf.conflict && <ConflictSheet leaf={leaf} />}
       </>
