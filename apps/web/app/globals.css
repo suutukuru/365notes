@@ -155,7 +155,7 @@ button {
 }
 .tabbar__inner {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   width: 100%;
   max-width: 34rem;
   height: var(--tabbar-h);
@@ -987,18 +987,13 @@ a.cal__cell:active {
   color: var(--ink-soft);
 }
 .works__own {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
 }
-.works__own .work__title {
-  padding-right: 5.5rem;
-}
-.works__edit {
-  position: absolute;
-  top: 0.6rem;
-  right: 0;
-  padding: 0.5rem 0;
-  font-size: 12.5px;
-  color: var(--ink-soft);
+.works__own .work {
+  flex: 1;
+  min-width: 0;
 }
 
 /* 文庫本一冊に向けて積み上がる帯 */
@@ -1231,4 +1226,36 @@ a.cal__cell:active {
 .restore-list small {
   flex: none;
   color: var(--ink-soft);
+}
+
+/* 公開した知らせ：朱の印を捺す */
+.sheet--done {
+  text-align: center;
+}
+.stamp {
+  display: inline-grid;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  margin: 0.4rem 0 0.9rem;
+  border: 2.5px solid var(--shu);
+  border-radius: 10px;
+  color: var(--shu);
+  font-family: var(--font-body);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transform: rotate(-6deg);
+  animation: stamp 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(1.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp {
+    animation: none;
+  }
 }

@@ -1,51 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, CalendarLegend, type DayMark } from "@/components/Calendar";
 import { Gate } from "@/components/Gate";
 import { Shell } from "@/components/Masthead";
+import { Load } from "@/components/OpenWork";
 import { Toc } from "@/components/Toc";
 import { api, type OwnWork, type TocPart } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayNumber, todayIn } from "@/lib/dates";
-import { useMyWorks, workTitle } from "@/lib/works";
+import { workTitle } from "@/lib/works";
 
 type Part = TocPart & { state: DayMark };
 
-/** いま机の上にある作品の目次：積み上がった字数と、書いた日 */
+/** 自分の本を一冊ひらいたところ：今日の分への入口、積み上がった字数、書いた日の目次と暦 */
 export default function TocPage() {
+  const { id } = useParams<{ id: string }>();
   return (
     <Shell>
-      <Gate>{({ profile }) => <CurrentToc timezone={profile.timezone} />}</Gate>
+      <Gate>{({ profile }) => <Load id={id}>{(work) => <WorkToc work={work} timezone={profile.timezone} />}</Load>}</Gate>
     </Shell>
   );
-}
-
-function CurrentToc({ timezone }: { timezone: string }) {
-  const { works, current, failed, reload } = useMyWorks();
-  if (failed)
-    return (
-      <p className="empty-note">
-        ひらけませんでした。
-        <button type="button" className="text-btn" onClick={reload}>
-          もう一度
-        </button>
-      </p>
-    );
-  if (!works) return <div className="loading">ひらいています</div>;
-  if (!current)
-    return (
-      <main className="page">
-        <div className="hero">
-          <p className="hero__title">まだ作品がありません</p>
-          <Link href="/works/new" className="btn btn--primary">
-            作品をはじめる
-          </Link>
-        </div>
-      </main>
-    );
-  return <WorkToc key={current.id} work={current} timezone={timezone} />;
 }
 
 function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
@@ -61,10 +38,16 @@ function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
       .catch(() => setParts([]));
   }, [work.id]);
   const marks = useMemo(() => new Map((parts ?? []).map((p) => [addDays(work.start_date, p.day - 1), p.state])), [parts, work.start_date]);
+  const day = dayNumber(work.start_date, today);
+  const open = Math.min(day, work.days);
+  const wrote = !!parts?.some((p) => p.day === open);
   const ratio = work.chars / CONFIG.bookChars;
 
   return (
     <main className="page fade-in">
+      <Link href="/works" className="text-btn">
+        ‹ 自分の本
+      </Link>
       <section className="greeting">
         <h1 className="greeting__date">{workTitle(work)}</h1>
         <p className="greeting__sub">
@@ -72,6 +55,11 @@ function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
           {work.cheers > 0 && `・${work.cheers}人が続きを楽しみにしています`}
         </p>
       </section>
+      {day >= 1 && (
+        <Link href={`/w/${work.id}/${open}`} className="btn btn--primary btn--block" style={{ marginBottom: "1.2rem" }}>
+          {day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
+        </Link>
+      )}
       <div className="panel piled">
         <p className="piled__chars">
           <strong>{work.chars.toLocaleString()}</strong>字
@@ -90,9 +78,6 @@ function WorkToc({ work, timezone }: { work: OwnWork; timezone: string }) {
             暦
           </button>
         </div>
-        <Link href="/works" className="text-btn">
-          ほかの作品 ›
-        </Link>
       </div>
       {!parts ? (
         <div className="loading">ひらいています</div>

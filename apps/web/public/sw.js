@@ -9,7 +9,7 @@ const NAV_WAIT_MS = 4000;
 /** 作品ごと・日ごとの画面は、仮の番号で一つだけ控え、開くときに本当の番号へ置きかえる */
 const W = "TPLWORK0";
 const D = "TPLDAY0";
-const PAGES = ["/", "/toc", "/works", "/works/new", "/me", "/settings", "/discover", `/w/${W}`, `/w/${W}/edit`, `/w/${W}/${D}`];
+const PAGES = ["/", "/works", "/works/new", "/me", "/settings", "/discover", `/w/${W}`, `/w/${W}/edit`, `/w/${W}/toc`, `/w/${W}/${D}`];
 
 const assetsOf = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+?\.(?:js|css)/g) ?? [])];
 
@@ -62,10 +62,10 @@ async function keptPage(path) {
   const p = path.replace(/(.)\/$/, "$1");
   const plain = await cache.match(p);
   if (plain) return plain;
-  const m = /^\/w\/([A-Za-z0-9_-]+)(?:\/(edit|\d+))?$/.exec(p);
+  const m = /^\/w\/([A-Za-z0-9_-]+)(?:\/(edit|toc|\d+))?$/.exec(p);
   if (!m) return undefined;
-  const day = m[2] && m[2] !== "edit" ? m[2] : null;
-  const tpl = await cache.match(`/w/${W}${m[2] ? `/${day ? D : "edit"}` : ""}`);
+  const day = /^\d/.test(m[2] ?? "") ? m[2] : null;
+  const tpl = await cache.match(`/w/${W}${m[2] ? `/${day ? D : m[2]}` : ""}`);
   if (!tpl) return undefined;
   let html = (await tpl.text()).replaceAll(W, m[1]);
   if (day) html = html.replaceAll(D, day);

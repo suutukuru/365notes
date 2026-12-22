@@ -14,7 +14,7 @@ import Home from "../../web/app/page";
 import ReadDayPage from "../../web/app/read/[id]/[day]/page";
 import ReadWorkPage from "../../web/app/read/[id]/page";
 import SettingsPage from "../../web/app/settings/page";
-import TocPage from "../../web/app/toc/page";
+import TocPage from "../../web/app/w/[id]/toc/page";
 import UserPage from "../../web/app/u/[handle]/page";
 import WorkDayPage from "../../web/app/w/[id]/[day]/page";
 import EditWorkPage from "../../web/app/w/[id]/edit/page";

@@ -62,6 +62,8 @@ export function MyBook({
   const today = Math.min(rawToday, work.days);
   const [day, setDay] = useState(() => Math.min(startDay ?? today, today));
   const [isOpening, setIsOpening] = useState(false);
+  /** 来たところへ：その本の目次から日を選んで来たなら目次へ、そうでなければ自分の本の一覧へ */
+  const back = startDay ? `/w/${work.id}/toc` : "/works";
 
   useEffect(() => rememberWork(work.id), [work.id]);
   // 圏外でも前の日を開けるように、目次と作品まるごとの控えを端末に取っておく（書く手をじゃましないよう、ひと呼吸おいて）
@@ -150,8 +152,8 @@ export function MyBook({
     <div className={`book ${editing ? "is-editing" : quiet ? "is-quiet" : ""}`} data-paper={paper}>
       {!editing && (
         <header className="book__bar has-mode">
-          <Link href="/toc" className="book__side">
-            ‹ 目次
+          <Link href={back} className="book__side">
+            ‹ もどる
           </Link>
           <span />
           <span className="book__end">
@@ -182,6 +184,7 @@ export function MyBook({
                 },
               }
         }
+        back={back}
         writeRef={writeRef}
         playOpening={() => shouldPlayOpening(work.id) && setIsOpening(true)}
         toggleQuiet={() => setQuiet((q) => !q)}
@@ -216,6 +219,7 @@ function DayLeaf({
   toggleQuiet,
   playOpening,
   toToday,
+  back,
   writeRef,
   onEdge,
   canGo,
@@ -233,6 +237,7 @@ function DayLeaf({
   toggleQuiet: () => void;
   playOpening: () => void;
   toToday: { label: string; run: () => void } | null;
+  back: string;
   /** 上の帯の「書く」から呼ぶ */
   writeRef: React.MutableRefObject<(() => void) | null>;
   onEdge: (delta: 1 | -1, n: N) => boolean;
@@ -248,6 +253,13 @@ function DayLeaf({
   const endRef = useRef<(() => number) | null>(null);
   const turnRef = useRef<((d: 1 | -1) => void) | null>(null);
   const [asking, setAsking] = useState(false);
+  /** 公開・やめた直後の知らせ。押した紙の上で、そのまま結果を見せる */
+  const [done, setDone] = useState<{ title: string; text: string; live: boolean } | null>(null);
+  const closeSheet = () => {
+    setAsking(false);
+    setDone(null);
+    setFailed(null);
+  };
   /** 書き終えたときのカーソル位置。その頁を開く */
   const [resume, setResume] = useState<number | null>(null);
   const [spot, setSpot] = useState({ page: 0, pages: 1 });
@@ -291,7 +303,6 @@ function DayLeaf({
       setFailed(message);
     } finally {
       setBusy(false);
-      setAsking(false);
     }
   };
   // 先に文を出してから作品を公開する（途中で失敗しても、出していない文が見えることはない）
@@ -299,8 +310,15 @@ function DayLeaf({
     run(async () => {
       if ((!released || changed) && !empty && !(await leaf.setReleased(true))) return;
       if (work.visibility === "private") await change({ visibility: "public" });
+      setDone(
+        live
+          ? { title: "入れかえました", text: `${label}は、直した文が読まれるようになりました。`, live: true }
+          : { title: "公開しました", text: `『${workTitle(work)}』の${label}を、ほかの人が読めるようになりました。みんなの本棚に並びます。`, live: true },
+      );
     }, "作品を公開できませんでした。もう一度お試しください");
-  const withdraw = () => run(async () => void (await leaf.setReleased(false)), "公開をやめられませんでした");
+  const withdraw = () => run(async () => {
+      if (await leaf.setReleased(false)) setDone({ title: "公開をやめました", text: `${label}は、もうほかの人には見えません。書いた文は、そのまま残っています。`, live: false });
+    }, "公開をやめられませんでした");
   const setRule = (body: Record<string, unknown>) => void run(() => change(body), "設定を変えられませんでした");
 
   const canMove = (d: 1 | -1) => (d > 0 ? spot.page < spot.pages - 1 : spot.page > 0) || canGo(d, leaf.neighbors);
@@ -321,6 +339,7 @@ function DayLeaf({
           value={leaf.text}
           currentText={leaf.currentText}
           epoch={leaf.epoch}
+          back={back}
           onChange={leaf.onInput}
           listVersions={leaf.listVersions}
           readVersion={leaf.readVersion}
@@ -449,8 +468,33 @@ function DayLeaf({
         />
       )}
 
-      {asking && (
-        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title" onClick={() => setAsking(false)}>
+      {asking && done && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="done-title" onClick={closeSheet}>
+          <div className="sheet sheet--done" onClick={(e) => e.stopPropagation()}>
+            {done.live && (
+              <span className="stamp" aria-hidden>
+                公開
+              </span>
+            )}
+            <h2 id="done-title" className="sheet__title" role="status">
+              {done.title}
+            </h2>
+            <p className="muted small">{done.text}</p>
+            <div className="sheet__actions">
+              <button type="button" className="btn btn--primary btn--block" autoFocus onClick={closeSheet}>
+                閉じる
+              </button>
+              {done.live && (
+                <Link href={`/read/${work.id}/${day}`} className="btn btn--ghost btn--block">
+                  読む人の画面で見る
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {asking && !done && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title" onClick={closeSheet}>
           <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
             <h2 id="release-title" className="sheet__title">
               {released && empty
@@ -474,16 +518,17 @@ function DayLeaf({
                       ? "直した文は保存してありますが、まだ自分にしか見えません。読む人にも見せるときだけ、入れかえてください。"
                       : "書き直しても、読む人に見えている文は変わりません。"}
             </p>
+            {notice && <p className="error" role="alert">{notice}</p>}
             <div className="sheet__actions">
               {/* 直している途中でうっかり公開しないよう、直した日は「このままにする」のほうを目立たせる */}
               {live && changed && !empty && (
-                <button type="button" className="btn btn--primary" onClick={() => setAsking(false)}>
+                <button type="button" className="btn btn--primary" onClick={closeSheet}>
                   このままにする
                 </button>
               )}
               {(!live || changed) && !empty && (
                 <button type="button" className={`btn ${live ? "btn--ghost" : "btn--primary"}`} disabled={busy} onClick={releaseNow}>
-                  {live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : "作品とこの日を公開する") : "公開する"}
+                  {busy ? "送っています" : live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : "作品とこの日を公開する") : "公開する"}
                 </button>
               )}
               {released && (
@@ -492,7 +537,7 @@ function DayLeaf({
                 </button>
               )}
               {!(live && changed && !empty) && (
-                <button type="button" className="btn btn--ghost" onClick={() => setAsking(false)}>
+                <button type="button" className="btn btn--ghost" onClick={closeSheet}>
                   閉じる
                 </button>
               )}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Gate } from "@/components/Gate";
@@ -21,10 +22,13 @@ export default function EditWorkPage() {
           <Load id={id}>
             {(work) => (
               <main className="page fade-in">
+                <Link href={`/w/${id}/toc`} className="text-btn">
+                  ‹ {workTitle(work)}
+                </Link>
                 <section className="greeting">
                   <h1 className="greeting__date">表紙と設定</h1>
                 </section>
-                <WorkForm profile={profile} work={work} onDone={() => router.replace("/works")} />
+                <WorkForm profile={profile} work={work} onDone={() => router.replace(`/w/${id}/toc`)} />
                 <ExportWork userId={userId} work={work} />
                 <Settings work={work} />
               </main>

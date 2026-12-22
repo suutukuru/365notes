@@ -42,6 +42,8 @@ export const Editor = forwardRef<
     /** いちばん新しい文と、それが外から入れかえられた回数 */
     currentText: () => string;
     epoch: number;
+    /** 「もどる」の行き先 */
+    back: string;
     /** keep：書き直す前の文を、必ず「前の文」に残す */
     onChange: (text: string, keep?: boolean) => void;
     listVersions: () => Promise<Version[] | undefined>;
@@ -57,7 +59,7 @@ export const Editor = forwardRef<
     /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
     onRead: (offset: number) => void;
   }
->(function Editor({ value, currentText, epoch, onChange, listVersions, readVersion, dateLine, placeholder, label, readOnly, status, banner, onRead }, ref) {
+>(function Editor({ value, currentText, epoch, back, onChange, listVersions, readVersion, dateLine, placeholder, label, readOnly, status, banner, onRead }, ref) {
   const view = useView();
   const rootRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -390,8 +392,8 @@ export const Editor = forwardRef<
   return (
     <div ref={rootRef} className={`ed ${findOpen ? "is-finding" : ""}`}>
       <header className="book__bar has-mode ed__head">
-        <Link href="/works" className="book__side">
-          ‹ 作品
+        <Link href={back} className="book__side">
+          ‹ もどる
         </Link>
         <span className={`ed__info ${note ? "is-note" : ""}`} aria-live="polite">
           {note || (

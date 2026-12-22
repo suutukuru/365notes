@@ -9,7 +9,7 @@ import { CONFIG } from "@/lib/config";
 import { dayNumber, monthDay, todayIn } from "@/lib/dates";
 import { useMyWorks, workTitle } from "@/lib/works";
 
-/** 書いている作品の一覧。表紙をさわると、その本が開く */
+/** 自分の本の一覧。表紙をさわるとその本の目次へ、「書く」ですぐ今日の頁へ */
 export default function WorksPage() {
   return (
     <Shell>
@@ -23,7 +23,7 @@ function Works({ profile }: { profile: Profile }) {
   return (
     <main className="page fade-in">
       <section className="greeting">
-        <h1 className="greeting__date">書いている作品</h1>
+        <h1 className="greeting__date">自分の本</h1>
       </section>
       {failed ? (
         <button type="button" className="btn btn--ghost" onClick={reload}>
@@ -36,7 +36,7 @@ function Works({ profile }: { profile: Profile }) {
           <ul className="works">
             {works.map((w) => (
               <li key={w.id} className="works__own">
-                <Link href={`/w/${w.id}`} className="work">
+                <Link href={`/w/${w.id}/toc`} className="work">
                   <Cover id={w.id} title={w.title} />
                   <span className="work__body">
                     <span className="work__title">{workTitle(w)}</span>
@@ -45,14 +45,16 @@ function Works({ profile }: { profile: Profile }) {
                       <i style={{ width: `${Math.min(100, (w.chars / CONFIG.bookChars) * 100)}%` }} />
                     </span>
                     <span className="work__meta">
-                      {w.chars.toLocaleString()}字・{w.visibility === "public" ? "公開中" : "非公開"}
+                      {w.chars.toLocaleString()}字・{w.visibility === "private" ? "非公開" : w.released ? `${w.released}日ぶん公開中` : "公開した日はまだない"}
                       {w.cheers > 0 && `・${w.cheers}人が楽しみに`}
                     </span>
                   </span>
                 </Link>
-                <Link href={`/w/${w.id}/edit`} className="works__edit">
-                  表紙と設定
-                </Link>
+                {writable(w, profile.timezone) && (
+                  <Link href={`/w/${w.id}`} className="btn btn--primary btn--small" aria-label={`${workTitle(w)}の今日の分を書く`}>
+                    書く
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -63,6 +65,11 @@ function Works({ profile }: { profile: Profile }) {
       )}
     </main>
   );
+}
+
+function writable(w: OwnWork, tz: string) {
+  const day = dayNumber(w.start_date, todayIn(tz));
+  return day >= 1 && day <= w.days;
 }
 
 function progress(w: OwnWork, tz: string) {

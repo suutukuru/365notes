@@ -7,9 +7,10 @@ import { SITE_NAME } from "@/lib/site";
 
 /** 上の見出し：屋号だけ。行き先は下のタブで */
 export function Masthead({ aside }: { aside?: React.ReactNode }) {
+  const { status, profile } = useSession();
   return (
     <header className="masthead">
-      <Link href="/" className="masthead__title">
+      <Link href={status === "authenticated" && profile ? "/works" : "/"} className="masthead__title">
         <span className="seal">綴</span>
         {SITE_NAME}
       </Link>
@@ -22,11 +23,6 @@ const Icon = {
   shelf: (
     <svg viewBox="0 0 24 24" aria-hidden>
       <path d="M5 5v14M9.5 5v14M5 5h4.5M5 19h4.5M9.5 7.5H14V19H9.5M15.2 7.6l3.9-1 3 11.3-3.9 1z" />
-    </svg>
-  ),
-  toc: (
-    <svg viewBox="0 0 24 24" aria-hidden>
-      <path d="M9 6.5h11M9 12h11M9 17.5h11M4 6.5h1M4 12h1M4 17.5h1" />
     </svg>
   ),
   read: (
@@ -57,20 +53,15 @@ export function TabBar() {
   const authed = status === "authenticated" && profile;
   return (
     <nav className="tabbar" aria-label="メイン">
-      <div className="tabbar__inner" style={authed ? undefined : { gridTemplateColumns: "repeat(3, 1fr)" }}>
-        <Link href="/" aria-current={cur((p) => p === "/" || p.startsWith("/w"))}>
+      <div className="tabbar__inner">
+        {/* 何冊も書いていることがあるので、書く画面ではなく一覧へ。書く画面はアプリを開いたときに出る */}
+        <Link href={authed ? "/works" : "/"} aria-current={cur((p) => p === "/" || p.startsWith("/w"))}>
           {Icon.read}
-          本
+          {authed ? "自分の本" : "本"}
         </Link>
-        {authed && (
-          <Link href="/toc" aria-current={cur((p) => p.startsWith("/toc"))}>
-            {Icon.toc}
-            目次
-          </Link>
-        )}
         <Link href="/discover" aria-current={cur((p) => p.startsWith("/discover") || p.startsWith("/read") || p.startsWith("/u/") || p.startsWith("/@"))}>
           {Icon.shelf}
-          本棚
+          みんなの本棚
         </Link>
         {authed ? (
           <Link href="/me" aria-current={cur((p) => p.startsWith("/me"))}>

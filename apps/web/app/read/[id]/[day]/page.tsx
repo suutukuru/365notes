@@ -102,7 +102,7 @@ export default function ReadDayPage() {
     <div className={`reader ${quiet ? "is-quiet" : ""}`} data-paper={view.paper}>
       <header className="book__bar">
         <Link href={`/read/${id}`} className="book__side">
-          ‹ 目次
+          ‹ 作品
         </Link>
         <span className="book__date">{error ? "続きをひらけませんでした" : workTitle(work)}</span>
         <span className="book__end">
