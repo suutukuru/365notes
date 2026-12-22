@@ -17,7 +17,7 @@ const MAX_SHEETS = 9; // これより多いと一枚が速すぎて、文字が�
 const COVER_MS = 620; // 表紙が開く
 const FLIP_MS = 420; // 一枚がめくれる
 const FADE_MS = 220; // 本物の頁へ溶ける
-const WAIT_MS = 600; // 文字を待つ上限。間に合わなければ日付だけでめくる
+const WAIT_MS = 400; // さわってから文字を待つ上限。間に合わなければ日付だけでめくる
 
 let played = false; // アプリを開いたとき一度だけ（タブを行き来しても繰り返さない）
 
@@ -51,33 +51,56 @@ export function buildSheets(today: string, glimpses: Glimpse[], fallback: Direct
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-/** 閉じた本が開き、元日から今日までの頁がめくれて、今日の頁で止まる。さわると飛ばせる */
-export function BookOpening({ today: initialToday, binding, onDone }: { today: string; binding: Direction; onDone: () => void }) {
-  const [today] = useState(initialToday);
-  const [sheets, setSheets] = useState<Sheet[] | null>(null);
+/**
+ * 閉じた本が置いてあり、さわると開く。元日から今日までの頁がめくれて、今日の頁で止まる。
+ * めくれている途中でもう一度さわると飛ばせる。
+ */
+export function BookOpening({
+  today: liveToday,
+  binding,
+  onOpen,
+  onDone,
+}: {
+  today: string;
+  binding: Direction;
+  /** 開きはじめたとき。閉じたまま日付が変わっていることもあるので、開く頁の日付を渡す */
+  onOpen: (date: string) => void;
+  onDone: () => void;
+}) {
+  const [opened, setOpened] = useState<{ date: string; sheets: Sheet[] } | null>(null);
+  const [touched, setTouched] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
+  const today = opened?.date ?? liveToday;
+  const sheets = opened?.sheets ?? null;
 
+  // ちらっと見せる文字は、閉じているあいだに取っておく
+  const glimpses = useRef<Promise<Glimpse[]>>(Promise.resolve([]));
   useEffect(() => {
-    let live = true;
-    const start = (g: Glimpse[]) => {
-      if (!live) return;
-      live = false;
-      played = true;
-      setSheets(buildSheets(today, g, binding));
-    };
-    const limit = setTimeout(() => start([]), WAIT_MS);
-    // 閉じた表紙がひと呼吸見えてから開く
-    const breath = new Promise((r) => setTimeout(r, 300));
-    Promise.all([api<{ pages: Glimpse[] }>("GET", `/api/me/glimpses/${today}`), breath])
-      .then(([r]) => start(r.pages))
-      .catch(() => {});
+    glimpses.current = api<{ pages: Glimpse[] }>("GET", `/api/me/glimpses/${liveToday}`)
+      .then((r) => r.pages)
+      .catch(() => []);
+  }, [liveToday]);
+
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
     return () => {
-      live = false;
-      clearTimeout(limit);
+      alive.current = false;
     };
-  }, [today, binding]);
+  }, []);
+
+  const open = async () => {
+    if (touched) return onDone(); // 二度目は飛ばす
+    setTouched(true);
+    played = true;
+    const date = liveToday;
+    onOpen(date);
+    const limit = new Promise<Glimpse[]>((r) => setTimeout(() => r([]), WAIT_MS));
+    const g = await Promise.race([glimpses.current, limit]);
+    if (alive.current) setOpened({ date, sheets: buildSheets(date, g, binding) });
+  };
 
   // はじめと終わりはゆっくり、途中は速く。年末の9枚でも、開きはじめからめくり終わりまで 1.7 秒ほど
   const delays = useMemo(() => {
@@ -105,13 +128,9 @@ export function BookOpening({ today: initialToday, binding, onDone }: { today: s
     <div
       className={`opening opening--${binding} ${sheets ? "is-open" : ""} ${leaving ? "is-leaving" : ""}`}
       style={{ "--cover-ms": `${COVER_MS}ms`, "--flip-ms": `${FLIP_MS}ms`, "--fade-ms": `${FADE_MS}ms` } as CSSProperties}
-      onClick={() => {
-        played = true;
-        onDone();
-      }}
-      aria-hidden
+      onClick={open}
     >
-      <div className="opening__book">
+      <div className="opening__book" aria-hidden>
         <SheetFace sheet={{ date: today, text: "", direction: binding }} />
         {sheets?.map((s, i) => (
           <SheetFace key={s.date} sheet={s} turning style={{ zIndex: n - i, animationDelay: `${delays[i]}ms` }} />
@@ -120,6 +139,10 @@ export function BookOpening({ today: initialToday, binding, onDone }: { today: s
           <span className="opening__label">{kanjiYear(Number(today.slice(0, 4)))}年</span>
         </div>
       </div>
+      {/* 画面のどこをさわっても開く。ボタンはキーボードと読み上げのため（押すと外側の onClick に届く） */}
+      <button type="button" className={`opening__hint ${touched ? "is-gone" : ""}`} aria-label={touched ? "演出を飛ばす" : undefined}>
+        本を開く
+      </button>
     </div>
   );
 }

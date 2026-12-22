@@ -132,7 +132,7 @@ export function MyBook({ userId, profile, today: initialToday, start, opening = 
         canGo={(d, n) => target(d, n) !== null}
       />
       {!editing && <TabBar />}
-      {isOpening && <BookOpening today={initialToday} binding={binding} onDone={() => setIsOpening(false)} />}
+      {isOpening && <BookOpening today={today} binding={binding} onOpen={setDate} onDone={() => setIsOpening(false)} />}
     </div>
   );
 }
