@@ -1613,3 +1613,116 @@ a.cal__cell:active {
 .dateline__author {
   border-bottom: 1px solid var(--rule-strong);
 }
+
+/* 本を開く演出：閉じた本が開き、元日から今日までの頁がめくれる */
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: var(--paper-deep);
+  perspective: 1600px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.opening.is-leaving {
+  opacity: 0;
+  transition: opacity var(--fade-ms) linear;
+}
+/* 閉じているときは机の上の一冊。開きながら近づいて、画面いっぱいの頁になる */
+.opening__book {
+  position: absolute;
+  inset: 0;
+  transform: scale(0.7);
+  transform-style: preserve-3d;
+}
+.is-open .opening__book {
+  transform: none;
+  transition: transform var(--cover-ms) var(--ease);
+}
+.opening__sheet,
+.opening__cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  --turn: -180deg;
+}
+.opening--vertical .opening__sheet,
+.opening--vertical .opening__cover {
+  transform-origin: right center; /* 縦書きの本は右で綴じる */
+  --turn: 180deg;
+}
+.opening__sheet {
+  overflow: hidden;
+  padding-top: calc(3.4rem + env(safe-area-inset-top));
+  background: var(--paper);
+  box-shadow: 0 0 0 1px #d9d1c1; /* 頁の縁。何枚も重なるので、濃くならないよう不透明の線にする */
+}
+.opening__sheet .leaf {
+  height: calc(100% - 7rem);
+}
+/* めくれる頁に、綴じ目からの淡い陰 */
+.opening__sheet.is-turning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(38, 35, 31, 0.14), transparent 35%);
+}
+.opening--vertical .opening__sheet.is-turning::after {
+  background: linear-gradient(to left, rgba(38, 35, 31, 0.14), transparent 35%);
+}
+.opening__sheet.is-turning {
+  will-change: transform;
+  animation: leafOver var(--flip-ms) cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+}
+.opening__text {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.opening__folio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1.2rem);
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+.opening__cover {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.22), transparent 7%) var(--iro-ai);
+  border-radius: 3px 8px 8px 3px;
+  box-shadow: 0 18px 50px rgba(38, 35, 31, 0.3);
+  will-change: transform;
+}
+.opening--vertical .opening__cover {
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.22), transparent 7%) var(--iro-ai);
+  border-radius: 8px 3px 3px 8px;
+}
+.is-open .opening__cover {
+  animation: leafOver var(--cover-ms) cubic-bezier(0.5, 0, 0.4, 1) both;
+}
+/* 題簽 */
+.opening__label {
+  position: absolute;
+  top: 9%;
+  left: 12%;
+  padding: 1.6rem 0.85rem;
+  background: var(--paper-sheet);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.24em;
+  writing-mode: vertical-rl;
+}
+@keyframes leafOver {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(var(--turn));
+  }
+}

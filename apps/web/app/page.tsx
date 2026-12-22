@@ -26,7 +26,7 @@ export default function Home() {
     );
   }
   const today = todayIn(profile.timezone);
-  return <MyBook userId={userId} profile={profile} today={today} start={today} />;
+  return <MyBook userId={userId} profile={profile} today={today} start={today} opening />;
 }
 
 function Welcome() {

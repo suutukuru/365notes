@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commit, newUser } from "./helpers";
+import { anon, commit, newUser } from "./helpers";
 
 function draft(c: Awaited<ReturnType<typeof newUser>>, date: string, body: Record<string, unknown>) {
   return c.req("PUT", `/api/me/drafts/${date}`, {
@@ -137,6 +137,22 @@ describe("綴じる・下書き", () => {
     expect(again.entry.revision).toBe(3);
     expect((await commit(u, "2026-01-12", "古い端末", { base_revision: 1 })).status).toBe(409);
     expect((await u.req("DELETE", "/api/me/entries/2026-01-12?revision=2")).status).toBe(409);
+  });
+});
+
+describe("本を開く演出の頁", () => {
+  it("本人の、その年の指定日より前だけを、最大12日ぶん返す", async () => {
+    const u = await newUser();
+    const other = await newUser();
+    await commit(other, "2026-03-01", "ほかの人の頁", { visibility: "public" });
+    await commit(u, "2025-12-31", "去年の頁");
+    for (let d = 1; d <= 20; d++) await commit(u, `2026-03-${String(d).padStart(2, "0")}`, `${d}日の頁`);
+    const get = async (date: string) => (await (await u.req("GET", `/api/me/glimpses/${date}`)).json<any>()).pages;
+    const all = await get("2026-03-20");
+    expect(all).toHaveLength(12);
+    expect(all.at(-1)).toMatchObject({ date: "2026-03-19", text: "19日の頁" });
+    expect((await get("2026-03-03")).map((p: any) => p.text)).toEqual(["1日の頁", "2日の頁"]);
+    expect((await anon().req("GET", "/api/me/glimpses/2026-03-20")).status).toBe(401);
   });
 });
 

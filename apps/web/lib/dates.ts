@@ -69,3 +69,14 @@ export function isValidDate(s: string): boolean {
 
 export const MONTH_NAMES = ["睦月", "如月", "弥生", "卯月", "皐月", "水無月", "文月", "葉月", "長月", "神無月", "霜月", "師走"];
 export const WEEK_LABELS = WEEK;
+
+export const addDays = (date: string, n: number) => {
+  const { y, m, d } = parts(date);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+/** 元日を 1 とした日数 */
+export const dayOfYear = (date: string) => {
+  const { y, m, d } = parts(date);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+};
+export const daysOfYear = (y: number) => (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000;

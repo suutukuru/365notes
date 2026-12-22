@@ -5,10 +5,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { flushSync } from "react-dom";
 import { api, type Profile } from "@/lib/api";
 import { CONFIG, type Direction } from "@/lib/config";
-import { kanjiMonthDay, kanjiYear, monthDay, parts, todayIn, weekday } from "@/lib/dates";
+import { addDays, dayOfYear, daysOfYear, kanjiMonthDay, kanjiYear, monthDay, parts, todayIn, weekday } from "@/lib/dates";
 import { pageOfOffset, paginate } from "@/lib/paginate";
 import { countGraphemes } from "@/lib/text";
 import { STATUS_LABEL, useDayPage } from "@/lib/useDayPage";
+import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { TabBar } from "./Masthead";
 
 /**
@@ -33,21 +34,12 @@ export function setBookShowsBlank(show: boolean) {
   } catch {}
 }
 
-const addDays = (date: string, n: number) => {
-  const { y, m, d } = parts(date);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-};
-const dayOfYear = (date: string) => {
-  const { y, m, d } = parts(date);
-  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
-};
-const daysOfYear = (y: number) => (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000;
-
 type Enter = "first" | "last";
 
-export function MyBook({ userId, profile, today: initialToday, start }: { userId: string; profile: Profile; today: string; start: string }) {
+export function MyBook({ userId, profile, today: initialToday, start, opening = false }: { userId: string; profile: Profile; today: string; start: string; opening?: boolean }) {
   const binding = profile.default_direction; // 本の綴じ方向
   const [today, setToday] = useState(initialToday);
+  const [isOpening, setIsOpening] = useState(() => opening && shouldPlayOpening());
   const [date, setDate] = useState(start > initialToday ? initialToday : start);
   // 開いたまま日付が変わっても「今日」を進める（「今日へ」で新しい頁へ）
   useEffect(() => {
@@ -140,6 +132,7 @@ export function MyBook({ userId, profile, today: initialToday, start }: { userId
         canGo={(d, n) => target(d, n) !== null}
       />
       {!editing && <TabBar />}
+      {isOpening && <BookOpening today={initialToday} binding={binding} onDone={() => setIsOpening(false)} />}
     </div>
   );
 }

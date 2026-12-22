@@ -237,6 +237,28 @@ async function loadOwnDraft(db: D1Database, userId: string, date: string) {
     .first<DraftRow>();
 }
 
+/**
+ * 本を開く演出でちらっと見せる頁：その年の、date より前に書いた日から均等に最大12日。
+ * 本人だけの情報（非公開も含む）。本文は頭だけを返す。
+ */
+meRoutes.get("/glimpses/:date", async (c) => {
+  const date = c.req.param("date");
+  if (!isValidDate(date)) return badRequest(c, "invalid_date");
+  const { results } = await c.env.DB.prepare(
+    `WITH r AS (
+       SELECT entry_date, substr(content, 1, 160) AS text, writing_direction,
+              ROW_NUMBER() OVER (ORDER BY entry_date) AS i, COUNT(*) OVER () AS n
+         FROM entries WHERE user_id = ? AND entry_date >= ? AND entry_date < ?
+     )
+     SELECT entry_date AS date, text, writing_direction FROM r
+      WHERE n <= 12 OR (i * 12) / n <> ((i - 1) * 12) / n
+      ORDER BY entry_date`,
+  )
+    .bind(uid(c), `${yearOf(date)}-01-01`, date)
+    .all<{ date: string; text: string; writing_direction: Direction }>();
+  return c.json({ pages: results });
+});
+
 /** 自分の投稿（本文・下書き・前後） */
 meRoutes.get("/entries/:date", async (c) => {
   const date = c.req.param("date");
