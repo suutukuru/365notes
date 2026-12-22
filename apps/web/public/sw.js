@@ -75,7 +75,7 @@ async function keptPage(path) {
 const offlinePage = () =>
   new Response(
     `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>つながっていません</title>
-<body style="margin:0;display:grid;place-content:center;justify-items:center;gap:1rem;min-height:100vh;background:#f5f1e8;color:#26231f;font-family:serif"><p>この画面は、つながっているときに見られます。</p><p><a href="/" style="color:#a63b24">自分の本をひらく</a></p>`,
+<body style="margin:0;display:grid;place-content:center;justify-items:center;gap:1rem;min-height:100vh;background:#f7f2ea;color:#3b2f27;font-family:serif"><p>この画面は、つながっているときに見られます。</p><p><a href="/" style="color:#6d462e">自分の本をひらく</a></p>`,
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
 

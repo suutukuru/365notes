@@ -871,8 +871,8 @@ body:has(.is-editing[data-paper="night"]) {
 }
 .chip[aria-pressed="true"] {
   border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper-sheet);
+  background: var(--main, var(--ink));
+  color: var(--on-main, var(--paper-sheet));
 }
 .chip[disabled] {
   opacity: 0.45;

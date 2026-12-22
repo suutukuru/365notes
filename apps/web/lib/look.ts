@@ -4,8 +4,8 @@
  * 書く欄の書体はここでは変えない（Web フォントにすると入力が遅れるため。lib/view.ts）。
  */
 
-/** 「見た目を試す」のボタンを出すか。見た目が決まったら false にする */
-export const LOOK_LAB = true;
+/** 「見た目を試す」を使えるようにするか。false のあいだは、ボタンも、端末に覚えた見た目も効かず、いつも DEFAULT_LOOK */
+export const LOOK_LAB: boolean = false;
 
 type Option = { id: string; label: string; note?: string; dots?: readonly string[]; google?: string };
 
@@ -86,11 +86,11 @@ export type LookKey = keyof typeof LOOKS;
 export type Look = Record<LookKey, string>;
 export const LOOK_KEYS = Object.keys(LOOKS) as LookKey[];
 
-export const DEFAULT_LOOK: Look = { palette: "indigo", style: "classic", font: "klee", heading: "double", align: "left", shelf: "list", tabs: "bar" };
+export const DEFAULT_LOOK: Look = { palette: "sepia", style: "classic", font: "mincho", heading: "double", align: "center", shelf: "grid", tabs: "bar" };
 
 export const PRESETS: readonly { label: string; look: Look }[] = [
-  { label: "標準", look: DEFAULT_LOOK },
-  { label: "喫茶店", look: { palette: "sepia", style: "classic", font: "mincho", heading: "double", align: "center", shelf: "grid", tabs: "bar" } },
+  { label: "喫茶店（標準）", look: DEFAULT_LOOK },
+  { label: "藍", look: { palette: "indigo", style: "classic", font: "klee", heading: "double", align: "left", shelf: "list", tabs: "bar" } },
   { label: "森の図書室", look: { palette: "forest", style: "soft", font: "klee", heading: "bar", align: "left", shelf: "spine", tabs: "float" } },
   { label: "春", look: { palette: "sakura", style: "soft", font: "maru", heading: "tag", align: "left", shelf: "card", tabs: "float" } },
   { label: "夜の書斎", look: { palette: "night", style: "classic", font: "mincho", heading: "double", align: "center", shelf: "spine", tabs: "text" } },
