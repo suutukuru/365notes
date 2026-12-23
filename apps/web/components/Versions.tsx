@@ -54,7 +54,7 @@ export function VersionSheet({
             </button>
           ) : (
             <h2 id="versions-title" className="sheet__title">
-              前の文
+              履歴
             </h2>
           )}
           <button type="button" className="text-btn" onClick={onClose}>
@@ -86,7 +86,7 @@ export function VersionSheet({
               ))}
             </ul>
           ) : (
-            <p className="empty-note">まだありません。書き直していくと、10分ほどの間をおいて、前の文がここに残ります。</p>
+            <p className="empty-note">まだありません。書き直していくと、10分ほどの間をおいて、前の文がここに残り、選んで戻せます。</p>
           )}
         </div>
         {open && typeof open.text === "string" && open.text !== "failed" && (
@@ -94,7 +94,7 @@ export function VersionSheet({
             <button type="button" className="btn btn--primary btn--block" onClick={() => onPick(open.text as string)}>
               この文に戻す
             </button>
-            <p className="muted small">いまの文も「前の文」に残るので、あとから戻せます。</p>
+            <p className="muted small">いまの文も「履歴」に残るので、あとから戻せます。</p>
           </div>
         )}
       </div>

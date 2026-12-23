@@ -199,6 +199,7 @@ button {
 }
 
 .tabbar {
+  flex-wrap: wrap;
   position: fixed;
   left: 0;
   right: 0;
@@ -1655,4 +1656,74 @@ a.cal__cell:active {
   to {
     visibility: visible;
   }
+}
+
+.caution {
+  max-width: 24rem;
+  margin: 1.1rem auto 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--shu);
+  border-radius: var(--radius);
+  background: var(--paper-sheet);
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: left;
+}
+.caution__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--shu-ink);
+}
+.tabs-intro {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.7rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.tabs-intro .text-btn {
+  flex: none;
+}
+.works--sample {
+  margin: 1rem 0 1.4rem;
+  opacity: 0.6;
+}
+.faq {
+  border-bottom: 1px solid var(--rule-strong);
+}
+.faq summary {
+  position: relative;
+  padding: 0.85rem 2rem 0.85rem 0;
+  font-weight: 600;
+  line-height: 1.7;
+  list-style: none;
+  cursor: pointer;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: "";
+  position: absolute;
+  top: 1.35rem;
+  right: 0.4rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--ink-soft);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.faq[open] summary::after {
+  top: 1.6rem;
+  transform: rotate(225deg);
+}
+.faq__a {
+  margin: 0 0 1rem;
+  padding: 0.1rem 0 0.1rem 0.9rem;
+  border-left: 3px solid var(--rule-strong);
 }

@@ -72,11 +72,12 @@ export default function MePage() {
           <>
             <section className="greeting">
               <h1 className="greeting__date">私</h1>
-              <p className="greeting__sub">{guest ? "登録せずに書いています。この端末でだけ開けます。" : "書き手の名前は、まだ決めていません。"}</p>
+              <p className="greeting__sub">{guest ? "まだ登録していません。いま書いている本は、このブラウザでだけ開けます。" : "書き手の名前は、まだ決めていません。"}</p>
             </section>
             <Link href="/keep" className="btn btn--primary btn--block">
-              {guest ? "Face IDや指紋で、この本を残す" : "名前を決める"}
+              {guest ? "登録して、この本を残す" : "名前を決める"}
             </Link>
+            {guest && <p className="field__hint">Face IDや指紋だけで登録できます。メールアドレスもパスワードも要りません。</p>}
           </>
         )}
         {named && <div className="profile-head">
@@ -99,7 +100,7 @@ export default function MePage() {
           {unread > 0 && <span className="dot" role="img" aria-label={`新しいお知らせが${unread}件`} />}
         </Link>
 
-        <h2 className="section-title">設定<Link href="/settings">表示と書く画面の設定 ›</Link></h2>
+        <h2 className="section-title">設定<Link href="/settings">読む画面・書く画面の設定 ›</Link></h2>
         <dl className="panel settings">
           <div className="settings__row">
             <dt>新しい作品の向き</dt>
@@ -127,7 +128,7 @@ export default function MePage() {
         )}
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: "1.6rem" }}>
           <button className="text-btn" onClick={() => setLeaving(true)}>
-            ログアウト
+            {guest ? "登録しないで、この本を手放す" : "ログアウト"}
           </button>
           {!guest && <Withdraw />}
         </div>
@@ -135,31 +136,31 @@ export default function MePage() {
           <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="leave-title" onClick={closeLeave}>
             <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
               <h2 id="leave-title" className="sheet__title">
-                {guest ? "この本は、もう開けなくなります" : "ログアウトしますか"}
+                {guest ? "この本を手放しますか" : "ログアウトしますか"}
               </h2>
               <p className="muted small">
                 {guest
-                  ? "登録していないので、ログアウトすると、書いた本を二度と開けません。続けて書くなら、先に残してください。"
-                  : "保存した作品は消えません。Face IDや指紋、または復旧コードで、また続きから書けます。"}
+                  ? "まだ登録していないので、手放すと、ここで書いた本を二度と開けません。続けて書くなら、先に登録してください。"
+                  : "本は消えません。Face IDや指紋、または復旧コードでログインすれば、続きから書けます。"}
               </p>
               {stuck && (
                 <p className="error" role="alert">
-                  いまはつながっていないので、ログアウトできません。つながっているところで、もう一度押してください。
+                  いまはつながっていないので、できません。つながっているところで、もう一度押してください。
                 </p>
               )}
               {unsent > 0 && (
                 <p className="error" role="alert">
-                  まだ保存できていない頁が{unsent}枚、この端末に残っています。このままログアウトすると、その文は消えます。通信できるところで開き直すと保存されます。
+                  まだ保存できていない頁が{unsent}枚、この端末に残っています。このまま進むと、その文は消えます。通信できるところで開き直すと保存されます。
                 </p>
               )}
               <div className="sheet__actions">
                 {guest && (
                   <Link href="/keep" className="btn btn--primary">
-                    この本を残す
+                    登録して、この本を残す
                   </Link>
                 )}
                 <button type="button" className={`btn ${unsent || guest ? "btn--shu" : "btn--primary"}`} onClick={leave}>
-                  {unsent || guest ? "それでもログアウトする" : "ログアウトする"}
+                  {guest ? "手放す（元に戻せません）" : unsent ? "それでもログアウトする" : "ログアウトする"}
                 </button>
                 <button type="button" className="btn btn--ghost" onClick={closeLeave}>
                   やめる

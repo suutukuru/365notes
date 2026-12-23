@@ -17,6 +17,7 @@ export function spanDays(start: string, span: Span): number {
 /** その日数が、どの長さにあたるか */
 export const spanOf = (days: number): Span => (days <= 7 ? "week" : days <= 31 ? "month" : "year");
 export const lastDate = (start: string, span: Span) => addDays(start, spanDays(start, span) - 1);
+export const isSpan = (v: unknown): v is Span => SPANS.some((s) => s.id === v);
 /** 選べるはじめの日 */
 export const START_MIN = "2020-01-01";
 export const startMax = (today: string) => `${parts(today).y + 1}-12-31`;

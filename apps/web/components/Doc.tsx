@@ -16,10 +16,20 @@ export function Doc({ title, lead, children }: { title: string; lead?: React.Rea
   );
 }
 
-/** 規約・プライバシーポリシーの頭：まだ確定していなければ、そう断る */
+/** よくある質問の一つ。質問だけを並べ、押すと答えが開く */
+export function Faq({ q, children }: { q: string; children: React.ReactNode }) {
+  return (
+    <details className="faq">
+      <summary>{q}</summary>
+      <div className="faq__a">{children}</div>
+    </details>
+  );
+}
+
+/** 規約・プライバシーポリシーの頭：運営者名などが決まるまでは、試験公開中だと断る */
 export function DocStatus() {
   if (OPERATOR && CONTACT_EMAIL && TERMS_DATE) return <p className="faint small">{TERMS_DATE} 制定</p>;
-  return <p className="doc__draft">これは準備中の案です。運営者の名前と問い合わせ先を入れ、内容を確かめたうえで、正式な公開までに確定します。</p>;
+  return <p className="doc__draft">いまは試験公開中で、運営者の名前と問い合わせ先は準備中です。正式に公開するまでに書き加えます。内容を変えるときは、前もって本サービスの中でお知らせします。</p>;
 }
 
 export const operatorName = OPERATOR ?? "運営者名（準備中）";

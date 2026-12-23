@@ -67,7 +67,7 @@ export function Keys() {
 
   return (
     <>
-      <h2 className="section-title">本をひらく鍵</h2>
+      <h2 className="section-title">ログイン方法</h2>
       <dl className="panel settings">
         {keys.map((k) => (
           <div className="settings__row" key={k.id}>
@@ -100,11 +100,11 @@ export function Keys() {
         </p>
       )}
       <p className="field__hint" role="status">
-        {note || "鍵は、iCloudやGoogleなどを通して、同じアカウントの端末でも使えることがあります。"}
+        {note || "iCloudやGoogleなどを通して、同じアカウントのほかの端末でも、そのままログインできることがあります。"}
       </p>
       {target && (
-        <Sheet title="この鍵を消しますか" onClose={() => !busy && setTarget(null)}>
-          <p className="muted small">{label(target)}した鍵では、もう開けなくなります。ほかの端末のログインも切れます。端末をなくしたときに使ってください。</p>
+        <Sheet title="このログイン方法を消しますか" onClose={() => !busy && setTarget(null)}>
+          <p className="muted small">{label(target)}したFace IDや指紋では、もうログインできなくなります。ほかの端末のログインも切れます。端末をなくしたときに使ってください。</p>
           {error && (
             <p className="error" role="alert">
               {error}

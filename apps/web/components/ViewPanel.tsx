@@ -49,7 +49,7 @@ export function ViewPanel() {
   const pick = <K extends keyof ViewSettings>(k: K) => (x: ViewSettings[K]) => setView({ [k]: x });
   return (
     <>
-      <p className="set__lead">自分の画面だけの設定です。ほかの人の見え方は変わりません。</p>
+      <p className="set__lead">「読む」で本の形にしたときの見た目です。書く画面や、ほかの人の見え方は変わりません。選ぶと、すぐ保存されます。</p>
       {v.layout === "fit" ? (
         <SizeStepper sizes={SIZES} value={v.size} onPick={(size) => setView({ size })} />
       ) : (
@@ -92,7 +92,7 @@ export function ViewPanel() {
         </div>
       </div>
       <button type="button" className="set__more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-        {more ? "くわしい設定をしまう" : "くわしく（行間・余白・めくり方など）"}
+        {more ? "くわしい設定を閉じる" : "くわしく（行間・余白・めくり方など）"}
       </button>
       {more && (
         <>
@@ -158,6 +158,7 @@ export function WritePanel() {
   const v = useView();
   return (
     <>
+      <p className="set__lead">文章を打つ画面の見た目です。本の形にしたときの見た目は変わりません。選ぶと、すぐ保存されます。</p>
       <SizeStepper sizes={WRITE_SIZES} value={v.writeSize} onPick={(writeSize) => setView({ writeSize })} />
       <Choice
         label="書体"
@@ -167,7 +168,6 @@ export function WritePanel() {
           ["mincho", "明朝"],
         ]}
         onPick={(writeFont) => setView({ writeFont })}
-        hint="書くときだけの書体です。本にしたときの書体は「読む画面」で選べます"
       />
       <Toggle label="はじめに日付を入れる" value={v.autoDate} onPick={(autoDate) => setView({ autoDate })} hint="白紙の日を開くと、一行目に「12月22日（火）」のように入っています。ふつうの文なので、消したり直したりできます" />
       <Toggle label="改行したら、次の行も字下げする" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行のはじめに空白を入れて書いているときだけ働きます" />

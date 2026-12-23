@@ -422,7 +422,7 @@ export const Editor = forwardRef<
     null,
     { label: "字下げ", icon: ICONS.indent, run: alignIndent },
     { label: "区切り", icon: ICONS.marks, run: () => setMarksOpen((o) => !o), on: marksOpen },
-    { label: "前の文", icon: ICONS.versions, run: () => (taRef.current?.blur(), setVersions(true)) },
+    { label: "履歴", icon: ICONS.versions, run: () => (taRef.current?.blur(), setVersions(true)) },
     { label: "設定", icon: ICONS.settings, run: () => (taRef.current?.blur(), setSettings(true)) },
   ];
   // 押してもキーボードが閉じないように、フォーカスを移さない
@@ -597,17 +597,17 @@ const Spark = memo(function Spark() {
   if (!text)
     return (
       <button type="button" onClick={draw}>
-        きっかけをひとつ
+        書きだしのヒントを見る
       </button>
     );
   return (
     <>
       <p aria-live="polite">{text}</p>
       <button type="button" onClick={draw}>
-        ほかのきっかけ
+        ほかのヒント
       </button>
       <button type="button" onClick={() => setText("")}>
-        しまう
+        閉じる
       </button>
     </>
   );

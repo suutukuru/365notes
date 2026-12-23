@@ -16,7 +16,7 @@ export interface AfterLogin {
   cheer?: string;
 }
 
-/** 前に残した本があるはずの人か。ホーム画面から開いたものは、記録が別になっているので、置いた人は残した人とみなす */
+/** 前に登録した本があるはずの人か。ホーム画面から開いたものは、記録が別になっているので、置いた人は登録した人とみなす */
 export const cameBefore = (): boolean => {
   try {
     return installed() || localStorage.getItem(KNOWN) !== null;
@@ -43,6 +43,26 @@ export function afterLogin(): AfterLogin | null {
     return null;
   }
 }
+
+const TABS = "365notes:tabs-intro";
+/** はじめて本ができた人に、下のタブの使い分けを一度だけ伝える */
+export const introduceTabs = () => {
+  try {
+    localStorage.setItem(TABS, "1");
+  } catch {}
+};
+export const tabsIntroduced = (): boolean => {
+  try {
+    return localStorage.getItem(TABS) === null;
+  } catch {
+    return true;
+  }
+};
+export const endTabsIntro = () => {
+  try {
+    localStorage.removeItem(TABS);
+  } catch {}
+};
 
 /** 登録せずに書きはじめる（もう入っていれば、そのまま） */
 export const startGuest = () => api("POST", "/api/auth/guest", { timezone: browserTimeZone() });

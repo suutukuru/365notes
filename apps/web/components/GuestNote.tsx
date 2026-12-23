@@ -11,9 +11,9 @@ export function GuestNote() {
   if (!guest) return null;
   return (
     <p className="guest-note">
-      <span>この端末でだけ開けます</span>
+      <span>未登録なので、このブラウザでだけ開けます</span>
       <Link href="/keep" className="inline-link">
-        この本を残す
+        登録する
       </Link>
     </p>
   );
@@ -33,12 +33,12 @@ export function KeepSuggestion({ written }: { written: number }) {
     <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="keep-title" onClick={() => setOpen(false)}>
       <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
         <h2 id="keep-title" className="sheet__title">
-          この本を、残しておきませんか
+          登録して、この本を残しませんか
         </h2>
-        <p className="muted small">いまは、この端末のこのブラウザでだけ開けます。Face IDや指紋で残しておくと、データを消したり端末を替えたりしても、続きを書けます。メールアドレスもパスワードも要りません。</p>
+        <p className="muted small">いまは、この端末のこのブラウザでだけ開けます。Face IDや指紋で登録しておくと、データを消したり端末を替えたりしても、続きを書けます。メールアドレスもパスワードも要りません。</p>
         <div className="sheet__actions">
           <Link href="/keep" className="btn btn--primary">
-            この本を残す
+            登録する
           </Link>
           <button type="button" className="btn btn--ghost" onClick={() => setOpen(false)}>
             いまは書く

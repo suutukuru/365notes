@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Masthead";
-import { Agreement, OutsideFirst, StartWriting } from "@/components/StartWriting";
+import { Agreement, OutsideFirst } from "@/components/StartWriting";
 import { api, ApiError } from "@/lib/api";
 import { insideApp } from "@/lib/browser";
 import { afterLogin, cameBefore, markCame, setAfterLogin, startGuest, type AfterLogin } from "@/lib/entry";
@@ -12,7 +13,7 @@ import { useSession } from "@/lib/session";
 import { sendLeftovers } from "@/lib/usePart";
 import { Loading } from "@/components/Loading";
 
-/** はじめる・前に残した本をひらく */
+/** ログイン（登録した本を開く）。公開などの途中で登録が要るときは、ここから登録もできる */
 export default function LoginPage() {
   const { status, guest, userId, refresh } = useSession();
   const router = useRouter();
@@ -94,40 +95,45 @@ export default function LoginPage() {
   );
   const back = (
     <section className="door-choice">
-      {!guest && <h2 className="section-title">前に残した本をひらく</h2>}
+      {after && !guest && !known && <h2 className="section-title">登録したことがある方</h2>}
       {guest && <p className="muted small">いま書いている本も、いっしょに移ります。</p>}
       {byCode ? (
         <form onSubmit={withCode}>
           <label className="field">
             <span className="field__label">復旧コード</span>
             <input className="field__input recovery-input" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" />
-            <span className="field__hint">本を残したときに控えた、20文字のコードです。</span>
+            <span className="field__hint">登録したときに控えた、20文字のコードです。</span>
           </label>
           {failure}
           <button type="submit" className="btn btn--primary btn--block" disabled={busy || code.length < 20}>
-            コードでひらく
+            復旧コードでログイン
           </button>
         </form>
       ) : (
         <>
-          <button type="button" className={`btn btn--block ${known || guest ? "btn--primary" : "btn--ghost"}`} disabled={busy} onClick={withKey}>
-            Face IDや指紋でひらく
+          <button type="button" className={`btn btn--block ${known || guest || !after ? "btn--primary" : "btn--ghost"}`} disabled={busy} onClick={withKey}>
+            Face IDや指紋でログイン
           </button>
           {failure}
         </>
       )}
       <p style={{ textAlign: "center", marginTop: "0.9rem" }}>
         <button type="button" className="text-btn" onClick={() => (setByCode(!byCode), setError(null))}>
-          {byCode ? "Face IDや指紋でひらく ›" : "復旧コードでひらく ›"}
+          {byCode ? "Face IDや指紋でログインする ›" : "復旧コードを使う ›"}
         </button>
       </p>
     </section>
   );
   const start = !guest && (
     <section className="door-choice" style={{ textAlign: "center" }}>
-      {known && <h2 className="section-title">新しくはじめる</h2>}
+      {(known || !after) && <h2 className="section-title">はじめての方</h2>}
       {!after ? (
-        <StartWriting primary={!known} />
+        <>
+          <Link href="/" className="btn btn--ghost btn--block">
+            登録しないで書きはじめる
+          </Link>
+          <p className="faint small start-note">登録は、書きはじめたあとで「私」からできます。</p>
+        </>
       ) : app ? (
         <OutsideFirst app={app} />
       ) : (
@@ -146,10 +152,10 @@ export default function LoginPage() {
     <Shell>
       <main className="page fade-in">
         <div className="hero" style={{ margin: "6vh 0 1.8rem" }}>
-          <p className="hero__title">{guest ? "前に残した本へ" : known ? "おかえりなさい" : after ? "登録する" : "一冊目を、はじめる"}</p>
-          {after && <p className="small">{after.why}</p>}
+          <p className="hero__title">{after && !guest && !known ? "登録する" : "ログイン"}</p>
+          <p className="small">{after?.why ?? "登録した本を開いて、続きを書けます。メールアドレスやパスワードは使いません。"}</p>
         </div>
-        {known || guest ? (
+        {known || guest || !after ? (
           <>
             {back}
             {start}

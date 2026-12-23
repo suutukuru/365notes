@@ -14,7 +14,7 @@ import { createKey, KEY_MESSAGE } from "@/lib/keys";
 import { useSession } from "@/lib/session";
 import { Loading } from "@/components/Loading";
 
-/** この本を残す：顔や指紋の鍵 → 復旧コード → 書き手の名前。途中でやめても、次は続きから */
+/** 登録する：顔や指紋の鍵 → 復旧コード → 書き手の名前。途中でやめても、次は続きから */
 export default function KeepPage() {
   const { status, guest, recovery, named, profile, refresh } = useSession();
   const router = useRouter();
@@ -58,22 +58,22 @@ export default function KeepPage() {
         {step === 1 && (
           <>
             <section className="greeting">
-              <h1 className="greeting__date">この本を残す</h1>
-              <p className="greeting__sub">{after?.why ?? "書いた本を、これからもずっと開けるようにします。"}</p>
+              <h1 className="greeting__date">登録する</h1>
+              <p className="greeting__sub">{after?.why ?? "登録すると、ブラウザのデータを消しても、端末を替えても、この本を開けます。"}</p>
             </section>
             {app ? (
               <OutsideFirst app={app} />
             ) : (
               <>
                 <ul className="keep-list">
-                  <li>ここまで書いた本は、そのままあなたのものになります。</li>
+                  <li>ここまで書いた本は、そのまま引き継がれます。</li>
                   <li>メールアドレスもパスワードも要りません。</li>
                   <li>ほかの端末でも続きを書け、作品を公開できるようになります。</li>
                 </ul>
                 <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={keep}>
-                  {busy ? "確かめています" : "Face IDや指紋で、この本を残す"}
+                  {busy ? "確かめています" : "Face IDや指紋で登録する"}
                 </button>
-                <p className="field__hint">顔や指紋の情報は端末の中だけで使われ、ここには届きません。画面のロックの番号でも残せます。</p>
+                <p className="field__hint">顔や指紋の情報は端末の中だけで使われ、ここには届きません。画面のロックの番号でも登録できます。</p>
               </>
             )}
             {error && (
@@ -83,7 +83,7 @@ export default function KeepPage() {
             )}
             <p style={{ textAlign: "center", marginTop: "1.6rem" }}>
               <Link href="/login" className="text-btn">
-                前に残した本がある方 ›
+                登録したことがある方：ログイン ›
               </Link>
             </p>
           </>
@@ -92,7 +92,7 @@ export default function KeepPage() {
           <>
             <section className="greeting">
               <h1 className="greeting__date">復旧コードを控える</h1>
-              <p className="greeting__sub">{busy ? "" : "本を残しました。あとは、もしものときの備えです。"}</p>
+              <p className="greeting__sub">{busy ? "" : "登録できました。あとは、もしものときの備えです。"}</p>
             </section>
             <RecoveryCode onDone={refresh} />
           </>

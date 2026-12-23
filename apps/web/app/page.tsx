@@ -77,23 +77,29 @@ function Welcome() {
       }
       lead={
         <>
-          小説でも、エッセイでも。7日の短い一冊からでも。
+          小説でも、エッセイでも。
           <br />
-          見せるかどうかは、自分で決められる。
+          「365日」は、いちばん長い一冊のこと。
+          <br />
+          7日や1ヶ月の短い本から、はじめられます。
         </>
       }
     >
-      {/* 前に本を残した端末なら、そちらを開くほうを先に */}
+      {/* 前に登録した端末なら、ログインを先に */}
       {cameBefore() ? (
-        <Link href="/login" className="btn btn--primary">
-          前に残した本をひらく
-        </Link>
+        <>
+          <Link href="/login" className="btn btn--primary">
+            ログインして、続きを書く
+          </Link>
+          <h2 className="section-title">新しくはじめる</h2>
+          <StartWriting primary={false} />
+        </>
       ) : (
         <>
           <StartWriting />
           <p style={{ marginTop: "1.2rem" }}>
             <Link href="/login" className="text-btn">
-              前に残した本をひらく ›
+              登録したことがある方：ログイン ›
             </Link>
           </p>
         </>

@@ -7,7 +7,7 @@ export const CONFIG = {
   /** 日付と結びつけない作品の、回の数の上限（API 側と合わせる） */
   maxParts: 999,
   /** 入力が止まってから下書きをサーバへ送るまで */
-  draftDebounceMs: 2500,
+  draftDebounceMs: 1500,
   /** 文庫本一冊のおよその字数（積み上がりの目安） */
   bookChars: 100_000,
   /** 一日のおよその字数（短い作品の目安） */

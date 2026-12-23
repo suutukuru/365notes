@@ -45,7 +45,7 @@ export function RecoveryCode({ again = false, onDone }: { /** 作り直すとき
 
   return (
     <>
-      <p className="small">端末をなくしたり替えたりして、Face IDや指紋で入れなくなったときに使います。</p>
+      <p className="small">端末をなくしたり替えたりして、Face IDや指紋でログインできなくなったときに使います。</p>
       {code ? (
         <>
           <p className="recovery" translate="no">
@@ -60,7 +60,7 @@ export function RecoveryCode({ again = false, onDone }: { /** 作り直すとき
             {note || "紙に書くか、この画面を写真に撮っても構いません。"}
           </p>
           <p className="muted small">
-            このコードは、いましか出せません。人に見せないでください。鍵とコードの両方をなくすと、運営者にも本を開けるようにはできません。
+            このコードは、いましか出せません。人に見せないでください。ログインに使う端末とコードの両方をなくすと、運営者にも本を開けるようにはできません。
             {again && "「控えた」を押すと、前のコードは使えなくなります。"}
           </p>
           <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={kept}>

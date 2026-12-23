@@ -38,10 +38,10 @@ export interface PartConflict {
 export const STATUS_LABEL: Record<SaveStatus, string> = {
   loading: "",
   clean: "",
-  local: "この端末に保存",
+  local: "端末に保存ずみ",
   saving: "保存しています",
   saved: "保存しました",
-  offline: "この端末に保存（オフライン）",
+  offline: "端末に保存ずみ（圏外）",
   conflict: "別の端末で書かれています",
   error: "保存できませんでした",
 };

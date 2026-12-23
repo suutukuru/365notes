@@ -45,7 +45,7 @@ export function Install() {
       {how === "ios" && guest ? (
         // iPhone では、ホーム画面のものと Safari とで記録が分かれる
         <p className="small">
-          ホーム画面から開くと、いまのSafariとは別のものとして始まります。先に<Link href="/keep" className="inline-link">この本を残す</Link>と、ホーム画面のほうでも続きを書けます。
+          ホーム画面から開くと、いまのSafariとは別のものとして始まります。先に<Link href="/keep" className="inline-link">登録する</Link>と、ホーム画面のほうでも続きを書けます。
         </p>
       ) : (
         <button type="button" className="btn btn--ghost btn--block" aria-expanded={how === "ios" ? open : undefined} onClick={press}>
@@ -56,7 +56,7 @@ export function Install() {
         <ol className="keep-list" style={{ marginTop: "0.8rem" }}>
           <li>Safariの共有ボタン（四角から上向きの矢印）を押す。見あたらなければ「…」の中にあります。</li>
           <li>「ホーム画面に追加」を選ぶ。</li>
-          <li>ホーム画面のアイコンから開き、Face IDや指紋で本をひらく（はじめの一度だけ）。</li>
+          <li>ホーム画面のアイコンから開き、Face IDや指紋でログインする（はじめの一度だけ）。</li>
         </ol>
       )}
     </>

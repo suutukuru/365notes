@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { endTabsIntro, tabsIntroduced } from "@/lib/entry";
 import { useSession } from "@/lib/session";
 import { SITE_NAME } from "@/lib/site";
 import { LookButton } from "./LookLab";
@@ -56,6 +58,25 @@ const PEN = (
   </svg>
 );
 
+/** はじめて本ができたときだけ、タブの使い分けを伝える */
+function TabsIntro() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (tabsIntroduced()) return;
+    setShow(true);
+    return endTabsIntro; // ほかの画面へ移ったら、もう分かっている
+  }, []);
+  if (!show) return null;
+  return (
+    <p className="tabs-intro" role="status">
+      <span>書いた本は「自分の本」に並びます。登録や設定は「私」にあります。</span>
+      <button type="button" className="text-btn" onClick={() => (endTabsIntro(), setShow(false))}>
+        閉じる
+      </button>
+    </p>
+  );
+}
+
 /** 下のタブ */
 export function TabBar() {
   const path = usePathname();
@@ -65,11 +86,13 @@ export function TabBar() {
   return (
     <>
     <nav className="tabbar" aria-label="メイン">
+      {/* 書く画面だけに出す（ほかの画面では、タブが高くなると下のボタンが隠れる） */}
+      {authed && path === "/" && <TabsIntro />}
       <div className="tabbar__inner">
         {/* 何冊も書いていることがあるので、書く画面ではなく一覧へ。書く画面はアプリを開いたときに出る */}
         <Link href={authed && profile ? "/works" : "/"} aria-current={cur((p) => p === "/" || p.startsWith("/w"))}>
           {Icon.read}
-          {authed ? "自分の本" : "本"}
+          自分の本
         </Link>
         <Link href="/discover" aria-current={cur((p) => p.startsWith("/discover") || p.startsWith("/read") || p.startsWith("/u/") || p.startsWith("/@"))}>
           {Icon.shelf}
@@ -84,7 +107,7 @@ export function TabBar() {
         ) : (
           <Link href="/login" aria-current={cur((p) => p.startsWith("/login"))}>
             {Icon.enter}
-            はじめる
+            ログイン
           </Link>
         )}
       </div>

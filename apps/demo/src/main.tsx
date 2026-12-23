@@ -94,7 +94,7 @@ function Return() {
   if (status !== "anonymous") return null;
   return (
     <div className="demo-note demo-note--out">
-      <span>お試し版でログアウトした状態です。続きから試せます。「書いてみる」で、登録せずに書くところも試せます。</span>
+      <span>お試し版でログアウトした状態です。続きから試せます。「自分の本」から、登録せずに書くところも試せます。</span>
       <button
         type="button"
         onClick={async () => {

@@ -3,6 +3,7 @@
  * キー入力ごとに即時保存し、通信できなくても・タブを閉じても文章が消えないようにする。
  * キーにユーザーIDを含め、ログアウト時に自分の分を消す（共有端末対策）。
  */
+import { forgetKept } from "./kept";
 export interface LocalDraft {
   content: string;
   /** どの版の文をもとに書いているか（0 = 新規） */
@@ -61,6 +62,7 @@ export function dirtyPages(userId: string): string[] {
 
 /** ログアウト時：この端末に残る自分の原稿をすべて消す */
 export function clearAllLocal(userId?: string) {
+  forgetKept();
   try {
     const p = userId ? `${PREFIX}${userId}:` : PREFIX;
     for (let i = localStorage.length - 1; i >= 0; i--) {

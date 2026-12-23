@@ -1106,3 +1106,14 @@ body:has(.is-editing[data-paper="night"]) {
 .sheet--versions :is(.sheet__bar, .sheet__scroll) {
   padding-inline: 0;
 }
+
+/* キーボードが出ているあいだは、帯をすこし低くして、文に行を回す */
+.ed[data-keyboard] .ed__head {
+  min-height: calc(2.6rem + env(safe-area-inset-top));
+}
+.ed[data-keyboard] .ed__where {
+  min-height: 2rem;
+}
+.ed[data-keyboard]:not([data-compact]) .ed__tools button {
+  min-height: 2.4rem;
+}

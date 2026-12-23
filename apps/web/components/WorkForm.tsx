@@ -4,20 +4,23 @@ import { useState } from "react";
 import { api, ApiError, type OwnWork, type Profile } from "@/lib/api";
 import type { Direction, Visibility } from "@/lib/config";
 import { todayIn } from "@/lib/dates";
-import { startOk, type Span } from "@/lib/span";
+import { forgetKept, useKept } from "@/lib/kept";
+import { isSpan, startOk, type Span } from "@/lib/span";
 
 import { DatedChoice, PeriodPick } from "./PeriodForm";
 
 /** 作品をはじめる・表紙（題やあらすじ）を書き直す */
 export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: OwnWork; onDone: (w: OwnWork) => void }) {
   const today = todayIn(profile.timezone);
-  const [title, setTitle] = useState(work?.title ?? "");
-  const [synopsis, setSynopsis] = useState(work?.synopsis ?? "");
-  const [dir, setDir] = useState<Direction>(work?.writing_direction ?? profile.default_direction);
-  const [period, setPeriod] = useState<Span>("week");
-  const [start, setStart] = useState(today);
-  const [dated, setDated] = useState(false);
-  const [vis, setVis] = useState<Visibility>("public");
+  const group = work ? null : "new:";
+  // 新しい作品の入力は、ほかの画面を見て戻っても残しておく
+  const [title, setTitle] = useKept(group && `${group}title`, work?.title ?? "");
+  const [synopsis, setSynopsis] = useKept(group && `${group}synopsis`, work?.synopsis ?? "");
+  const [dir, setDir] = useKept<Direction>(group && `${group}dir`, work?.writing_direction ?? profile.default_direction);
+  const [period, setPeriod] = useKept<Span>(group && `${group}span`, "week", isSpan);
+  const [start, setStart] = useKept(group && `${group}start`, today);
+  const [dated, setDated] = useKept(group && `${group}dated`, false);
+  const [vis, setVis] = useKept<Visibility>(group && `${group}vis`, "public");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +39,7 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
             dated,
             visibility: vis,
           });
+      forgetKept("new:");
       onDone(r.work);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";

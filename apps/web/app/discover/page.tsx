@@ -5,6 +5,8 @@ import { Bookshelf } from "@/components/Bookshelf";
 import { Shell } from "@/components/Masthead";
 import { api, type PublicWork } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import Link from "next/link";
+import { Cover } from "@/components/Cover";
 import { Loading } from "@/components/Loading";
 
 type Page = { works: PublicWork[]; next_offset: number | null };
@@ -54,7 +56,7 @@ export default function DiscoverPage() {
           </>
         )}
         {shelf &&
-          (shelf.works.length ? <Bookshelf works={shelf.works} /> : <p className="empty-note">公開された作品は、まだありません</p>)}
+          (shelf.works.length ? <Bookshelf works={shelf.works} /> : <EmptyShelf writing={status === "authenticated"} />)}
         {failed ? (
           <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => load(shelf?.next_offset ?? 0)}>
             ひらけませんでした。もう一度
@@ -70,5 +72,31 @@ export default function DiscoverPage() {
         )}
       </main>
     </Shell>
+  );
+}
+
+/** まだ一冊もないとき：並んだときの見本と、次にできること */
+function EmptyShelf({ writing }: { writing: boolean }) {
+  return (
+    <>
+      <p className="small">公開された作品は、まだありません。だれかが公開すると、こんなふうに並び、表紙を押すと読めます。</p>
+      <ul className="works works--sample" aria-label="並び方の見本">
+        <li>
+          <span className="work">
+            <Cover id="sample" title="本の題" />
+            <span className="work__body">
+              <span className="work__title">本の題（見本）</span>
+              <span className="work__sub">書き手の名前</span>
+              <span className="work__synopsis">ここに、あらすじが入ります。</span>
+              <span className="work__meta">第3回まで・1,200字</span>
+            </span>
+          </span>
+        </li>
+      </ul>
+      <Link href="/" className="btn btn--primary btn--block">
+        {writing ? "自分の本の続きを書く" : "自分の本を書きはじめる"}
+      </Link>
+      <p className="field__hint">{writing ? "書く画面の「公開する」を押したところだけが、ここから読まれます。" : "書いたものは、自分で公開するまで、ここには並びません。"}</p>
+    </>
   );
 }
