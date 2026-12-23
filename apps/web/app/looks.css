@@ -150,7 +150,7 @@
 [data-style="flat"] :is(.panel, .choice, .field__input) { border-color: transparent; border-radius: 4px; background: var(--paper-deep); }
 [data-style="flat"] .choice[aria-checked="true"] { border-color: var(--main, var(--ink)); }
 [data-style="flat"] .field__input:focus { border-color: var(--ink-soft); }
-[data-style="flat"] :is(.btn, .visibility, .cheer__btn, .segmented, .segmented button) { border-radius: 4px; }
+[data-style="flat"] :is(.btn, .visibility, .cheer__btn, .segmented, .segmented button, .modeswitch, .modeswitch i) { border-radius: 4px; }
 [data-style="flat"] .cover { box-shadow: none; }
 [data-style="flat"] .works > li { border-color: transparent; }
 

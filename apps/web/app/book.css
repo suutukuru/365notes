@@ -531,16 +531,54 @@
 }
 
 /* ------------------------------------------------------------ 書く画面 */
-/* 書く｜読む。二つの画面で同じ場所・同じ大きさ */
-.modeswitch button {
-  min-height: 2.5rem;
+/* 書く｜読む。二つの画面で同じ場所・同じ大きさ。--at が 0 なら書く、1 なら読む */
+.modeswitch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  min-height: calc(2.5rem + 6px);
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--paper-deep);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.modeswitch i {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: var(--main, var(--ink));
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 25%, transparent);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 0.22s var(--ease);
+}
+.modeswitch span {
+  position: relative;
+  --on: calc((1 - var(--at)) * 100%);
   padding: 0 0.8rem;
   font-size: 13.5px;
+  text-align: center;
   white-space: nowrap;
+  color: color-mix(in srgb, var(--on-main, var(--paper-sheet)) var(--on), var(--ink-soft));
+  transition: color 0.22s var(--ease);
 }
-.modeswitch button[aria-pressed="true"] {
-  background: var(--main, var(--ink));
-  color: var(--on-main, var(--paper-sheet));
+.modeswitch span:last-child {
+  --on: calc(var(--at) * 100%);
+}
+.modeswitch[data-drag] :is(i, span) {
+  transition: none;
+}
+.modeswitch.is-sliding i {
+  animation: modeSlide 0.24s var(--ease) backwards;
+}
+@keyframes modeSlide {
+  from {
+    transform: translateX(calc(var(--from) * 100%));
+  }
 }
 /* 今日でない日を書いているとき */
 .ed__where {
@@ -816,8 +854,8 @@ textarea.ed__text {
   .ed__head {
     min-height: calc(2.5rem + env(safe-area-inset-top));
   }
-  .ed__head .modeswitch button {
-    min-height: 1.75rem;
+  .ed__head .modeswitch {
+    min-height: calc(1.75rem + 6px);
   }
   .ed__tools {
     padding-block: 0;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ModeSwitch } from "./ModeSwitch";
 import { holdStill } from "@/lib/holdStill";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextHistory } from "@/lib/history";
@@ -617,21 +618,6 @@ const Spark = memo(function Spark() {
 
 /** 左上に出す、出ていく先の名前 */
 export const backName = (back: string) => (back.endsWith("/toc") ? "目次" : "一覧");
-
-/** 書く｜読む。二つの画面で同じ場所に置く */
-export function ModeSwitch({ mode, onPick }: { mode: "write" | "read"; onPick: () => void }) {
-  return (
-    // 押したときに入力欄からフォーカスを奪わない（帯が動いて、押しそこねるため）
-    <span className="segmented modeswitch" role="group" aria-label="書く・読むの切り替え" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
-      <button type="button" aria-pressed={mode === "write"} onClick={mode === "read" ? onPick : undefined}>
-        書く
-      </button>
-      <button type="button" aria-pressed={mode === "read"} onClick={mode === "write" ? onPick : undefined}>
-        読む
-      </button>
-    </span>
-  );
-}
 
 /** 一致した文字に色を付ける紙。入力欄の裏に敷く（文字そのものは透明） */
 const Marks = memo(
