@@ -734,6 +734,29 @@ textarea.ed__text {
   color: var(--ink-faint);
   opacity: 1;
 }
+/* 白い頁のときだけ見える、書きだしのきっかけ。ボタンのほかは、さわっても入力欄に届く */
+.ed__spark {
+  position: absolute;
+  z-index: 2;
+  inset-inline: max(20px, calc((100% - 640px) / 2));
+  display: none;
+  pointer-events: none;
+}
+.ed[data-blank] .ed__spark {
+  display: block;
+}
+.ed__spark p {
+  margin: 0.5rem 0 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.ed__spark button {
+  pointer-events: auto;
+  min-height: 2.75rem;
+  margin-right: 1.2rem;
+  font-size: 13px;
+  color: var(--shu);
+}
 .ed__marks {
   position: absolute;
   top: 0;

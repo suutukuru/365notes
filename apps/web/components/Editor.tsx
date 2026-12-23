@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextHistory } from "@/lib/history";
+import { shuffled, SPARKS } from "@/lib/sparks";
 import { countBody, countParagraphs, findAll, indentParagraphs, insertHeadline, insertMark, MARKS, nearest, tidyLines, tidyPaste, type Edit } from "@/lib/typeset";
 import { useView, writeFontCss } from "@/lib/view";
 import { VersionSheet, type Version } from "./Versions";
@@ -106,12 +107,21 @@ export const Editor = forwardRef<
     },
   }));
 
+  /** 白い頁かどうかの印。「きっかけ」は、この印があるときだけ見える（打つたびに描き直さないよう、画面に直接付ける） */
+  const markBlank = useCallback(
+    (ta: HTMLTextAreaElement) => {
+      rootRef.current!.toggleAttribute("data-blank", ta.value === "" || ta.value === `${dateLine}\n`);
+    },
+    [dateLine],
+  );
+
   // 外から文が書き換わったとき（別の端末の文を取り込んだときなど）だけ、入力欄と履歴を入れかえる
   useLayoutEffect(() => {
     const ta = taRef.current!;
     const now = currentText();
     if (now === ta.value) return;
     ta.value = now;
+    markBlank(ta);
     history.reset({ text: now, start: ta.selectionStart, end: ta.selectionEnd });
     syncButtons();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,6 +136,7 @@ export const Editor = forwardRef<
       ta.value = `${dateLine}\n`;
       history.reset({ text: ta.value, start: ta.value.length, end: ta.value.length });
     }
+    markBlank(ta);
     ta.setSelectionRange(ta.value.length, ta.value.length);
     ta.scrollTop = ta.scrollHeight;
     if (!window.matchMedia("(pointer: coarse)").matches) ta.focus({ preventScroll: true });
@@ -142,13 +153,14 @@ export const Editor = forwardRef<
     (text: string, start: number, end: number, keep?: boolean) => {
       const ta = taRef.current!;
       ta.value = text;
+      markBlank(ta);
       ta.setSelectionRange(start, end);
       reveal(ta, end);
       if (finding.current) setBody(text);
       syncButtons();
       onChange(text, keep);
     },
-    [onChange, syncButtons],
+    [onChange, syncButtons, markBlank],
   );
   const apply = (e: Edit, keep?: boolean) => {
     const ta = taRef.current!;
@@ -279,6 +291,7 @@ export const Editor = forwardRef<
   }, []);
 
   const onInput = (ta: HTMLTextAreaElement) => {
+    markBlank(ta);
     // 変換の途中は控えを渡すだけ（入力欄には触らない）。履歴には、決まったところでまとめて一つ残す
     onChange(ta.value);
     follow(ta);
@@ -523,6 +536,11 @@ export const Editor = forwardRef<
           readOnly={readOnly}
           aria-label={label}
         />
+        {!readOnly && !findOpen && (
+          <div className="ed__spark" style={{ top: 14 + view.writeSize * 1.65 * (view.autoDate ? 2 : 1) }} onPointerDown={keepFocus} onMouseDown={keepFocus}>
+            <Spark />
+          </div>
+        )}
       </div>
       {versions && (
         <VersionSheet
@@ -537,6 +555,33 @@ export const Editor = forwardRef<
         />
       )}
     </div>
+  );
+});
+
+/** 白い頁で手が止まった人だけが引く、書きだしのきっかけ。文には入れず、どこにも残さない */
+const Spark = memo(function Spark() {
+  const order = useRef<number[]>([]);
+  const [text, setText] = useState("");
+  const draw = () => {
+    if (!order.current.length) order.current = shuffled(SPARKS.length).filter((i) => SPARKS[i] !== text);
+    setText(SPARKS[order.current.pop()!]!);
+  };
+  if (!text)
+    return (
+      <button type="button" onClick={draw}>
+        きっかけをひとつ
+      </button>
+    );
+  return (
+    <>
+      <p aria-live="polite">{text}</p>
+      <button type="button" onClick={draw}>
+        ほかのきっかけ
+      </button>
+      <button type="button" onClick={() => setText("")}>
+        しまう
+      </button>
+    </>
   );
 });
 

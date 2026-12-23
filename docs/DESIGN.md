@@ -383,6 +383,10 @@ cheers (work_id, user_id, created_at)    -- 「続きを楽しみにしてる」
 - アプリの中のブラウザ（LINE・X など）では、書く前に Safari か Chrome へ案内する。判定は UA によるので、見落とすことはある。
 - お試し版の鍵と復旧コードは見せかけ。ゲストで書いたものは、保存するときに「あなた」の本にまとめる。
 
+## きっかけ
+
+白い頁の「きっかけをひとつ」。手が止まった人だけが引く（自分からは出さない。エッセイか小説かも尋ねない）。引き直せて、書きはじめると消える。文にも、サーバーにも残さない。中身は `apps/web/lib/sparks.ts`。
+
 ## Cloudflare
 
 - 本番は一つの Worker（`apps/web/worker.ts`、設定は `apps/web/wrangler.jsonc`）。`/api/*` は Hono、ほかは `@opennextjs/cloudflare` で組み立てた Next.js が返す。`apps/api/wrangler.jsonc` は手元の開発とテスト用。
