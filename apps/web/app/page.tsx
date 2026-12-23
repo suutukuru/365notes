@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { Shell } from "@/components/Masthead";
-import { KeepSuggestion } from "@/components/GuestNote";
-import { MyBook } from "@/components/MyBook";
+import { MyWorks } from "@/components/MyWorks";
 import { StartWriting } from "@/components/StartWriting";
-import type { Profile } from "@/lib/api";
 import { cameBefore } from "@/lib/entry";
 import { useSession } from "@/lib/session";
-import { useMyWorks } from "@/lib/works";
 import { Loading } from "@/components/Loading";
 
-/** ひらくと、そのまま続きを書ける */
+/** はじめの画面：自分の本の一覧。まだ入っていなければ、紹介とはじめる口 */
 export default function Home() {
   const { status, userId, profile } = useSession();
   if (status === "loading") return <Loading />;
@@ -25,43 +22,10 @@ export default function Home() {
       </Door>
     );
   }
-  return <Desk userId={userId} profile={profile} />;
-}
-
-function Desk({ userId, profile }: { userId: string; profile: Profile }) {
-  const { works, current, failed, reload } = useMyWorks();
-  if (failed) {
-    return (
-      <Door title="本をひらけませんでした">
-        <button type="button" className="btn btn--ghost" onClick={reload}>
-          もう一度
-        </button>
-      </Door>
-    );
-  }
-  if (!works) return <Loading />;
-  if (!current && works.length)
-    return (
-      <Door title="書きかけの作品は、ありません。" lead="これまでの作品は、「自分の本」からいつでも読めます。期間が終わった作品も、期間をのばせばまた書けます。">
-        <Link href="/works/new" className="btn btn--primary">
-          新しい作品をはじめる
-        </Link>
-      </Door>
-    );
-  if (!current) {
-    return (
-      <Door title="最初の作品を、はじめる。" lead="小説でも、エッセイでも。7日の短い一冊からでも、はじめられます。">
-        <Link href="/works/new" className="btn btn--primary">
-          作品をはじめる
-        </Link>
-      </Door>
-    );
-  }
   return (
-    <>
-      <MyBook userId={userId} profile={profile} work={current} />
-      <KeepSuggestion written={current.written} />
-    </>
+    <Shell>
+      <MyWorks userId={userId} profile={profile} />
+    </Shell>
   );
 }
 

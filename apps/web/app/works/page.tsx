@@ -1,87 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { Cover } from "@/components/Cover";
 import { Gate } from "@/components/Gate";
-import { GuestNote } from "@/components/GuestNote";
 import { Shell } from "@/components/Masthead";
-import type { OwnWork, Profile } from "@/lib/api";
-import { CONFIG } from "@/lib/config";
-import { dayNumber, monthDay, todayIn, unitOf } from "@/lib/dates";
-import { useMyWorks, workTitle } from "@/lib/works";
-import { Loading } from "@/components/Loading";
+import { MyWorks } from "@/components/MyWorks";
 
-/** 自分の本の一覧。表紙をさわるとその本の目次へ、「書く」ですぐ続きの頁へ */
+/** 自分の本の一覧（はじめの画面 / と同じもの） */
 export default function WorksPage() {
   return (
     <Shell>
-      <Gate>{({ profile }) => <Works profile={profile} />}</Gate>
+      <Gate>{({ userId, profile }) => <MyWorks userId={userId} profile={profile} />}</Gate>
     </Shell>
   );
-}
-
-function Works({ profile }: { profile: Profile }) {
-  const { works, failed, reload } = useMyWorks();
-  return (
-    <main className="page fade-in">
-      <section className="greeting">
-        <h1 className="greeting__date">自分の本</h1>
-      </section>
-      <GuestNote />
-      {failed ? (
-        <button type="button" className="btn btn--ghost" onClick={reload}>
-          もう一度ひらく
-        </button>
-      ) : !works ? (
-        <Loading />
-      ) : (
-        <>
-          <ul className="works">
-            {works.map((w) => (
-              <li key={w.id} className="works__own">
-                <Link href={`/w/${w.id}/toc`} className="work">
-                  <Cover id={w.id} title={w.title} />
-                  <span className="work__body">
-                    <span className="work__title">{workTitle(w)}{w.finished_at && <span className="badge">完結</span>}</span>
-                    <span className="work__sub">{progress(w, profile.timezone)}</span>
-                    <span className="pile" aria-hidden>
-                      <i style={{ width: `${Math.min(100, (w.chars / CONFIG.bookChars) * 100)}%` }} />
-                    </span>
-                    <span className="work__meta">
-                      {w.chars.toLocaleString()}字・{w.suspended ? "公開は停止中" : w.visibility === "private" ? "非公開" : w.released ? `${w.released}${unitOf(w)}ぶん公開中` : "まだ公開していない"}
-                      {w.cheers > 0 && `・${w.cheers}人が楽しみに`}
-                    </span>
-                  </span>
-                </Link>
-                {writable(w, profile.timezone) && (
-                  <Link href={`/w/${w.id}`} className="btn btn--primary btn--small" aria-label={`${workTitle(w)}の続きを書く`}>
-                    書く
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-          <Link href="/works/new" className="btn btn--ghost btn--block" style={{ marginTop: "1.2rem" }}>
-            新しい作品をはじめる
-          </Link>
-        </>
-      )}
-    </main>
-  );
-}
-
-function writable(w: OwnWork, tz: string) {
-  if (w.finished_at) return false;
-  if (!w.dated) return true;
-  const day = dayNumber(w.start_date, todayIn(tz));
-  return day >= 1 && day <= w.days;
-}
-
-function progress(w: OwnWork, tz: string) {
-  if (w.finished_at) return `${w.written}${unitOf(w)}で書き終えた`;
-  const day = dayNumber(w.start_date, todayIn(tz));
-  if (day < 1) return `${monthDay(w.start_date)}にはじまる`;
-  if (!w.dated) return `${day > w.days ? `${w.days}日がたった` : `${w.days}日のうち${day}日目`}・${w.written}回書いた`;
-  if (day > w.days) return `${w.days}日を終えた・${w.written}日書いた`;
-  return `今日は第${day}日・${w.written}日書いた`;
 }

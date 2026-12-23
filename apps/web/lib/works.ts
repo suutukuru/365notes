@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type OwnWork } from "./api";
 import { CONFIG } from "./config";
+import { dirtyPages } from "./draftStore";
 
 export const workTitle = (w: { title: string }) => w.title || "無題";
 
@@ -27,9 +28,6 @@ const set = (k: string, v: string) => {
     localStorage.setItem(k, v);
   } catch {}
 };
-
-/** いちばん最近ひらいた自分の作品。次に開いたとき、この本が机の上にある */
-export const rememberWork = (id: string) => set("365notes:work", id);
 
 /** 本の中の場所：第何日（回）の、何文字目か。URL では 12 か 12-340 と書く */
 export interface Spot {
@@ -63,17 +61,34 @@ export const setBookmark = (workId: string, spot: Spot | null) => {
 /** 日付と結びつけない作品で、次に開く回：最後の回をまだ公開していなければその続き、公開していれば新しい回 */
 export const resumeOf = (w: OwnWork) => (w.finished_at ? Math.max(1, w.last) : Math.min(CONFIG.maxParts, w.last && w.released_last >= w.last ? w.last + 1 : Math.max(1, w.last)));
 
-/** 自分の作品と、いま机の上にある一冊 */
-export function useMyWorks() {
+/** 一覧で読んだばかりの作品。さわった本を、読み直しを待たずに開くために、一度だけ使う */
+let fresh: { at: number; works: OwnWork[] } | null = null;
+export function takeFresh(id: string): OwnWork | null {
+  const w = fresh && Date.now() - fresh.at < 60_000 ? (fresh.works.find((x) => x.id === id) ?? null) : null;
+  fresh = null;
+  return w;
+}
+
+/** 自分の作品 */
+export function useMyWorks(userId: string) {
   const [works, setWorks] = useState<OwnWork[] | null>(null);
   const [failed, setFailed] = useState(false);
   const reload = useCallback(() => {
     setFailed(false);
+    // 書いてすぐ戻ってきたときは、まだ送っている途中の文がある。いまの一覧は古いかもしれないので、開くのには使わず、読み直す
+    const sending = dirtyPages(userId).length > 0;
     api<{ works: OwnWork[] }>("GET", "/api/me/works")
-      .then((r) => setWorks(r.works))
+      .then((r) => {
+        setWorks(r.works);
+        fresh = sending ? null : { at: Date.now(), works: r.works };
+      })
       .catch(() => setFailed(true));
-  }, []);
-  useEffect(reload, [reload]);
-  const last = works && get("365notes:work");
-  return { works, current: works?.find((w) => w.id === last && !w.finished_at) ?? works?.find((w) => !w.finished_at) ?? null, failed, reload };
+    return sending;
+  }, [userId]);
+  useEffect(() => {
+    if (!reload()) return;
+    const t = setTimeout(reload, 1500);
+    return () => clearTimeout(t);
+  }, [reload]);
+  return { works, failed, reload };
 }

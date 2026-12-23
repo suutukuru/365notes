@@ -20,10 +20,5 @@ export default function manifest(): MetadataRoute.Manifest {
       // Android は、この絵を丸などに切り抜いて使う
       { src: "/icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    // アイコンの長押しから
-    shortcuts: [
-      { name: "続きを書く", url: "/" },
-      { name: "自分の本", url: "/works" },
-    ],
   };
 }

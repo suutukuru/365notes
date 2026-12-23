@@ -87,7 +87,7 @@ export function TabBar() {
     <>
     <nav className="tabbar" aria-label="メイン">
       {/* 書く画面だけに出す（ほかの画面では、タブが高くなると下のボタンが隠れる） */}
-      {authed && path === "/" && <TabsIntro />}
+      {authed && /^\/w\/[^/]+$/.test(path) && <TabsIntro />}
       <div className="tabbar__inner">
         {/* 何冊も書いていることがあるので、書く画面ではなく一覧へ。書く画面はアプリを開いたときに出る */}
         <Link href={authed && profile ? "/works" : "/"} aria-current={cur((p) => p === "/" || p.startsWith("/w"))}>

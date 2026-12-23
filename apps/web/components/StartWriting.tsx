@@ -27,11 +27,11 @@ export function StartWriting({ primary = true }: { primary?: boolean }) {
     try {
       await startGuest();
       const { works } = await api<{ works: unknown[] }>("GET", "/api/me/works");
-      if (!works.length) await api("POST", "/api/me/works", { period: span });
+      const made = works.length ? null : await api<{ work: { id: string } }>("POST", "/api/me/works", { period: span });
       forgetKept("start:");
       introduceTabs();
       await refresh();
-      router.replace("/");
+      router.replace(made ? `/w/${made.work.id}` : "/");
     } catch {
       setFailed(true);
       setBusy(false);

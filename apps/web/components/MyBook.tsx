@@ -10,7 +10,7 @@ import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, unitOf,
 import { offlineEnabled } from "@/lib/offline";
 import { STATUS_LABEL, usePart } from "@/lib/usePart";
 import { directionOf, useView } from "@/lib/view";
-import { rememberWork, resumeOf, workTitle, type Spot } from "@/lib/works";
+import { resumeOf, workTitle, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages } from "./BookPages";
 import { Cover } from "./Cover";
@@ -87,7 +87,6 @@ export function MyBook({
   /** 来たところへ：その本の目次から日を選んで来たなら目次へ、そうでなければ自分の本の一覧へ */
   const back = start ? `/w/${work.id}/toc` : "/works";
 
-  useEffect(() => rememberWork(work.id), [work.id]);
   // 圏外でも前の日を開けるように、目次と作品まるごとの控えを端末に取っておく（書く手をじゃましないよう、ひと呼吸おいて）
   useEffect(() => {
     if (!offlineEnabled()) return;
@@ -107,7 +106,7 @@ export function MyBook({
     };
   }, [dayToday]);
   const [enter, setEnter] = useState<Enter>(start?.at || "first");
-  // 書くためのアプリなので、開いたら書く画面。目次から前の日を選んだときだけ、本で開く
+  // 書くためのアプリなので、本をさわったら書く画面。目次から前の日を選んだときだけ、本で開く
   const [editing, setEditing] = useState(() => !finished && !start?.at && day >= today);
   const [showBlank, setShowBlank] = useState(false);
   useEffect(() => setShowBlank(dated && bookShowsBlank()), [dated]);

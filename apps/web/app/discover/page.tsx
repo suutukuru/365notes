@@ -94,7 +94,7 @@ function EmptyShelf({ writing }: { writing: boolean }) {
         </li>
       </ul>
       <Link href="/" className="btn btn--primary btn--block">
-        {writing ? "自分の本の続きを書く" : "自分の本を書きはじめる"}
+        {writing ? "自分の本へ" : "自分の本を書きはじめる"}
       </Link>
       <p className="field__hint">{writing ? "書く画面の「公開する」を押したところだけが、ここから読まれます。" : "書いたものは、自分で公開するまで、ここには並びません。"}</p>
     </>
