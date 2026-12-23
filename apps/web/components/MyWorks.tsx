@@ -9,7 +9,7 @@ import { Cover } from "./Cover";
 import { GuestNote, KeepSuggestion } from "./GuestNote";
 import { Loading } from "./Loading";
 
-/** 自分の本の一覧。本をさわると、そのまま今日の分（続き）を書く画面へ。目次は横のボタンから */
+/** 自分の本の一覧。本をさわると、そのまま今日の分（続き）を書く画面へ。目次や公開・設定は「詳細」から */
 export function MyWorks({ userId, profile }: { userId: string; profile: Profile }) {
   const { works, failed, reload } = useMyWorks(userId);
   return (
@@ -44,8 +44,8 @@ export function MyWorks({ userId, profile }: { userId: string; profile: Profile 
                     {writable(w, profile.timezone) && <span className="work__go">{w.dated ? "今日の分を書く" : w.written ? "続きを書く" : "書きはじめる"} ›</span>}
                   </span>
                 </Link>
-                <Link href={`/w/${w.id}/toc`} className="btn btn--ghost btn--small" aria-label={`${workTitle(w)}の目次`}>
-                  目次
+                <Link href={`/w/${w.id}/toc`} className="btn btn--ghost btn--small" aria-label={`${workTitle(w)}の詳細`}>
+                  詳細
                 </Link>
               </li>
             ))}

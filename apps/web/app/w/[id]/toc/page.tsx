@@ -19,7 +19,7 @@ import { addDays, dayNumber, todayIn, unitOf } from "@/lib/dates";
 import { resumeOf, workTitle } from "@/lib/works";
 import { Loading } from "@/components/Loading";
 
-/** 自分の本を一冊ひらいたところ：続きへの入口、積み上がった字数、目次と暦 */
+/** 本の詳細：続きへの入口、積み上がった字数、目次と暦 */
 export default function TocPage() {
   const { id } = useParams<{ id: string }>();
   return (

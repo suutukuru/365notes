@@ -86,7 +86,7 @@ export function MyBook({
   );
   const onWritten = useCallback((d: number) => setLast((l) => Math.max(l, d)), []);
   const [isOpening, setIsOpening] = useState(false);
-  /** 来たところへ：その本の目次から日を選んで来たなら目次へ、そうでなければ自分の本の一覧へ */
+  /** 来たところへ：その本の詳細から日を選んで来たなら詳細へ、そうでなければ自分の本の一覧へ */
   const back = start ? `/w/${work.id}/toc` : "/works";
 
   // 圏外でも前の日を開けるように、目次と作品まるごとの控えを端末に取っておく（書く手をじゃましないよう、ひと呼吸おいて）
@@ -507,7 +507,7 @@ function DayLeaf({
               options={[["work", "作品の設定どおり"], ...headings(label, work.dated)]}
               onPick={(h) => void leaf.setHeading(h === "work" ? null : h)}
               disabled={!leaf.part}
-              hint={leaf.part ? "本の形にしたとき、読む人にも見えます。作品ぜんたいの決まりは「目次」の「表紙と設定」から" : `${said}の分を書くと、選べるようになります`}
+              hint={leaf.part ? "本の形にしたとき、読む人にも見えます。作品ぜんたいの決まりは、本の「詳細」の「表紙と設定」から" : `${said}の分を書くと、選べるようになります`}
             />
           }
           onRead={finish}
