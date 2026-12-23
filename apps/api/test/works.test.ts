@@ -11,7 +11,7 @@ describe("作品をはじめる", () => {
     const today = tokyoToday();
     const year = Number(today.slice(0, 4));
     const a = (await json(u.req("POST", "/api/me/works", { title: "  夜の  話 ", period: "year", writing_direction: "vertical" }))).work;
-    expect(a).toMatchObject({ title: "夜の 話", start_date: today, days: 365, visibility: "private", writing_direction: "vertical", written: 0 });
+    expect(a).toMatchObject({ title: "夜の 話", start_date: today, days: 365, visibility: "public", writing_direction: "vertical", written: 0 });
     const b = (await json(u.req("POST", "/api/me/works", { period: "year", start: `${year}-01-01` }))).work;
     const leap = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
     expect(b).toMatchObject({ title: "", start_date: `${year}-01-01`, days: leap ? 366 : 365, writing_direction: "horizontal" });
@@ -20,6 +20,23 @@ describe("作品をはじめる", () => {
     // 同じ日に、別々の作品へ書ける
     expect((await write(u, a.id, 1, "一冊目")).status).toBe(200);
     expect((await write(u, b.id, 1, "二冊目")).status).toBe(200);
+  });
+
+  it("新しい作品は、はじめから公開の設定。それでも「公開する」を押すまでは、あることも見えない", async () => {
+    const u = await newUser();
+    const seen = async (id: string) => [(await anon().req("GET", `/api/works/${id}`)).status, (await json(anon().req("GET", "/api/works"))).works.some((w: any) => w.id === id)];
+    const { id, visibility } = (await json(u.req("POST", "/api/me/works", { title: "基本公開", period: "week" }))).work;
+    expect(visibility).toBe("public");
+    await write(u, id, 1, "書きかけ");
+    expect(await seen(id)).toEqual([404, false]);
+    expect((await anon().req("GET", `/api/works/${id}/parts/1`)).status).toBe(404);
+    await release(u, id, 1, 1);
+    expect(await seen(id)).toEqual([200, true]);
+    const own = (await json(u.req("POST", "/api/me/works", { period: "week", visibility: "private" }))).work;
+    await write(u, own.id, 1, "自分だけ");
+    await release(u, own.id, 1, 1);
+    expect(await seen(own.id)).toEqual([404, false]);
+    expect((await u.req("POST", "/api/me/works", { period: "week", visibility: "みんな" })).status).toBe(400);
   });
 
   it("7日・1ヶ月・1年と、はじめの日を選べる", async () => {

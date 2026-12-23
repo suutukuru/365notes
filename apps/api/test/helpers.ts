@@ -74,7 +74,7 @@ export const tokyoToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "As
  * （年の初めに走らせても過去の日に書けるよう、DB を直接ずらす）
  */
 export async function newWork(c: Client, body: Record<string, unknown> = {}, started = 30): Promise<string> {
-  const r = await c.req("POST", "/api/me/works", { title: "題", period: "year", dated: true, ...body });
+  const r = await c.req("POST", "/api/me/works", { title: "題", period: "year", dated: true, visibility: "private", ...body });
   if (r.status !== 201) throw new Error(`work failed: ${r.status} ${await r.text()}`);
   const { work } = await r.json<any>();
   await env.DB.prepare("UPDATE works SET start_date = ? WHERE id = ?").bind(addDays(work.start_date, -started), work.id).run();

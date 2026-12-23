@@ -56,7 +56,7 @@ export const Editor = forwardRef<
     readOnly: boolean;
     status: string;
     /** 道具の下に出す断り（今日でない日・公開中の日）と、今日へ戻るボタン */
-    banner: { quiet?: boolean; text: string; action: { label: string; run: () => void } | null } | null;
+    banner: { quiet?: boolean; text: string; actions: { label: string; run: () => void }[] } | null;
     /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
     /** placed：開いてから文にさわって、カーソルを置いたか */
     onRead: (offset: number, placed: boolean) => void;
@@ -468,11 +468,11 @@ export const Editor = forwardRef<
       {banner && (
         <p className={`ed__where ${banner.quiet ? "is-quiet" : ""}`}>
           {banner.text}
-          {banner.action && (
-            <button type="button" onClick={banner.action.run}>
-              {banner.action.label}
+          {banner.actions.map((a) => (
+            <button key={a.label} type="button" onClick={a.run}>
+              {a.label}
             </button>
-          )}
+          ))}
         </p>
       )}
       {findOpen && (

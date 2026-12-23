@@ -349,6 +349,8 @@ function DayLeaf({
   const changed = !!leaf.part?.changed;
   /** ほかの人がいま読めるか */
   const live = released && work.visibility === "public" && !work.suspended;
+  /** 書く画面にも「公開する」を出すか（自分だけの作品では出さない） */
+  const canRelease = !released && work.visibility === "public" && !work.suspended;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const registered = useNeedsRegistration();
@@ -366,7 +368,7 @@ function DayLeaf({
   // 先に文を出してから作品を公開する（途中で失敗しても、出していない文が見えることはない）
   const releaseNow = () => {
     leaf.flush();
-    if (!registered({ to: `/w/${work.id}/toc`, why: "公開するには、登録と、書き手の名前が要ります。終わると、この本に戻ります。" })) return;
+    if (!registered({ to: `/w/${work.id}/${day}`, why: "公開するには、登録と、書き手の名前が要ります。終わると、この本に戻ります。" })) return;
     return run(async () => {
       if ((!released || changed) && !empty && !(await leaf.setReleased(true))) return;
       if (work.visibility === "private") await change({ visibility: "public" });
@@ -390,6 +392,107 @@ function DayLeaf({
   );
   const notice = failed ?? leaf.notice;
 
+  /** 公開の確かめと、その結果。書く画面と読む画面の両方で出す */
+  const sheets = (
+    <>
+      {asking && done && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="done-title" onClick={closeSheet}>
+          <div className="sheet sheet--done" onClick={(e) => e.stopPropagation()}>
+            {done.live && (
+              <span className="stamp" aria-hidden>
+                公開
+              </span>
+            )}
+            <h2 id="done-title" className="sheet__title" role="status">
+              {done.title}
+            </h2>
+            <p className="muted small">{done.text}</p>
+            <div className="sheet__actions">
+              <button type="button" className="btn btn--primary btn--block" autoFocus onClick={closeSheet}>
+                閉じる
+              </button>
+              {done.live && (
+                <ShareLink work={work} author={author} className="btn btn--ghost btn--block" />
+              )}
+              {done.live && (
+                <Link href={`/read/${work.id}/${day}`} className="btn btn--ghost btn--block">
+                  読む人の画面で見る
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {asking && !done && !!work.suspended && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="stopped-title" onClick={closeSheet}>
+          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
+            <h2 id="stopped-title" className="sheet__title">
+              公開が止められています
+            </h2>
+            <SuspendedNote />
+            <div className="sheet__actions">
+              <button type="button" className="btn btn--primary btn--block" onClick={closeSheet}>
+                閉じる
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {asking && !done && !work.suspended && (
+        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title" onClick={closeSheet}>
+          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
+            <h2 id="release-title" className="sheet__title">
+              {released && empty
+                ? `${label}の公開をやめますか`
+                : !released
+                  ? `${label}を公開しますか`
+                  : !live
+                    ? "この作品は非公開です"
+                    : changed
+                      ? "直す前の文が公開中です"
+                      : `${label}は公開中です`}
+            </h2>
+            <p className="muted small">
+              {released && empty
+                ? "手元の頁は空ですが、前に公開した文が残っています。読めないようにするには、公開をやめてください。"
+                : work.visibility === "private"
+                  ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した${u}だけが読まれます。`
+                  : !released
+                    ? `ほかの人が読めるようになります。${work.released ? "" : "作品は、みんなの本棚に並びます。"}あとからやめることもできます。`
+                    : changed
+                      ? "直した文は保存してありますが、読む人にはまだ見えていません。見せるときだけ、入れかえてください。"
+                      : "書き直しても、読む人に見えている文は変わりません。"}
+            </p>
+            {notice && <p className="error" role="alert">{notice}</p>}
+            <div className="sheet__actions">
+              {/* 直している途中でうっかり公開しないよう、直した日は「このままにする」のほうを目立たせる */}
+              {live && changed && !empty && (
+                <button type="button" className="btn btn--primary" onClick={closeSheet}>
+                  このままにする
+                </button>
+              )}
+              {(!live || changed) && !empty && (
+                <button type="button" className={`btn ${live ? "btn--ghost" : "btn--primary"}`} disabled={busy} onClick={releaseNow}>
+                  {busy ? "送っています" : live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : `作品と${said}を公開する`) : "公開する"}
+                </button>
+              )}
+              {released && (
+                <button type="button" className="btn btn--ghost" disabled={busy} onClick={withdraw}>
+                  {said}の公開をやめる
+                </button>
+              )}
+              {!(live && changed && !empty) && (
+                <button type="button" className="btn btn--ghost" onClick={closeSheet}>
+                  {released ? "閉じる" : "まだ公開しない"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   if (editing) {
     // 読み込みが済むまでは白い紙だけ（空の入力欄を先に出すと、打った文と読み込んだ文がぶつかる）
     if (!leaf.loaded) return <div />;
@@ -412,15 +515,20 @@ function DayLeaf({
           onRead={finish}
           // 公開中の日を直しているときは、直しても読む人に見えないことを断っておく
           banner={
-            live || toToday || (toNext && !empty)
+            live || toToday || toNext || canRelease
               ? {
                   quiet: !live && !toToday,
-                  text: `${work.dated && !toToday ? said : `第${day}${u}`}${live ? "は公開中。直しは、まだ公開されません" : "を書いています"}`,
-                  action: toToday ?? (toNext && !empty ? { label: "次の回を書く", run: () => (leaf.flush(), toNext()) } : null),
+                  text: `${work.dated && !toToday ? said : `第${day}${u}`}${live ? (changed ? "は公開中・直しは未公開" : "は公開中")  : "を書いています"}`,
+                  actions: [
+                    ...(toToday ? [toToday] : []),
+                    ...(canRelease && !empty ? [{ label: "公開する", run: () => ((document.activeElement as HTMLElement | null)?.blur(), setAsking(true)) }] : []),
+                    ...(!toToday && toNext && !empty ? [{ label: "次の回を書く", run: () => (leaf.flush(), toNext()) }] : []),
+                  ],
                 }
               : null
           }
         />
+        {sheets}
         {leaf.conflict && <ConflictSheet leaf={leaf} />}
       </>
     );
@@ -533,102 +641,7 @@ function DayLeaf({
         />
       )}
 
-      {asking && done && (
-        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="done-title" onClick={closeSheet}>
-          <div className="sheet sheet--done" onClick={(e) => e.stopPropagation()}>
-            {done.live && (
-              <span className="stamp" aria-hidden>
-                公開
-              </span>
-            )}
-            <h2 id="done-title" className="sheet__title" role="status">
-              {done.title}
-            </h2>
-            <p className="muted small">{done.text}</p>
-            <div className="sheet__actions">
-              <button type="button" className="btn btn--primary btn--block" autoFocus onClick={closeSheet}>
-                閉じる
-              </button>
-              {done.live && (
-                <ShareLink work={work} author={author} className="btn btn--ghost btn--block" />
-              )}
-              {done.live && (
-                <Link href={`/read/${work.id}/${day}`} className="btn btn--ghost btn--block">
-                  読む人の画面で見る
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-      {asking && !done && !!work.suspended && (
-        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="stopped-title" onClick={closeSheet}>
-          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
-            <h2 id="stopped-title" className="sheet__title">
-              公開が止められています
-            </h2>
-            <SuspendedNote />
-            <div className="sheet__actions">
-              <button type="button" className="btn btn--primary btn--block" onClick={closeSheet}>
-                閉じる
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {asking && !done && !work.suspended && (
-        <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title" onClick={closeSheet}>
-          <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
-            <h2 id="release-title" className="sheet__title">
-              {released && empty
-                ? `${label}の公開をやめますか`
-                : !released
-                  ? `${label}を公開しますか`
-                  : !live
-                    ? "この作品は非公開です"
-                    : changed
-                      ? "直す前の文が公開中です"
-                      : `${label}は公開中です`}
-            </h2>
-            <p className="muted small">
-              {released && empty
-                ? "手元の頁は空ですが、前に公開した文が残っています。読めないようにするには、公開をやめてください。"
-                : work.visibility === "private"
-                  ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した${u}だけが読まれます。`
-                  : !released
-                    ? "ほかの人が読めるようになります。あとからやめることもできます。"
-                    : changed
-                      ? "直した文は保存してありますが、読む人にはまだ見えていません。見せるときだけ、入れかえてください。"
-                      : "書き直しても、読む人に見えている文は変わりません。"}
-            </p>
-            {notice && <p className="error" role="alert">{notice}</p>}
-            <div className="sheet__actions">
-              {/* 直している途中でうっかり公開しないよう、直した日は「このままにする」のほうを目立たせる */}
-              {live && changed && !empty && (
-                <button type="button" className="btn btn--primary" onClick={closeSheet}>
-                  このままにする
-                </button>
-              )}
-              {(!live || changed) && !empty && (
-                <button type="button" className={`btn ${live ? "btn--ghost" : "btn--primary"}`} disabled={busy} onClick={releaseNow}>
-                  {busy ? "送っています" : live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : `作品と${said}を公開する`) : "公開する"}
-                </button>
-              )}
-              {released && (
-                <button type="button" className="btn btn--ghost" disabled={busy} onClick={withdraw}>
-                  {said}の公開をやめる
-                </button>
-              )}
-              {!(live && changed && !empty) && (
-                <button type="button" className="btn btn--ghost" onClick={closeSheet}>
-                  閉じる
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
+      {sheets}
       {leaf.conflict && <ConflictSheet leaf={leaf} />}
     </>
   );

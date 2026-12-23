@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, ApiError, type OwnWork, type Profile } from "@/lib/api";
-import type { Direction } from "@/lib/config";
+import type { Direction, Visibility } from "@/lib/config";
 import { todayIn } from "@/lib/dates";
 import { startOk, type Span } from "@/lib/span";
 
@@ -17,6 +17,7 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
   const [period, setPeriod] = useState<Span>("week");
   const [start, setStart] = useState(today);
   const [dated, setDated] = useState(false);
+  const [vis, setVis] = useState<Visibility>("public");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,6 +34,7 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
             period,
             start,
             dated,
+            visibility: vis,
           });
       onDone(r.work);
     } catch (err) {
@@ -65,6 +67,20 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
         </div>
         <span className="field__hint">はじめに開く向きです。読む人は、自分の見やすい向きに変えられます。書く向きは別に選べます。</span>
       </div>
+      {!work && (
+        <div className="field">
+          <span className="field__label">だれが読むか</span>
+          <div className="segmented" role="group" aria-label="だれが読むか">
+            <button type="button" aria-pressed={vis === "public"} onClick={() => setVis("public")}>
+              公開
+            </button>
+            <button type="button" aria-pressed={vis === "private"} onClick={() => setVis("private")}>
+              自分だけ
+            </button>
+          </div>
+          <span className="field__hint">{vis === "public" ? "書いている途中の文は見えません。「公開する」を押したところだけが読まれます。" : "作品があることも、ほかの人には分かりません。あとから公開にできます。"}</span>
+        </div>
+      )}
       <label className="field">
         <span className="field__label">あらすじ（なくてもよい）</span>
         <textarea className="field__input" rows={4} value={synopsis} onChange={(e) => setSynopsis(e.target.value)} />

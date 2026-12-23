@@ -531,9 +531,10 @@
   background: var(--shu-wash);
 }
 .ed__where {
-  min-height: 2.1rem;
+  min-height: 2.4rem;
 }
 .ed__where button {
+  white-space: nowrap;
   padding: 0.5rem;
   color: var(--shu-ink);
 }

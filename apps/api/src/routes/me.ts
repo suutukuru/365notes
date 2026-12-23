@@ -387,6 +387,9 @@ meRoutes.post("/works", async (c) => {
   if (typeof texts === "string") return badRequest(c, texts);
   const dir = body.writing_direction ?? profile.default_direction;
   if (!isDirection(dir)) return badRequest(c, "invalid_direction");
+  // はじめは「公開」。ただし、読まれるのは書き手が「公開する」を押した頁だけで、それまでは作品があることも見えない
+  const vis = body.visibility ?? "public";
+  if (!isVisibility(vis)) return badRequest(c, "invalid_visibility");
 
   const now = new Date();
   const period = readPeriod(body, localDate(now, profile.timezone));
@@ -398,10 +401,10 @@ meRoutes.post("/works", async (c) => {
   const at = now.toISOString();
   const r = await db
     .prepare(
-      `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, dated, heading, blank_lines, created_at, updated_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paragraph', ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
+      `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, visibility, dated, heading, blank_lines, created_at, updated_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paragraph', ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
     )
-    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", period.start, period.days, dir, Number(dated), dated ? "day" : "none", at, at, userId, CONFIG.maxWorksPerUser)
+    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", period.start, period.days, dir, vis, Number(dated), dated ? "day" : "none", at, at, userId, CONFIG.maxWorksPerUser)
     .run();
   if (r.meta.changes === 0) return badRequest(c, "too_many_works");
   return c.json({ work: await ownWork(db, userId, id) }, 201);
