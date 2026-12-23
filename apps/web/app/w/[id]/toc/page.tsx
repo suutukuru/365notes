@@ -52,7 +52,10 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
   const day = dayNumber(work.start_date, today);
   const open = work.dated ? Math.min(day, work.days) : resumeOf(work);
   const wrote = !!parts?.some((p) => p.day === open);
-  const ratio = work.chars / CONFIG.bookChars;
+  // 1年の作品は文庫本一冊、短い作品は日数に合わせた長さを目安にする
+  const long = work.days > 31;
+  const goal = long ? CONFIG.bookChars : work.days * CONFIG.dailyChars;
+  const ratio = work.chars / goal;
   const headed = !!parts && hasHeadings(parts);
   const views: [View, string][] = [...(headed ? [["headings", "目次"] as [View, string]] : []), ["parts", headed ? `${u}ごと` : "目次"], ...(work.dated ? [["calendar", "暦"] as [View, string]] : [])];
   const view = picked && views.some(([v]) => v === picked) ? picked : views[0]![0];
@@ -84,7 +87,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
       <div className="panel piled">
         <p className="piled__chars">
           <strong>{work.chars.toLocaleString()}</strong>字
-          <small>{ratio >= 1 ? "文庫本一冊ぶんを超えました" : `文庫本一冊まで、あと約${(CONFIG.bookChars - work.chars).toLocaleString()}字`}</small>
+          <small>{ratio >= 1 ? (long ? "文庫本一冊ぶんを超えました" : "目安の長さを超えました") : `${long ? "文庫本一冊" : `${work.days}日ぶんの目安`}まで、あと約${(goal - work.chars).toLocaleString()}字`}</small>
         </p>
         <span className="pile" aria-hidden>
           <i style={{ width: `${Math.min(100, ratio * 100)}%` }} />

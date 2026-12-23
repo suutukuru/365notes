@@ -4,7 +4,7 @@ import type { AppEnv } from "../env";
 import { confirmCode, isFresh, isNamed, isRegistered, issueCode, readCode, REGISTERED } from "../lib/account";
 import { isAdmin } from "../lib/admin";
 import { deletingWork, DEPARTED } from "../lib/works";
-import { daysBetween, isValidTimeZone, localDate, yearOf } from "../lib/dates";
+import { daysBetween, isSpan, isSpanDays, isValidTimeZone, localDate, spanDays, yearOf } from "../lib/dates";
 import { badRequest, notFound, readJson } from "../lib/http";
 import { newId } from "../lib/ids";
 import { countBody, countChars, normalizeContent } from "../lib/text";
@@ -366,19 +366,14 @@ meRoutes.get("/works", async (c) => {
   return c.json({ works: results });
 });
 
-/**
- * 期間：from_today＝今日を第1日として365日 / from_date＝start を第1日として365日 / calendar＝year の1月1日〜12月31日（今年か来年）。
- * だめなら理由を返す
- */
+/** 期間：長さ（period）と、はじめの日（start。なければ今日）。だめなら理由を返す */
 function readPeriod(body: Record<string, unknown>, today: string): { start: string; days: number } | string {
-  const year = yearOf(today);
-  if (body.period === "from_today") return { start: today, days: 365 };
-  if (body.period === "from_date") return isDate(body.start) && body.start >= "2020-01-01" && body.start <= `${year + 1}-01-01` ? { start: body.start, days: 365 } : "invalid_start_date";
-  if (body.period !== "calendar") return "invalid_period";
-  const y = body.year ?? year;
-  if (y !== year && y !== year + 1) return "invalid_year";
-  return { start: `${y}-01-01`, days: daysBetween(`${y}-01-01`, `${(y as number) + 1}-01-01`) };
+  if (!isSpan(body.period)) return "invalid_period";
+  const start = body.start ?? today;
+  if (!isStart(start, today)) return "invalid_start_date";
+  return { start, days: spanDays(start, body.period) };
 }
+const isStart = (v: unknown, today: string): v is string => isDate(v) && v >= "2020-01-01" && v <= `${yearOf(today) + 1}-12-31`;
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v;
 
 /** 作品をはじめる。dated = true なら、第N日を暦の一日と結びつける */
@@ -708,12 +703,11 @@ meRoutes.post("/works/restore", async (c) => {
   const texts = workTexts(body);
   if (typeof texts === "string") return badRequest(c, texts);
   const { start_date: start, days, writing_direction: dir, heading, indent, blank_lines: blank } = body;
-  const latest = `${yearOf(localDate(new Date(), EARLIEST_TZ)) + 1}-01-01`;
   // 日付との結びつきができる前のバックアップには dated がない
   const dated = body.dated ?? true;
   if (typeof dated !== "boolean") return badRequest(c, "invalid_dated");
-  if (!isDate(start) || start < "2020-01-01" || start > latest) return badRequest(c, "invalid_start_date");
-  if (days !== 365 && days !== 366) return badRequest(c, "invalid_days");
+  if (!isStart(start, localDate(new Date(), EARLIEST_TZ))) return badRequest(c, "invalid_start_date");
+  if (!isSpanDays(days)) return badRequest(c, "invalid_days");
   if (!isDirection(dir)) return badRequest(c, "invalid_direction");
   if (!isHeading(heading)) return badRequest(c, "invalid_heading");
   if (blank !== "literal" && blank !== "paragraph") return badRequest(c, "invalid_blank_lines");

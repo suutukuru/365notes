@@ -10,6 +10,8 @@ export const CONFIG = {
   draftDebounceMs: 2500,
   /** 文庫本一冊のおよその字数（積み上がりの目安） */
   bookChars: 100_000,
+  /** 一日のおよその字数（短い作品の目安） */
+  dailyChars: 280,
   /** #7 ページ送りのアニメーション時間 */
   pageTurnMs: 320,
 } as const;

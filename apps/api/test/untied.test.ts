@@ -25,7 +25,7 @@ async function counted(id: string) {
 describe("日付と結びつけない作品", () => {
   it("何も選ばなければ結びつかず、はじめた日に何回でも書ける。読む人には日付を渡さない", async () => {
     const u = await newUser();
-    const work = (await json(u.req("POST", "/api/me/works", { title: "回", period: "from_today" }))).work;
+    const work = (await json(u.req("POST", "/api/me/works", { title: "回", period: "year" }))).work;
     expect(work).toMatchObject({ dated: 0, heading: "none", finished_at: null, last: 0 });
     for (const d of [1, 2, 999]) expect((await write(u, work.id, d, `${d}回`)).status).toBe(200);
     expect((await write(u, work.id, 1000, "x")).status).toBe(400);
@@ -45,17 +45,17 @@ describe("期間を変える", () => {
     await write(u, id, 3, "三");
     await write(u, id, 4, "四");
     await write(u, id, 4, "四の二", 1);
-    const r = await json(period(u, id, { period: "from_date", start: addDays(s, -5) }));
+    const r = await json(period(u, id, { period: "year", start: addDays(s, -5) }));
     expect(r).toMatchObject({ moved: true, work: { start_date: addDays(s, -5), written: 2, last: 9 } });
     expect(await days(u, id)).toEqual([[8, "三"], [9, "四の二"]]);
     expect((await json(u.req("GET", `/api/me/works/${id}/parts/9/versions`))).versions).toHaveLength(1);
     // 前へ動かし直して、番号が重なる動きでも失われない
-    await period(u, id, { period: "from_date", start: addDays(s, -4) });
+    await period(u, id, { period: "year", start: addDays(s, -4) });
     expect(await days(u, id)).toEqual([[7, "三"], [8, "四の二"]]);
     // 書いた日が外に出るなら変えない
-    const bad = await period(u, id, { period: "from_date", start: addDays(s, 3) });
+    const bad = await period(u, id, { period: "year", start: addDays(s, 3) });
     expect([bad.status, (await json(bad)).error]).toEqual([409, "parts_outside"]);
-    expect((await period(u, id, { period: "from_date", start: "2020-01-01" })).status).toBe(409);
+    expect((await period(u, id, { period: "year", start: "2020-01-01" })).status).toBe(409);
     expect(await days(u, id)).toHaveLength(2);
     await counted(id);
   });
@@ -65,7 +65,7 @@ describe("期間を変える", () => {
     const id = await newWork(u, {}, 10);
     const s = (await get(u, id)).work.start_date;
     for (const d of [1, 2, 3]) await write(u, id, d, `${d}`);
-    await period(u, id, { period: "from_date", start: addDays(s, -1) });
+    await period(u, id, { period: "year", start: addDays(s, -1) });
     for (const d of [1, 2, 3]) expect((await write(u, id, d, "古い端末", 1)).status, `${d}`).toBe(409);
     expect(await days(u, id)).toEqual([[2, "1"], [3, "2"], [4, "3"]]);
   });
@@ -83,9 +83,9 @@ describe("期間を変える", () => {
     await counted(id);
     expect((await json(period(u, id, { dated: true }))).work).toMatchObject({ dated: 1, heading: "day" });
     // 今日はじめたことにすると、三回ぶんは入らない
-    expect((await period(u, id, { dated: true, period: "from_today" })).status).toBe(409);
+    expect((await period(u, id, { dated: true, period: "year" })).status).toBe(409);
     await period(u, id, { dated: false });
-    expect((await period(u, id, { dated: false, period: "from_today" })).status).toBe(200);
+    expect((await period(u, id, { dated: false, period: "year" })).status).toBe(200);
     expect((await get(u, id)).work.start_date).toBe(tokyoToday());
   });
 
@@ -94,7 +94,7 @@ describe("期間を変える", () => {
     const id = await newWork(u);
     expect((await period(other, id, { dated: false })).status).toBe(404);
     expect((await other.req("POST", `/api/me/works/${id}/release`, { parts: [{ day: 1, revision: 1 }] })).status).toBe(404);
-    for (const b of [{ period: "x" }, { period: "from_date" }, { period: "from_date", start: "2026-02-31" }, { period: "from_date", start: "2999-01-01" }, { dated: 1 }]) expect((await period(u, id, b)).status).toBe(400);
+    for (const b of [{ period: "x" }, { period: "year", start: 5 }, { period: "year", start: "2026-02-31" }, { period: "year", start: "2999-01-01" }, { dated: 1 }]) expect((await period(u, id, b)).status).toBe(400);
   });
 });
 

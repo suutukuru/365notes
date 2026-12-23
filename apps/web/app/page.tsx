@@ -41,7 +41,7 @@ function Desk({ userId, profile }: { userId: string; profile: Profile }) {
   if (!works) return <div className="loading">ひらいています</div>;
   if (!current && works.length)
     return (
-      <Door title="書きかけの作品は、ありません。" lead="書き終えた作品は、「自分の本」からいつでも読めて、また書きはじめることもできます。">
+      <Door title="書きかけの作品は、ありません。" lead="これまでの作品は、「自分の本」からいつでも読めます。期間が終わった作品も、期間をのばせばまた書けます。">
         <Link href="/works/new" className="btn btn--primary">
           新しい作品をはじめる
         </Link>
@@ -49,7 +49,7 @@ function Desk({ userId, profile }: { userId: string; profile: Profile }) {
     );
   if (!current) {
     return (
-      <Door title="最初の作品を、はじめる。" lead="小説でも、エッセイでも。一日280字ほどを365日続けると、文庫本一冊の長さになります。">
+      <Door title="最初の作品を、はじめる。" lead="小説でも、エッセイでも。7日の短い一冊からでも、はじめられます。">
         <Link href="/works/new" className="btn btn--primary">
           作品をはじめる
         </Link>
@@ -76,7 +76,7 @@ function Welcome() {
       }
       lead={
         <>
-          小説でも、エッセイでも。毎日すこしずつ積み上げる。
+          小説でも、エッセイでも。7日の短い一冊からでも。
           <br />
           見せるかどうかは、自分で決められる。
         </>

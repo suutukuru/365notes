@@ -8,6 +8,8 @@ import { insideApp, isApple } from "@/lib/browser";
 import { startGuest } from "@/lib/entry";
 import { copyText } from "@/lib/files";
 import { useSession } from "@/lib/session";
+import { type Span } from "@/lib/span";
+import { SpanChoice } from "./PeriodForm";
 
 /** 登録せずに、すぐ書きはじめる。アプリの中のブラウザなら、書く前に外のブラウザへ案内する */
 export function StartWriting({ primary = true }: { primary?: boolean }) {
@@ -16,6 +18,7 @@ export function StartWriting({ primary = true }: { primary?: boolean }) {
   const [app, setApp] = useState<ReturnType<typeof insideApp>>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [span, setSpan] = useState<Span>("week");
   useEffect(() => setApp(insideApp()), []);
   const start = async () => {
     setBusy(true);
@@ -23,7 +26,7 @@ export function StartWriting({ primary = true }: { primary?: boolean }) {
     try {
       await startGuest();
       const { works } = await api<{ works: unknown[] }>("GET", "/api/me/works");
-      if (!works.length) await api("POST", "/api/me/works", { period: "from_today" });
+      if (!works.length) await api("POST", "/api/me/works", { period: span });
       await refresh();
       router.replace("/");
     } catch {
@@ -34,6 +37,7 @@ export function StartWriting({ primary = true }: { primary?: boolean }) {
   if (app) return <OutsideFirst app={app} onAnyway={() => setApp(null)} />;
   return (
     <>
+      <SpanChoice span={span} onPick={setSpan} compact />
       <button type="button" className={`btn ${primary ? "btn--primary" : "btn--ghost"}`} disabled={busy} onClick={start}>
         {busy ? "用意しています" : "書いてみる"}
       </button>
@@ -43,7 +47,7 @@ export function StartWriting({ primary = true }: { primary?: boolean }) {
         </p>
       )}
       <p className="faint small start-note">
-        登録なしで、すぐに書けます。登録するまでは、このブラウザでだけ開けます。ブラウザのデータを消したときや、60日ほど開かなかったときは、開けなくなります。
+        長さは、あとから変えられます。登録なしで、すぐに書けます。登録するまでは、このブラウザでだけ開けます。ブラウザのデータを消したときや、60日ほど開かなかったときは、開けなくなります。
       </p>
       <Agreement />
     </>

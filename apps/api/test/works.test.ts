@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { addDays, anon, newUser, newWork, publish, release, tokyoToday, write } from "./helpers";
+import { spanDays } from "../src/lib/dates";
 
 const json = async (r: Response | Promise<Response>) => (await r).json<any>();
 
@@ -9,25 +10,41 @@ describe("作品をはじめる", () => {
     const u = await newUser();
     const today = tokyoToday();
     const year = Number(today.slice(0, 4));
-    const a = (await json(u.req("POST", "/api/me/works", { title: "  夜の  話 ", period: "from_today", writing_direction: "vertical" }))).work;
+    const a = (await json(u.req("POST", "/api/me/works", { title: "  夜の  話 ", period: "year", writing_direction: "vertical" }))).work;
     expect(a).toMatchObject({ title: "夜の 話", start_date: today, days: 365, visibility: "private", writing_direction: "vertical", written: 0 });
-    const b = (await json(u.req("POST", "/api/me/works", { period: "calendar" }))).work;
+    const b = (await json(u.req("POST", "/api/me/works", { period: "year", start: `${year}-01-01` }))).work;
     const leap = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
     expect(b).toMatchObject({ title: "", start_date: `${year}-01-01`, days: leap ? 366 : 365, writing_direction: "horizontal" });
-    expect((await json(u.req("POST", "/api/me/works", { period: "calendar", year: year + 1 }))).work.start_date).toBe(`${year + 1}-01-01`);
+    expect((await json(u.req("POST", "/api/me/works", { period: "year", start: `${year + 1}-01-01` }))).work.start_date).toBe(`${year + 1}-01-01`);
     expect((await json(u.req("GET", "/api/me/works"))).works).toHaveLength(3);
     // 同じ日に、別々の作品へ書ける
     expect((await write(u, a.id, 1, "一冊目")).status).toBe(200);
     expect((await write(u, b.id, 1, "二冊目")).status).toBe(200);
   });
 
+  it("7日・1ヶ月・1年と、はじめの日を選べる", async () => {
+    const u = await newUser();
+    const make = async (b: unknown) => (await json(u.req("POST", "/api/me/works", b))).work;
+    expect(await make({ period: "week" })).toMatchObject({ start_date: tokyoToday(), days: 7 });
+    expect(await make({ period: "month", start: "2026-04-10" })).toMatchObject({ start_date: "2026-04-10", days: 30 });
+    expect([spanDays("2026-01-31", "month"), spanDays("2026-12-23", "month"), spanDays("2028-02-29", "year"), spanDays("2027-06-01", "year"), spanDays("2026-06-01", "year")]).toEqual([28, 31, 365, 366, 365]);
+    // 日付と結びつけた7日の作品は、7日ぶんだけ。のばせば続きが書ける
+    const start = addDays(tokyoToday(), -9);
+    const w = await make({ period: "week", start, dated: true });
+    expect((await write(u, w.id, 7, "七日目")).status).toBe(200);
+    expect((await write(u, w.id, 8, "八日目")).status).toBe(400);
+    expect((await json(u.req("PUT", `/api/me/works/${w.id}/period`, { period: "month", start }))).work.days).toBeGreaterThan(27);
+    expect((await write(u, w.id, 8, "八日目")).status).toBe(200);
+    expect((await u.req("PUT", `/api/me/works/${w.id}/period`, { period: "week", start })).status).toBe(409);
+  });
+
   it("おかしな入力は受け付けない", async () => {
     const u = await newUser();
     const post = async (b: unknown) => (await u.req("POST", "/api/me/works", b)).status;
     expect(await post({ period: "いつか" })).toBe(400);
-    expect(await post({ period: "calendar", year: 1999 })).toBe(400);
-    expect(await post({ period: "from_today", title: "あ".repeat(41) })).toBe(400);
-    expect(await post({ period: "from_today", synopsis: "あ".repeat(401) })).toBe(400);
+    expect(await post({ period: "year", start: "1999-01-01" })).toBe(400);
+    expect(await post({ period: "year", title: "あ".repeat(41) })).toBe(400);
+    expect(await post({ period: "year", synopsis: "あ".repeat(401) })).toBe(400);
     expect((await anon().req("GET", "/api/me/works")).status).toBe(401);
   });
 
@@ -140,7 +157,7 @@ describe("プロフィール", () => {
   it("プロフィールがないと書けない", async () => {
     const u = await newUser(undefined, { profile: false });
     await env.DB.prepare(`DELETE FROM profiles WHERE handle LIKE 'guest_%'`).run();
-    expect((await u.req("POST", "/api/me/works", { period: "from_today" })).status).toBe(403);
+    expect((await u.req("POST", "/api/me/works", { period: "year" })).status).toBe(403);
     expect((await json(u.req("GET", "/api/me/"))).profile).toBeNull(); // 末尾スラッシュでも届く
   });
 });

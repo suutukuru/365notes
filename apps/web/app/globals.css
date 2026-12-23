@@ -1274,6 +1274,12 @@ a.cal__cell:active {
 }
 
 /* いつから書くかの選択 */
+.span-start {
+  margin-bottom: 1rem;
+}
+.span-start p {
+  margin-top: 0.4rem;
+}
 .choices {
   display: grid;
   gap: 0.5rem;
