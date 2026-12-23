@@ -4,7 +4,7 @@
  */
 export function Loading() {
   return (
-    <div className="loading">
+    <div className="loading" role="status">
       <span>ひらいています</span>
       <span className="loading__again">
         時間がかかっています
