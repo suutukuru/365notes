@@ -7,6 +7,7 @@ import { shuffled, SPARKS } from "@/lib/sparks";
 import { countBody, countParagraphs, findAll, indentParagraphs, insertHeadline, insertMark, MARKS, nearest, tidyLines, tidyPaste, type Edit } from "@/lib/typeset";
 import { useView, writeFontCss } from "@/lib/view";
 import { VersionSheet, type Version } from "./Versions";
+import { SettingsSheet, WritePanel } from "./ViewPanel";
 
 /** キーボードの高さの見込み（変換候補の段まで） */
 const KEYBOARD = 336;
@@ -27,6 +28,7 @@ const ICONS = {
   find: "m21 21-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   indent: "m3 8 4 4-4 4M21 12H11M21 6H11M21 18H11",
   versions: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2",
+  settings: "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M8 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5",
   marks: "M4 5h16M4 19h16M9 12h.01M12 12h.01M15 12h.01",
 };
 
@@ -69,6 +71,8 @@ export const Editor = forwardRef<
   const [note, setNote] = useState("");
   const [versions, setVersions] = useState(false);
   const [marksOpen, setMarksOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const closeSettings = useCallback(() => setSettings(false), []);
   const placed = useRef(false);
   const historyRef = useRef<TextHistory | null>(null);
   historyRef.current ??= new TextHistory({ text: value, start: value.length, end: value.length });
@@ -142,6 +146,17 @@ export const Editor = forwardRef<
     if (!window.matchMedia("(pointer: coarse)").matches) ta.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 白い頁のまま「はじめに日付を入れる」を変えたら、その場で合わせる
+  useEffect(() => {
+    const ta = taRef.current!;
+    const now = view.autoDate ? `${dateLine}\n` : "";
+    if (readOnly || !rootRef.current!.hasAttribute("data-blank") || ta.value === now) return;
+    ta.value = now;
+    ta.setSelectionRange(now.length, now.length);
+    history.reset({ text: now, start: now.length, end: now.length });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.autoDate]);
 
   /** 戻す・進むが押せるかどうかが変わったときだけ描き直す */
   const [steps, setSteps] = useState("");
@@ -405,6 +420,7 @@ export const Editor = forwardRef<
     { label: "字下げ", icon: ICONS.indent, run: alignIndent },
     { label: "区切り", icon: ICONS.marks, run: () => setMarksOpen((o) => !o), on: marksOpen },
     { label: "前の文", icon: ICONS.versions, run: () => (taRef.current?.blur(), setVersions(true)) },
+    { label: "設定", icon: ICONS.settings, run: () => (taRef.current?.blur(), setSettings(true)) },
   ];
   // 押してもキーボードが閉じないように、フォーカスを移さない
   const keepFocus = (e: React.SyntheticEvent) => {
@@ -542,6 +558,7 @@ export const Editor = forwardRef<
           </div>
         )}
       </div>
+      {settings && <SettingsSheet onClose={closeSettings} tabs={[{ id: "pad", label: "書く画面の設定", body: <WritePanel /> }]} />}
       {versions && (
         <VersionSheet
           list={listVersions}

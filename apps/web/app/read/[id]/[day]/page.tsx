@@ -133,8 +133,8 @@ export default function ReadDayPage() {
         </Link>
         <span className="book__date">{error ? "続きをひらけませんでした" : workTitle(work)}</span>
         <span className="book__end">
-          <button type="button" className="book__aa" aria-label="見え方の設定" onClick={() => setSettings(true)}>
-            あ
+          <button type="button" className="book__aa" onClick={() => setSettings(true)}>
+            表示
           </button>
         </span>
       </header>
@@ -175,7 +175,7 @@ export default function ReadDayPage() {
           }
         />
       </main>
-      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "view", label: "見え方", body: <ViewPanel /> }]} />}
+      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "view", label: "表示", body: <ViewPanel /> }]} />}
     </div>
   );
 }

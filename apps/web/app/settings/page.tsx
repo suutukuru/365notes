@@ -12,7 +12,7 @@ const SAMPLE = `　朝の光が、まだ冷たい机の上に落ちていた。
 　窓の外では、｜紫陽花《あじさい》が雨を待っている。昨日より《《少しだけ》》濃い青だった。
 　一行書いて、消して、また書く。そうして一日ぶんの頁が、静かに埋まっていく。`;
 
-/** 本の見え方・書き方。見本を見ながら決める（この端末に残る） */
+/** 表示と書く画面の設定。見本を見ながら決める（この端末に残る） */
 export default function SettingsPage() {
   const view = useView();
   const direction = directionOf(view, "vertical");
@@ -22,7 +22,7 @@ export default function SettingsPage() {
         <Link href="/me" className="book__side">
           ‹ 私
         </Link>
-        <span className="book__date">本の見え方・書き方</span>
+        <span className="book__date">表示と書く画面の設定</span>
         <span />
       </header>
       <div className="book__stage">
@@ -42,7 +42,7 @@ export default function SettingsPage() {
         <ViewPanel />
         <h2 className="section-title">書くとき</h2>
         <WritePanel />
-        <p className="set__hint">この端末だけの設定です。段落の字下げや、頁の頭に日付を入れるかどうかは作品ごとに、本の右上の「あ」から決められます。</p>
+        <p className="set__hint">段落の字下げや、日付を出すかどうかは作品ごとに、本の右上の「表示」から決められます。</p>
       </div>
     </div>
   );

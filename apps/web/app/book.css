@@ -74,7 +74,7 @@
   color: var(--ink-soft);
   transition: opacity 0.2s var(--ease);
 }
-/* 右に「あ」と「書く」が並ぶ帯。日付は残った幅のまん中に */
+/* 右に「表示」と「書く」が並ぶ帯。日付は残った幅のまん中に */
 .has-mode {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
@@ -104,11 +104,11 @@
   color: var(--shu-ink);
 }
 .book__aa {
-  width: 2.75rem;
+  min-width: 2.75rem;
   height: 2.75rem;
-  font-family: var(--font-body);
-  font-size: 19px;
-  line-height: 1;
+  padding: 0 0.7rem;
+  font-size: 13px;
+  white-space: nowrap;
   color: var(--ink);
 }
 
@@ -866,6 +866,19 @@ body:has(.is-editing[data-paper="night"]) {
 }
 .set + .set {
   border-top: 1px solid var(--rule);
+}
+.set__lead {
+  margin: 0.4rem 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.set__more {
+  width: 100%;
+  min-height: 2.75rem;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--shu-ink);
 }
 .set__label {
   display: block;

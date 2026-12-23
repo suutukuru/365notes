@@ -19,7 +19,7 @@ import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
 import { ShareLink } from "./ShareLink";
 import { SuspendedNote } from "./SuspendedNote";
-import { Choice, WritePanel, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
+import { Choice, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
 
 /**
  * 書いている作品。開くと、まず今日の分を書く画面（Editor）。右上の「書く｜読む」で本の姿と行き来する。
@@ -179,8 +179,8 @@ export function MyBook({
           </Link>
           <span />
           <span className="book__end">
-            <button type="button" className="book__aa" aria-label="見え方・頁・書き方の設定" onClick={() => setSettings(true)}>
-              あ
+            <button type="button" className="book__aa" onClick={() => setSettings(true)}>
+              表示
             </button>
             <ModeSwitch mode="read" onPick={() => writeRef.current?.()} />
           </span>
@@ -518,7 +518,7 @@ function DayLeaf({
             live || toToday || toNext || canRelease
               ? {
                   quiet: !live && !toToday,
-                  text: `${work.dated && !toToday ? said : `第${day}${u}`}${live ? (changed ? "は公開中・直しは未公開" : "は公開中")  : "を書いています"}`,
+                  text: `${work.dated && !toToday ? said : `第${day}${u}`}${live ? (changed ? "は公開中・直しは未公開" : "は公開中") : `を書いています${work.visibility === "private" ? "（自分だけ）" : ""}`}`,
                   actions: [
                     ...(toToday ? [toToday] : []),
                     ...(canRelease && !empty ? [{ label: "公開する", run: () => ((document.activeElement as HTMLElement | null)?.blur(), setAsking(true)) }] : []),
@@ -571,7 +571,7 @@ function DayLeaf({
           {leaf.loaded && (released || !empty) ? (
             <button type="button" className={`visibility ${live ? "is-public" : ""}`} onClick={() => setAsking(true)}>
               <span className="visibility__dot" aria-hidden />
-              {work.suspended ? "公開は停止中" : !released ? `${said}を公開する` : !live ? "作品は非公開" : changed && !empty ? "公開中・直しあり" : "公開中"}
+              {work.suspended ? "公開は停止中" : work.visibility === "private" ? "自分だけの作品" : !released ? `${said}を公開する` : changed && !empty ? "公開中・直しあり" : "公開中"}
             </button>
           ) : (
             <span className="leaf__count">
@@ -592,39 +592,39 @@ function DayLeaf({
         <SettingsSheet
           onClose={closeSettings}
           tabs={[
-            { id: "view", label: "見え方", body: <ViewPanel /> },
+            { id: "view", label: "自分の表示", body: <ViewPanel /> },
             {
               id: "page",
-              label: "頁と作品",
+              label: "作品の体裁",
               body: (
                 <>
+                  <p className="set__lead">この作品の決まりです。公開すると、読む人にもこの通りに見えます。</p>
+                  <Choice
+                    label={`どの${u}のはじめにも出すもの`}
+                    value={work.heading}
+                    options={headings(label, work.dated)}
+                    onPick={(h) => setRule({ heading: h })}
+                  />
                   <Choice<Heading | "work">
-                    label={`この頁の頭（${label}）`}
+                    label={`この${u}だけ変える`}
                     value={leaf.part?.heading ?? "work"}
-                    options={[["work", "作品と同じ"], ...headings(label, work.dated)]}
+                    options={[["work", "変えない"], ...headings(label, work.dated)]}
                     onPick={(h) => void leaf.setHeading(h === "work" ? null : h)}
                     disabled={!leaf.part}
                     hint={leaf.part ? undefined : `${said}の分を書くと、選べるようになります`}
                   />
-                  <Choice
-                    label="作品ぜんたいの頁の頭"
-                    value={work.heading}
-                    options={headings(label, work.dated)}
-                    onPick={(h) => setRule({ heading: h })}
-                    hint="読む人にも、この通りに見えます"
-                  />
                   <Toggle
-                    label="段落"
+                    label="段落のはじめ"
                     value={!!work.indent}
                     onPick={(indent) => setRule({ indent })}
                     words={[
-                      ["on", "行頭を一字下げる"],
+                      ["on", "一字下げる"],
                       ["off", "書いたまま"],
                     ]}
                     hint={work.indent ? "改行ごとに段落とみなします。「 などで始まる行と、空白を入れた行は下げません" : undefined}
                   />
                   <Choice
-                    label="空行"
+                    label="空けた行"
                     value={work.blank_lines}
                     options={[
                       ["paragraph", "詰める"],
@@ -636,7 +636,6 @@ function DayLeaf({
                 </>
               ),
             },
-            { id: "pad", label: "書き方", body: <WritePanel /> },
           ]}
         />
       )}

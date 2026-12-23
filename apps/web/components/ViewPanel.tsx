@@ -27,21 +27,41 @@ export function Toggle({ label, value, onPick, hint, words = onOff }: { label: s
   return <Choice label={label} value={value ? "on" : "off"} options={words} onPick={(v) => onPick(v === "on")} hint={hint} />;
 }
 
-/** 見え方（この端末） */
+/** 本の表示（この端末）。よく変えるものだけを先に出し、細かいものは「くわしく」にしまう */
 export function ViewPanel() {
   const v = useView();
+  const [more, setMore] = useState(false);
   const pick = <K extends keyof ViewSettings>(k: K) => (x: ViewSettings[K]) => setView({ [k]: x });
   return (
     <>
+      <p className="set__lead">自分の画面だけの設定です。ほかの人の見え方は変わりません。</p>
+      {v.layout === "fit" ? (
+        <SizeStepper sizes={SIZES} value={v.size} onPick={(size) => setView({ size })} />
+      ) : (
+        <div className="set">
+          <span className="set__label">文字の大きさ</span>
+          <span className="set__hint">「文庫本と同じ」にしているので、画面に合わせて決まります。変えるには、「くわしく」の一頁の字数を「大きさに合わせる」にしてください。</span>
+        </div>
+      )}
       <Choice
-        label="本の向き"
+        label="縦書き・横書き"
         value={v.direction}
         options={[
-          ["work", "作品のまま"],
+          ["work", "作品に合わせる"],
           ["vertical", "縦書き"],
           ["horizontal", "横書き"],
         ]}
         onPick={pick("direction")}
+      />
+      <Choice
+        label="紙の色"
+        value={v.paper}
+        options={[
+          ["kinari", "生成り"],
+          ["white", "白"],
+          ["night", "黒（夜向き）"],
+        ]}
+        onPick={pick("paper")}
       />
       <div className="set">
         <span className="set__label">書体</span>
@@ -55,69 +75,68 @@ export function ViewPanel() {
             </button>
           ))}
         </div>
-        <span className="set__hint">{FONTS[v.font].note}</span>
       </div>
-      <Choice
-        label="組み"
-        value={v.layout}
-        options={[
-          ["fit", "字の大きさを決める"],
-          ["bunko", "文庫の版面"],
-        ]}
-        onPick={pick("layout")}
-        hint={v.layout === "bunko" ? "縦書きは一頁38字×16行。文庫本と同じ割りつけを画面に収めるので、字は小さくなります" : undefined}
-      />
-      {v.layout === "fit" && (
+      <button type="button" className="set__more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        {more ? "くわしい設定をしまう" : "くわしく（行間・余白・めくり方など）"}
+      </button>
+      {more && (
         <>
-          <SizeStepper sizes={SIZES} value={v.size} onPick={(size) => setView({ size })} />
+          {v.layout === "fit" && (
+            <>
+              <Choice
+                label="行と行のあいだ"
+                value={v.leading}
+                options={[
+                  ["tight", "せまく"],
+                  ["normal", "ふつう"],
+                  ["loose", "ひろく"],
+                ]}
+                onPick={pick("leading")}
+              />
+              <Choice
+                label="まわりの余白"
+                value={v.margin}
+                options={[
+                  ["narrow", "せまく"],
+                  ["normal", "ふつう"],
+                  ["wide", "ひろく"],
+                ]}
+                onPick={pick("margin")}
+              />
+            </>
+          )}
           <Choice
-            label="行間"
-            value={v.leading}
+            label="頁のめくり方"
+            value={v.turn}
             options={[
-              ["tight", "つめる"],
-              ["normal", "ふつう"],
-              ["loose", "ゆったり"],
+              ["curl", "紙をめくる"],
+              ["slide", "横にすべる"],
+              ["fade", "ふわっと変わる"],
+              ["none", "動きなし"],
             ]}
-            onPick={pick("leading")}
+            onPick={pick("turn")}
           />
           <Choice
-            label="余白"
-            value={v.margin}
+            label="一頁の字数"
+            value={v.layout}
             options={[
-              ["narrow", "せまく"],
-              ["normal", "ふつう"],
-              ["wide", "ひろく"],
+              ["fit", "大きさに合わせる"],
+              ["bunko", "文庫本と同じ"],
             ]}
-            onPick={pick("margin")}
+            onPick={pick("layout")}
+            hint={v.layout === "bunko" ? "縦書きは一頁38字×16行です。画面に収めるので、字は小さくなります" : undefined}
           />
+          <Toggle label="頁の番号" value={v.folio} onPick={pick("folio")} words={SHOW} />
+          <Toggle label="頁の上の作品名" value={v.runningTitle} onPick={pick("runningTitle")} words={SHOW} />
         </>
       )}
-      <Choice
-        label="めくり方"
-        value={v.turn}
-        options={[
-          ["curl", "紙をめくる"],
-          ["slide", "すべらせる"],
-          ["fade", "ふわっと"],
-          ["none", "動かさない"],
-        ]}
-        onPick={pick("turn")}
-      />
-      <Choice
-        label="紙"
-        value={v.paper}
-        options={[
-          ["kinari", "生成り"],
-          ["white", "白"],
-          ["night", "夜"],
-        ]}
-        onPick={pick("paper")}
-      />
-      <Toggle label="頁番号" value={v.folio} onPick={pick("folio")} />
-      <Toggle label="頁の上の題" value={v.runningTitle} onPick={pick("runningTitle")} />
     </>
   );
 }
+const SHOW: [string, string][] = [
+  ["on", "出す"],
+  ["off", "出さない"],
+];
 
 /** 書くときの設定（この端末） */
 export function WritePanel() {
@@ -133,10 +152,10 @@ export function WritePanel() {
           ["mincho", "明朝"],
         ]}
         onPick={(writeFont) => setView({ writeFont })}
-        hint="書く画面だけの書体です。入力が遅れないよう、端末に入っているものを使います"
+        hint="書くときだけの書体です。本にしたときの書体は「読む」の「表示」で選べます"
       />
-      <Toggle label="日付を入れて書きはじめる" value={v.autoDate} onPick={(autoDate) => setView({ autoDate })} hint="白紙の日を開くと、一行目に「12月22日（火）」のように入っています。ふつうの文なので、消したり直したりできます" />
-      <Toggle label="字下げを続ける" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行頭に全角の空白を入れて書いているとき、改行した次の行にも入れます" />
+      <Toggle label="はじめに日付を入れる" value={v.autoDate} onPick={(autoDate) => setView({ autoDate })} hint="白紙の日を開くと、一行目に「12月22日（火）」のように入っています。ふつうの文なので、消したり直したりできます" />
+      <Toggle label="改行したら、次の行も字下げする" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行のはじめに空白を入れて書いているときだけ働きます" />
     </>
   );
 }

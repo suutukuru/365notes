@@ -98,7 +98,7 @@ export default function MePage() {
           {unread > 0 && <span className="dot" role="img" aria-label={`新しいお知らせが${unread}件`} />}
         </Link>
 
-        <h2 className="section-title">設定<Link href="/settings">本の見え方・書き方 ›</Link></h2>
+        <h2 className="section-title">設定<Link href="/settings">表示と書く画面の設定 ›</Link></h2>
         <dl className="panel settings">
           <div className="settings__row">
             <dt>新しい作品の向き</dt>
