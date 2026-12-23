@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Bookshelf } from "@/components/Bookshelf";
 import { Shell } from "@/components/Masthead";
 import { api, type PublicWork } from "@/lib/api";
+import { Loading } from "@/components/Loading";
 
 type Data = { user: { handle: string; display_name: string; bio: string }; works: PublicWork[] };
 
@@ -21,7 +22,7 @@ export default function UserPage() {
     <Shell>
       <main className="page fade-in">
         {data === null ? (
-          <div className="loading">ひらいています</div>
+          <Loading />
         ) : data === "none" ? (
           <p className="empty-note">この書き手は見つかりませんでした</p>
         ) : (

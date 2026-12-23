@@ -6,6 +6,7 @@ import { Shell } from "@/components/Masthead";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { workTitle } from "@/lib/works";
+import { Loading } from "@/components/Loading";
 
 interface Notice {
   id: string;
@@ -53,7 +54,7 @@ function Notices() {
           <h1 className="greeting__date">運営からのお知らせ</h1>
         </section>
         {!list ? (
-          <div className="loading">ひらいています</div>
+          <Loading />
         ) : list === "failed" ? (
           <p className="empty-note">ひらけませんでした。つながっているところで、もう一度お試しください</p>
         ) : list.length === 0 ? (

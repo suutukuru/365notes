@@ -9,6 +9,7 @@ import type { OwnWork, Profile } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { dayNumber, monthDay, todayIn, unitOf } from "@/lib/dates";
 import { useMyWorks, workTitle } from "@/lib/works";
+import { Loading } from "@/components/Loading";
 
 /** 自分の本の一覧。表紙をさわるとその本の目次へ、「書く」ですぐ続きの頁へ */
 export default function WorksPage() {
@@ -32,7 +33,7 @@ function Works({ profile }: { profile: Profile }) {
           もう一度ひらく
         </button>
       ) : !works ? (
-        <div className="loading">ひらいています</div>
+        <Loading />
       ) : (
         <>
           <ul className="works">

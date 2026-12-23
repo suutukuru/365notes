@@ -103,12 +103,16 @@ async function checkNew(net) {
 }
 
 /** 名前に中身の印が入った部品：控えがあればそれを使う */
-async function asset(req) {
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
+async function asset(e) {
+  const req = e.request;
+  // 端末の控えが返事をしないときは、待たずにサーバから取る
+  const hit = await Promise.race([caches.open(CACHE).then((c) => c.match(req)), new Promise((r) => setTimeout(r, 1500))]).catch(() => undefined);
   if (hit) return hit;
   const r = await fetch(req);
-  if (r.ok) await cache.put(req, r.clone());
+  if (r.ok) {
+    const copy = r.clone();
+    e.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}));
+  }
   return r;
 }
 
@@ -116,5 +120,5 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   if (e.request.mode === "navigate") e.respondWith(navigate(e));
-  else if (url.pathname.startsWith("/_next/static/")) e.respondWith(asset(e.request));
+  else if (url.pathname.startsWith("/_next/static/")) e.respondWith(asset(e));
 });

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { Profile } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { Loading } from "./Loading";
 
 /** ログインとプロフィールが必要な画面の門 */
 export function Gate({ children }: { children: (ctx: { userId: string; profile: Profile }) => React.ReactNode }) {
@@ -13,6 +14,6 @@ export function Gate({ children }: { children: (ctx: { userId: string; profile: 
     if (status === "anonymous") router.replace("/login");
     else if (status === "authenticated" && !profile) router.replace("/keep");
   }, [status, profile, router]);
-  if (status !== "authenticated" || !profile || !userId) return <div className="loading">ひらいています</div>;
+  if (status !== "authenticated" || !profile || !userId) return <Loading />;
   return <>{children({ userId, profile })}</>;
 }

@@ -34,6 +34,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState(NO_ACCOUNT);
   const [counts, setCounts] = useState({ unread: 0, waiting: 0 });
 
+  /** はじめの確かめに失敗した回数。増えたら、もう一度確かめる */
+  const [tries, setTries] = useState(0);
+
   const refresh = useCallback(async () => {
     try {
       const me = await api<{ user: { id: string }; profile: Profile | null; guest?: boolean; recovery?: boolean; named?: boolean; admin?: boolean; unread?: number; waiting?: number }>("GET", "/api/me");
@@ -62,7 +65,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setCounts({ unread: 0, waiting: 0 });
         setStatus("anonymous");
       } else {
-        setStatus((s) => (s === "loading" ? "anonymous" : s));
+        // つながらないだけのときに「はじめての人」と取り違えない（本を残していない人が、新しく始めてしまわないように）
+        if (localStorage.getItem("365notes:last-user")) setTimeout(() => setTries((n) => n + 1), 3000);
+        else setStatus((s) => (s === "loading" ? "anonymous" : s));
       }
     }
   }, []);
@@ -84,8 +89,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (tries === 0 || status === "loading") void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh, tries]);
 
   // 開いたままにしていても、アプリに戻ってきたときにお知らせに気づけるように
   useEffect(() => {

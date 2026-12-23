@@ -17,6 +17,7 @@ import { api, type OwnWork } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayNumber, todayIn, unitOf } from "@/lib/dates";
 import { resumeOf, workTitle } from "@/lib/works";
+import { Loading } from "@/components/Loading";
 
 /** 自分の本を一冊ひらいたところ：続きへの入口、積み上がった字数、目次と暦 */
 export default function TocPage() {
@@ -107,7 +108,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
         </div>
       )}
       {!parts ? (
-        <div className="loading">ひらいています</div>
+        <Loading />
       ) : view === "calendar" ? (
         <>
           <Calendar

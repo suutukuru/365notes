@@ -5,6 +5,7 @@ import { Bookshelf } from "@/components/Bookshelf";
 import { Shell } from "@/components/Masthead";
 import { api, type PublicWork } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { Loading } from "@/components/Loading";
 
 type Page = { works: PublicWork[]; next_offset: number | null };
 
@@ -59,7 +60,7 @@ export default function DiscoverPage() {
             ひらけませんでした。もう一度
           </button>
         ) : !shelf ? (
-          <div className="loading">ひらいています</div>
+          <Loading />
         ) : (
           shelf.next_offset !== null && (
             <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => load(shelf.next_offset!)}>

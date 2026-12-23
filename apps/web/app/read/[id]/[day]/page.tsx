@@ -11,6 +11,7 @@ import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
 import { unitOf } from "@/lib/dates";
 import { directionOf, useView } from "@/lib/view";
 import { bookmarkOf, parseSpot, replacePath, setBookmark, spotPath, workTitle } from "@/lib/works";
+import { Loading } from "@/components/Loading";
 
 type Part = { part: { day: number; content: string; char_count: number; heading: Heading; date: string | null }; prev: number | null; next: number | null };
 type Enter = "first" | "last" | number;
@@ -118,7 +119,7 @@ export default function ReadDayPage() {
         </Link>
       </div>
     );
-  if (!cur || !info) return <div className="loading">ひらいています</div>;
+  if (!cur || !info) return <Loading />;
 
   const { work } = info;
   const { part, prev, next } = cur.data;

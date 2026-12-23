@@ -7,6 +7,7 @@ import { api, ApiError, type TocPart } from "@/lib/api";
 import { reasonLabel } from "@/lib/reports";
 import { useSession } from "@/lib/session";
 import { workTitle } from "@/lib/works";
+import { Loading } from "@/components/Loading";
 
 interface Report {
   id: string;
@@ -64,7 +65,7 @@ export default function AdminPage() {
             ひらけませんでした。もう一度
           </button>
         ) : !works ? (
-          <div className="loading">ひらいています</div>
+          <Loading />
         ) : (
           <>
             <h2 className="section-title">

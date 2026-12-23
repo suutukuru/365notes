@@ -4,6 +4,8 @@ import type { BlankLines, Rules } from "./typeset";
 
 /** 控えがあるとき、電波の悪いところで待つ上限 */
 const SLOW_MS = 5000;
+/** 読むだけの通信を待つ上限。返事のない通信を、いつまでも待たない */
+const GIVE_UP_MS = 15000;
 
 export class ApiError extends Error {
   constructor(
@@ -52,6 +54,7 @@ async function call<T>(method: string, path: string, body?: unknown, init?: Requ
     cache: "no-store",
     headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    ...(method === "GET" && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(GIVE_UP_MS) } : {}),
     ...init,
   });
   if (res.status === 204) return undefined as T;

@@ -10,13 +10,16 @@ import web from "./.open-next/worker.js";
 
 type WebEnv = Omit<Env, "APP_ORIGIN"> & { APP_ORIGIN?: string };
 
-/** データベースの形を新しくする。動きはじめに一度だけ確かめ、失敗したら次にもう一度 */
-let ready: Promise<void> | null = null;
-const prepare = (db: D1Database) =>
-  (ready ??= migrate(db, MIGRATIONS).catch((e) => {
-    ready = null;
-    throw e;
-  }));
+/**
+ * データベースの形を新しくする。動きはじめに確かめ、済んだら覚えておく。
+ * 途中の約束（Promise）は、ほかの通信と分け合わない：始めた通信が途中で切れると、待っている通信が終わらなくなる
+ */
+let ready = false;
+const prepare = async (db: D1Database) => {
+  if (ready) return;
+  await migrate(db, MIGRATIONS);
+  ready = true;
+};
 
 export default {
   async fetch(request: Request, env: WebEnv, ctx: ExecutionContext): Promise<Response> {

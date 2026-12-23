@@ -1641,3 +1641,18 @@ a.cal__cell:active {
 .recovery-input {
   font-family: ui-monospace, Menlo, monospace;
 }
+
+.loading__again {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+  font-size: 13px;
+  visibility: hidden;
+  animation: again 0s 8s forwards;
+}
+@keyframes again {
+  to {
+    visibility: visible;
+  }
+}

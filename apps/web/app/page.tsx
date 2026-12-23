@@ -9,11 +9,12 @@ import type { Profile } from "@/lib/api";
 import { cameBefore } from "@/lib/entry";
 import { useSession } from "@/lib/session";
 import { useMyWorks } from "@/lib/works";
+import { Loading } from "@/components/Loading";
 
 /** ひらくと、そのまま続きを書ける */
 export default function Home() {
   const { status, userId, profile } = useSession();
-  if (status === "loading") return <div className="loading">ひらいています</div>;
+  if (status === "loading") return <Loading />;
   if (status === "anonymous") return <Welcome />;
   if (!profile || !userId) {
     return (
@@ -38,7 +39,7 @@ function Desk({ userId, profile }: { userId: string; profile: Profile }) {
       </Door>
     );
   }
-  if (!works) return <div className="loading">ひらいています</div>;
+  if (!works) return <Loading />;
   if (!current && works.length)
     return (
       <Door title="書きかけの作品は、ありません。" lead="これまでの作品は、「自分の本」からいつでも読めます。期間が終わった作品も、期間をのばせばまた書けます。">

@@ -14,6 +14,7 @@ import { api, type PublicWork, type TocPart } from "@/lib/api";
 import { unitOf } from "@/lib/dates";
 import { useSession } from "@/lib/session";
 import { bookmarkOf, setBookmark, spotPath, workTitle, type Spot } from "@/lib/works";
+import { Loading } from "@/components/Loading";
 
 type Data = { work: PublicWork; parts: TocPart[]; cheered: boolean };
 
@@ -28,7 +29,7 @@ export default function ReadWorkPage() {
     <Shell>
       <main className="page fade-in">
         {data === null ? (
-          <div className="loading">ひらいています</div>
+          <Loading />
         ) : data === "none" ? (
           <p className="empty-note">この作品は見つかりませんでした</p>
         ) : data === "offline" ? (

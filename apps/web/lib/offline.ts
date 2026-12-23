@@ -30,7 +30,23 @@ function open() {
   });
   return opened;
 }
-async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+/** 端末の記録が返事をしないことがある（iOS）。控えのために画面を止めないよう、待つのはここまで */
+const WAIT_MS = 1500;
+/** 返事がなかったら、しばらくは控えを使わない（一つずつ待って、画面が何秒も遅れるのを防ぐ） */
+let pausedUntil = 0;
+const run = <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T> | void, force = false): Promise<T | undefined> => {
+  if (Date.now() < pausedUntil && !force) return Promise.reject(new Error("offline store is paused"));
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, ng) => {
+    timer = setTimeout(() => {
+      opened = null; // 次は開き直す
+      pausedUntil = Date.now() + 60_000;
+      ng(new Error("offline store timed out"));
+    }, WAIT_MS);
+  });
+  return Promise.race([transact(mode, f), late]).finally(() => clearTimeout(timer));
+};
+async function transact<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
   const tx = (await open()).transaction(STORE, mode);
   const r = f(tx.objectStore(STORE));
   return new Promise((ok, ng) => {
@@ -89,8 +105,8 @@ export async function recall<T>(path: string): Promise<T | undefined> {
   return { ...near, part } as T;
 }
 
-/** 控えをすべて消す */
-export const forgetAll = () => (typeof indexedDB === "undefined" ? Promise.resolve() : run("readwrite", (s) => void s.clear()).catch(() => {}));
+/** 控えをすべて消す（ログアウトなど。休んでいるあいだでも必ず試みる） */
+export const forgetAll = () => (typeof indexedDB === "undefined" ? Promise.resolve() : run("readwrite", (s) => void s.clear(), true).catch(() => {}));
 
 /** 控えから返した応答かどうか */
 const fromKept = new WeakSet<object>();

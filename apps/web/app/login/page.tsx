@@ -10,6 +10,7 @@ import { afterLogin, cameBefore, markCame, setAfterLogin, startGuest, type After
 import { KEY_MESSAGE, openWithKey } from "@/lib/keys";
 import { useSession } from "@/lib/session";
 import { sendLeftovers } from "@/lib/usePart";
+import { Loading } from "@/components/Loading";
 
 /** はじめる・前に残した本をひらく */
 export default function LoginPage() {
@@ -85,7 +86,7 @@ export default function LoginPage() {
     }
   };
 
-  if (status === "loading") return <div className="loading">ひらいています</div>;
+  if (status === "loading") return <Loading />;
   const failure = error && (
     <p className="error" role="alert">
       {error}

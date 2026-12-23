@@ -47,10 +47,14 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
+/** 新しい版に入れかわる途中などで、画面の部品が取れなかったら、一度だけ開き直す（続けては繰り返さない） */
+const RETRY = `addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="SCRIPT"||t.src.indexOf("/_next/static/")<0||!navigator.onLine)return;try{var k="365notes:retry",n=Date.now();if(n-(+sessionStorage.getItem(k)||0)<30000)return;sessionStorage.setItem(k,n)}catch(x){return}location.reload()},true)`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ja" suppressHydrationWarning {...lookAttributes(DEFAULT_LOOK)} className={`${mincho.variable} ${gothic.variable} ${noto.variable} ${oldmin.variable} ${klee.variable}`}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: RETRY }} />
         {LOOK_LAB && <script dangerouslySetInnerHTML={{ __html: EARLY_LOOK }} />}
         <ServiceWorker />
         <SessionProvider>{children}</SessionProvider>

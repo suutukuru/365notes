@@ -12,6 +12,7 @@ import { insideApp } from "@/lib/browser";
 import { afterLogin, markCame, setAfterLogin, type AfterLogin } from "@/lib/entry";
 import { createKey, KEY_MESSAGE } from "@/lib/keys";
 import { useSession } from "@/lib/session";
+import { Loading } from "@/components/Loading";
 
 /** この本を残す：顔や指紋の鍵 → 復旧コード → 書き手の名前。途中でやめても、次は続きから */
 export default function KeepPage() {
@@ -49,7 +50,7 @@ export default function KeepPage() {
     setBusy(false);
   };
 
-  if (status !== "authenticated" || step === 4) return <div className="loading">ひらいています</div>;
+  if (status !== "authenticated" || step === 4) return <Loading />;
   return (
     <Shell>
       <main className="page fade-in" key={step}>

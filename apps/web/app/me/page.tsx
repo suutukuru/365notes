@@ -12,6 +12,7 @@ import { Withdraw } from "@/components/Withdraw";
 import { bookShowsBlank, setBookShowsBlank } from "@/components/MyBook";
 import { useSession } from "@/lib/session";
 import { sendLeftovers } from "@/lib/usePart";
+import { Loading } from "@/components/Loading";
 
 export default function MePage() {
   const { status, userId, profile, guest, named, admin, unread, waiting, refresh, signOut } = useSession();
@@ -45,7 +46,7 @@ export default function MePage() {
     }
   };
 
-  if (status !== "authenticated" || !profile) return <div className="loading">ひらいています</div>;
+  if (status !== "authenticated" || !profile) return <Loading />;
 
   if (editing) {
     return (
