@@ -35,7 +35,7 @@ const ICONS = {
 
 /**
  * 書く画面。しおり（siori）の執筆画面に合わせてある：横書きのメモ帳のような文字組みと、
- * 戻す・進む・検索（置換）・字下げ・区切り（改行・場面・改ページ）の道具。縦書きの本は「読む」で見る。
+ * 検索（置換）・字下げ・区切り（改行・場面・改ページ）・取り消し・やり直しの道具。縦書きの本は「読む」で見る。
  * 素の textarea を土台にする（日本語入力と iOS での安定のため）。
  */
 export const Editor = forwardRef<
@@ -46,7 +46,7 @@ export const Editor = forwardRef<
     /** いちばん新しい文と、それが外から入れかえられた回数 */
     currentText: () => string;
     epoch: number;
-    /** 「もどる」の行き先 */
+    /** 左上から出ていく先（一覧か目次） */
     back: string;
     /** keep：書き直す前の文を、必ず「前の文」に残す */
     onChange: (text: string, keep?: boolean) => void;
@@ -159,7 +159,7 @@ export const Editor = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.autoDate]);
 
-  /** 戻す・進むが押せるかどうかが変わったときだけ描き直す */
+  /** 取り消し・やり直しが押せるかどうかが変わったときだけ描き直す */
   const [steps, setSteps] = useState("");
   const syncButtons = useCallback(() => setSteps(`${history.canUndo}${history.canRedo}`), [history]);
   void steps;
@@ -186,7 +186,7 @@ export const Editor = forwardRef<
     write(e.text, e.start, e.end, keep);
   };
 
-  /** 貼り付け：メモなどの文を整えて入れる。「戻す」を一度押せば、貼り付けたままの文になる */
+  /** 貼り付け：メモなどの文を整えて入れる。「取り消し」を一度押せば、貼り付けたままの文になる */
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const raw = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
     const tidy = tidyPaste(raw);
@@ -199,7 +199,7 @@ export const Editor = forwardRef<
     const next = put(tidy);
     history.push(next, "edit");
     write(next.text, next.start, next.end);
-    setNote("文を整えました（戻せます）");
+    setNote("文を整えました（取り消せます）");
   };
 
   const step = useCallback(
@@ -335,7 +335,7 @@ export const Editor = forwardRef<
     const ta = taRef.current;
     if (!ta || composing.current) return;
     const e = tidyLines(ta.value, ta.selectionStart, ta.selectionEnd);
-    setNote(e.text === ta.value ? "整えるところはありません" : "文を整えました（戻せます）");
+    setNote(e.text === ta.value ? "整えるところはありません" : "文を整えました（取り消せます）");
     apply(e);
   };
   const openFind = () => {
@@ -415,13 +415,15 @@ export const Editor = forwardRef<
   useLayoutEffect(syncLayer);
 
   const tools: ({ label: string; icon: string; run: () => void; off?: boolean; on?: boolean } | null)[] = [
-    { label: "戻す", icon: ICONS.undo, run: () => step("undo"), off: !history.canUndo },
-    { label: "進む", icon: ICONS.redo, run: () => step("redo"), off: !history.canRedo },
-    null,
     { label: "検索", icon: ICONS.find, run: () => (findOpen ? closeFind() : openFind()), on: findOpen },
     null,
     { label: "字下げ", icon: ICONS.indent, run: alignIndent },
     { label: "区切り", icon: ICONS.marks, run: () => setMarksOpen((o) => !o), on: marksOpen },
+    null,
+    // 左上の「‹ 一覧」（画面を出る）と取り違えないよう、離して置き、言葉も分ける
+    { label: "取り消し", icon: ICONS.undo, run: () => step("undo"), off: !history.canUndo },
+    { label: "やり直し", icon: ICONS.redo, run: () => step("redo"), off: !history.canRedo },
+    null,
     { label: "履歴", icon: ICONS.versions, run: () => (taRef.current?.blur(), setVersions(true)) },
     { label: "設定", icon: ICONS.settings, run: () => (taRef.current?.blur(), setSettings(true)) },
   ];
@@ -435,7 +437,7 @@ export const Editor = forwardRef<
     <div ref={rootRef} className={`ed ${findOpen ? "is-finding" : ""}`}>
       <header className="book__bar has-mode ed__head">
         <Link href={back} className="book__side">
-          ‹ もどる
+          ‹ {backName(back)}
         </Link>
         <span className={`ed__info ${note ? "is-note" : ""}`} aria-live="polite">
           {note || (
@@ -612,6 +614,9 @@ const Spark = memo(function Spark() {
     </>
   );
 });
+
+/** 左上に出す、出ていく先の名前 */
+export const backName = (back: string) => (back.endsWith("/toc") ? "目次" : "一覧");
 
 /** 書く｜読む。二つの画面で同じ場所に置く */
 export function ModeSwitch({ mode, onPick }: { mode: "write" | "read"; onPick: () => void }) {

@@ -14,7 +14,7 @@ import { rememberWork, resumeOf, workTitle, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages } from "./BookPages";
 import { Cover } from "./Cover";
-import { Editor, ModeSwitch, type EditorHandle } from "./Editor";
+import { backName, Editor, ModeSwitch, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
 import { ShareLink } from "./ShareLink";
@@ -175,7 +175,7 @@ export function MyBook({
       {!editing && (
         <header className="book__bar has-mode">
           <Link href={back} className="book__side">
-            ‹ もどる
+            ‹ {backName(back)}
           </Link>
           <span />
           <span className="book__end">

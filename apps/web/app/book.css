@@ -638,6 +638,18 @@
   margin: 8px 6px;
   background: var(--rule-strong);
 }
+@media (max-width: 440px) {
+  .ed__tools {
+    padding-inline: 0.4rem;
+  }
+  .ed__tools button {
+    min-width: 2.9rem;
+    padding-inline: 3px;
+  }
+  .ed__tools i {
+    margin-inline: 1px;
+  }
+}
 @media (max-width: 359px) {
   .ed__tools {
     gap: 0;
@@ -824,11 +836,11 @@ textarea.ed__text {
   .ed__tools i {
     margin-inline: 2px;
   }
-  .ed__tools :is([data-tool="戻す"], [data-tool="進む"]) span {
+  .ed__tools :is([data-tool="取り消し"], [data-tool="やり直し"]) span {
     position: absolute;
     clip-path: inset(50%);
   }
-  .ed__tools :is([data-tool="戻す"], [data-tool="進む"]) {
+  .ed__tools :is([data-tool="取り消し"], [data-tool="やり直し"]) {
     min-width: 2.4rem;
   }
   .ed__where {
