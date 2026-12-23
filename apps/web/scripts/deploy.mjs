@@ -6,6 +6,10 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { keepOld } from "./keep-old.mjs";
+
+/** いま動いているサイト。正式なドメインが決まったら変える */
+const SITE = "https://365notes.tonteki.workers.dev";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 const stop = (why) => {
@@ -21,6 +25,12 @@ const missing = readdirSync(`${web}/../api/migrations`).filter((f) => f.endsWith
 if (missing.length) stop(`apps/api/src/lib/migrations.ts にない移行があります：${missing.join("、")}`);
 
 must("npm", ["run", "build:cf"], "画面を組み立てられませんでした");
+try {
+  const { mine, kept } = await keepOld(SITE, `${web}/.open-next/assets`);
+  console.log(`部品：新しい版 ${mine}、前の版から残したもの ${kept}`);
+} catch (e) {
+  console.warn("前の版の部品を残せませんでした（反映は続けます）", e); // サイトが落ちているときも、直した版を上げられるように
+}
 if (process.argv.includes("--check")) {
   must("npx", ["wrangler", "deploy", "--dry-run"], "まとめられませんでした");
   process.exit(0);

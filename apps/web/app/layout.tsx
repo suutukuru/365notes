@@ -47,8 +47,8 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-/** 新しい版に入れかわる途中などで、画面の部品が取れなかったら、一度だけ開き直す（続けては繰り返さない） */
-const RETRY = `addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="SCRIPT"||t.src.indexOf("/_next/static/")<0||!navigator.onLine)return;try{var k="365notes:retry",n=Date.now();if(n-(+sessionStorage.getItem(k)||0)<30000)return;sessionStorage.setItem(k,n)}catch(x){return}location.reload()},true)`;
+/** 新しい版に入れかわる途中などで、画面の部品が取れなかったら、すこし待って開き直す（1分に3回まで） */
+const RETRY = `(function(){var done;addEventListener("error",function(e){var t=e.target;if(done||!t||t.tagName!=="SCRIPT"||t.src.indexOf("/_next/static/")<0||!navigator.onLine)return;done=1;try{var k="365notes:retry",n=Date.now(),a=JSON.parse(sessionStorage.getItem(k)||"[]").filter(function(x){return n-x<60000});if(a.length>2)return;a.push(n);sessionStorage.setItem(k,JSON.stringify(a));setTimeout(function(){location.reload()},a.length*2000-1500)}catch(x){}},true)})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
