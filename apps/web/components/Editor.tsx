@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { holdStill } from "@/lib/holdStill";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextHistory } from "@/lib/history";
 import { shuffled, SPARKS } from "@/lib/sparks";
@@ -270,7 +271,9 @@ export const Editor = forwardRef<
     vv?.addEventListener("scroll", set);
     el.addEventListener("focusin", set);
     el.addEventListener("focusout", later);
+    const release = holdStill(() => el.hasAttribute("data-keyboard"));
     return () => {
+      release();
       vv?.removeEventListener("resize", set);
       vv?.removeEventListener("scroll", set);
       el.removeEventListener("focusin", set);
