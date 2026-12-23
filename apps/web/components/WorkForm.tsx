@@ -69,7 +69,7 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
             横書き
           </button>
         </div>
-        <span className="field__hint">はじめに開く向きです。読む人は、自分の見やすい向きに変えられます。書く向きは別に選べます。</span>
+        <span className="field__hint">はじめに開く向きです。読む人は、自分の見やすい向きに変えられます。書く画面は、いつも横書きです。</span>
       </div>
       {!work && (
         <div className="field">

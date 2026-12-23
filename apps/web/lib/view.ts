@@ -33,7 +33,7 @@ export interface ViewSettings {
   /** 本を開く向き。work = 作品の決まりどおり。読む人が好きに変えられる */
   direction: "work" | Direction;
   font: FontId;
-  /** fit = 字の大きさを決めて画面に合わせる / bunko = 文庫の版面（38字×16行）を画面に収める */
+  /** bunko = 文庫の一頁（38字×16行ほど）を画面に収める / fit = 字の大きさを自分で決める */
   layout: "fit" | "bunko";
   size: number;
   leading: keyof typeof LEADINGS;
@@ -54,7 +54,7 @@ export interface ViewSettings {
 const DEFAULTS: ViewSettings = {
   direction: "work",
   font: "standard",
-  layout: "fit",
+  layout: "bunko",
   size: 14,
   leading: "normal",
   margin: "normal",
@@ -91,7 +91,9 @@ function read(): ViewSettings {
   try {
     // 変えたところだけを残す。古い版は全部を残していたので、当時の既定（16）のままなら、いまの既定に合わせる
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
-    if (saved.v !== 2 && saved.size === 16) delete saved.size;
+    if (!saved.v && saved.size === 16) delete saved.size;
+    // 2 までの既定は fit。字の大きさや行間を自分で選んでいた人は、そのまま fit で開く
+    if (saved.v !== 3 && !saved.layout && (saved.size || saved.leading || saved.margin)) saved.layout = "fit";
     for (const k of Object.keys(DEFAULTS) as (keyof ViewSettings)[]) {
       // 知らない値（古い版・新しい版のもの）は既定に戻す
       const ok = OPTIONS[k] ? OPTIONS[k]!.includes(saved[k]) : typeof saved[k] === "boolean";
@@ -105,7 +107,7 @@ export function setView(change: Partial<ViewSettings>) {
   current = { ...read(), ...change };
   try {
     const changed = Object.entries(current).filter(([k, v]) => v !== DEFAULTS[k as keyof ViewSettings]);
-    localStorage.setItem(KEY, JSON.stringify({ v: 2, ...Object.fromEntries(changed) }));
+    localStorage.setItem(KEY, JSON.stringify({ v: 3, ...Object.fromEntries(changed) }));
   } catch {}
   listeners.forEach((f) => f());
 }
@@ -143,15 +145,21 @@ export function geometry(w: number, h: number, v: ViewSettings, direction: Direc
   if (w < 80 || h < 120) return null;
   const vertical = direction === "vertical";
   if (v.layout === "bunko") {
-    // 文庫本（105×148mm）の版面を、文字の大きさに対する比で表す
-    const leading = 1.7;
-    const chars = vertical ? 38 : 26;
-    const lines = vertical ? 16 : 22;
-    const textW = vertical ? lines * leading : chars;
-    const textH = vertical ? chars : lines * leading;
-    const fs = Math.floor(Math.min(w / (textW + 6.4), h / (textH + 8.8)) * 4) / 4;
-    const lh = fs * leading;
-    return { fs, lh, chars, lines, paperW: Math.min(w, fs * (textW + 6.4)), paperH: Math.min(h, fs * (textH + 8.8)), top: fs * 3.8, bottom: fs * 5, side: fs * 3.2 };
+    // 文庫本の一頁（縦書きで38字×16行ほど）が画面に収まる大きさ。画面が縦に長ければ一行を43字まで伸ばす。
+    // 小さな画面では、読めなくなるほど字を縮めず、字数のほうを減らす
+    const lead = 1.7;
+    const [inline, block] = vertical ? [h, w] : [w, h];
+    const [chars0, lines0] = vertical ? [38, 16] : [26, 22];
+    const [padI, padB] = vertical ? [4.8, 3] : [3, 5.4];
+    const fit = Math.floor(Math.min(inline / (chars0 + padI), block / (lines0 * lead + padB)) * 4) / 4;
+    const fs = Math.min(22, Math.max(11, fit));
+    const small = fit < 11;
+    const chars = Math.max(6, Math.min(vertical ? 43 : small ? 36 : 28, Math.floor(inline / fs - padI)));
+    const lines = Math.max(3, Math.min(small ? 24 : vertical ? 16 : 28, Math.floor((block / fs - padB) / lead)));
+    const lh = fs * lead;
+    const [textW, textH] = vertical ? [lines * lh, chars * fs] : [chars * fs, lines * lh];
+    const edge = fs * (vertical ? 2.4 : 2.7);
+    return { fs, lh, chars, lines, paperW: Math.min(w, textW + fs * 3), paperH: Math.min(h, textH + edge * 2), top: edge, bottom: edge, side: fs * 1.5 };
   }
   const fs = v.size;
   const lh = Math.round(fs * LEADINGS[v.leading]);

@@ -9,7 +9,7 @@ import { shuffled, SPARKS } from "@/lib/sparks";
 import { countBody, countParagraphs, findAll, indentParagraphs, insertHeadline, insertMark, MARKS, nearest, tidyLines, tidyPaste, type Edit } from "@/lib/typeset";
 import { useView, writeFontCss } from "@/lib/view";
 import { VersionSheet, type Version } from "./Versions";
-import { SettingsSheet, SETTINGS_ICON, ViewPanel, WritePanel } from "./ViewPanel";
+import { SettingsSheet, SETTINGS_ICON, WritePanel } from "./ViewPanel";
 
 /** キーボードの高さの見込み（変換候補の段まで） */
 const KEYBOARD = 336;
@@ -61,11 +61,13 @@ export const Editor = forwardRef<
     status: string;
     /** 道具の下に出す断り（今日でない日・公開中の日）と、今日へ戻るボタン */
     banner: { quiet?: boolean; text: string; actions: { label: string; run: () => void }[] } | null;
+    /** この回だけの決まり（設定のいちばん下に出す） */
+    partSettings: ReactNode;
     /** 本で読む。書いていた（見えていた）ところの文字の位置を渡す */
     /** placed：開いてから文にさわって、カーソルを置いたか */
     onRead: (offset: number, placed: boolean) => void;
   }
->(function Editor({ value, currentText, epoch, back, onChange, listVersions, readVersion, dateLine, placeholder, label, readOnly, status, banner, onRead }, ref) {
+>(function Editor({ value, currentText, epoch, back, onChange, listVersions, readVersion, dateLine, placeholder, label, readOnly, status, banner, partSettings, onRead }, ref) {
   const view = useView();
   const rootRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -565,13 +567,10 @@ export const Editor = forwardRef<
         )}
       </div>
       {settings && (
-        <SettingsSheet
-          onClose={closeSettings}
-          tabs={[
-            { id: "pad", label: "書く画面", body: <WritePanel /> },
-            { id: "view", label: "読む画面", body: <ViewPanel /> },
-          ]}
-        />
+        <SettingsSheet title="書く画面の設定" onClose={closeSettings}>
+          <WritePanel />
+          {partSettings}
+        </SettingsSheet>
       )}
       {versions && (
         <VersionSheet

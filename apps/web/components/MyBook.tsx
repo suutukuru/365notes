@@ -20,7 +20,8 @@ import { ModeSwitch } from "./ModeSwitch";
 import { pageHeading } from "./PageHeading";
 import { ShareLink } from "./ShareLink";
 import { SuspendedNote } from "./SuspendedNote";
-import { Choice, SettingsSheet, Toggle, ViewButton, ViewPanel } from "./ViewPanel";
+import { Choice, SettingsSheet, ViewButton, ViewPanel } from "./ViewPanel";
+import { headings } from "./WorkLayout";
 
 /**
  * 書いている作品。開くと、まず今日の分を書く画面（Editor）。右上の「書く｜読む」で本の姿と行き来する。
@@ -233,16 +234,6 @@ export function MyBook({
   );
 }
 
-const headings = (label: string, dated: number): [Heading, string][] => [
-  ["day", label],
-  ...(dated
-    ? ([
-        ["day_date", `${label}と日付`],
-        ["date", "日付"],
-      ] as [Heading, string][])
-    : []),
-  ["none", "なし"],
-];
 
 function DayLeaf({
   userId,
@@ -380,7 +371,6 @@ function DayLeaf({
   const withdraw = () => run(async () => {
       if (await leaf.setReleased(false)) setDone({ title: "公開をやめました", text: `${label}は、もうほかの人には見えません。書いた文は、そのまま残っています。`, live: false });
     }, "公開をやめられませんでした");
-  const setRule = (body: Record<string, unknown>) => void run(() => change(body), "設定を変えられませんでした");
 
   const canMove = (d: 1 | -1) => (d > 0 ? spot.page < spot.pages - 1 : spot.page > 0) || canGo(d, leaf.neighbors);
   const arrow = (d: 1 | -1) => (
@@ -510,6 +500,16 @@ function DayLeaf({
           label={`${label}の文章`}
           readOnly={leaf.conflict !== null}
           status={leaf.notice ?? STATUS_LABEL[leaf.status]}
+          partSettings={
+            <Choice<Heading | "work">
+              label={`この${u}のはじめに出すもの`}
+              value={leaf.part?.heading ?? "work"}
+              options={[["work", "作品の設定どおり"], ...headings(label, work.dated)]}
+              onPick={(h) => void leaf.setHeading(h === "work" ? null : h)}
+              disabled={!leaf.part}
+              hint={leaf.part ? "本の形にしたとき、読む人にも見えます。作品ぜんたいの決まりは「目次」の「表紙と設定」から" : `${said}の分を書くと、選べるようになります`}
+            />
+          }
           onRead={finish}
           // 公開中の日を直しているときは、直しても読む人に見えないことを断っておく
           banner={
@@ -587,55 +587,9 @@ function DayLeaf({
       </footer>
 
       {settings && (
-        <SettingsSheet
-          onClose={closeSettings}
-          tabs={[
-            { id: "view", label: "自分の表示", body: <ViewPanel /> },
-            {
-              id: "page",
-              label: "作品の体裁",
-              body: (
-                <>
-                  <p className="set__lead">この作品の決まりです。公開すると、読む人にもこの通りに見えます。</p>
-                  <Choice
-                    label={`どの${u}のはじめにも出すもの`}
-                    value={work.heading}
-                    options={headings(label, work.dated)}
-                    onPick={(h) => setRule({ heading: h })}
-                  />
-                  <Choice<Heading | "work">
-                    label={`この${u}だけ変える`}
-                    value={leaf.part?.heading ?? "work"}
-                    options={[["work", "変えない"], ...headings(label, work.dated)]}
-                    onPick={(h) => void leaf.setHeading(h === "work" ? null : h)}
-                    disabled={!leaf.part}
-                    hint={leaf.part ? undefined : `${said}の分を書くと、選べるようになります`}
-                  />
-                  <Toggle
-                    label="段落のはじめ"
-                    value={!!work.indent}
-                    onPick={(indent) => setRule({ indent })}
-                    words={[
-                      ["on", "一字下げる"],
-                      ["off", "書いたまま"],
-                    ]}
-                    hint={work.indent ? "改行ごとに段落とみなします。「 などで始まる行と、空白を入れた行は下げません" : undefined}
-                  />
-                  <Choice
-                    label="空けた行"
-                    value={work.blank_lines}
-                    options={[
-                      ["paragraph", "詰める"],
-                      ["literal", "書いたとおり空ける"],
-                    ]}
-                    onPick={(blank_lines) => setRule({ blank_lines })}
-                    hint={work.blank_lines === "paragraph" ? "空けたいところには [改行] を入れます" : undefined}
-                  />
-                </>
-              ),
-            },
-          ]}
-        />
+        <SettingsSheet title="表示設定" onClose={closeSettings}>
+          <ViewPanel />
+        </SettingsSheet>
       )}
 
       {sheets}

@@ -174,7 +174,7 @@ export default function ReadDayPage() {
           }
         />
       </main>
-      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "view", label: "表示設定", body: <ViewPanel /> }]} />}
+      {settings && <SettingsSheet title="表示設定" onClose={() => setSettings(false)}><ViewPanel /></SettingsSheet>}
     </div>
   );
 }

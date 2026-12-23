@@ -56,7 +56,7 @@ export function Menu() {
                 </svg>
               </button>
               <ul>{INFO_PAGES.slice(0, 2).map(([h, l]) => item(h, l))}</ul>
-              <ul>{item("/settings", "読む画面・書く画面の設定")}</ul>
+              <ul>{item("/settings", "読む画面の設定")}</ul>
               <ul>{INFO_PAGES.slice(2).map(([h, l]) => item(h, l))}</ul>
             </nav>
           </div>,
