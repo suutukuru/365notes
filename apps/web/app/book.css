@@ -51,6 +51,14 @@
   grid-template-rows: minmax(0, 1fr) auto;
   background: var(--sheet-bg);
 }
+/* 書く紙のほかは、指で動かさない。画面ごとずれて、指と反対に動いて見えるため（lib/holdStill.ts も参照） */
+.is-editing .ed > :not(.ed__field),
+.is-editing .tabbar {
+  touch-action: none;
+}
+.is-editing .ed__text {
+  touch-action: pan-y pinch-zoom;
+}
 /* キーボードが出ているあいだは、下のタブをしまう */
 .book:has(.ed[data-keyboard]) .tabbar {
   display: none;

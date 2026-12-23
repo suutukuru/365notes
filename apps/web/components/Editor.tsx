@@ -250,12 +250,17 @@ export const Editor = forwardRef<
     const ta = taRef.current!;
     const vv = window.visualViewport;
     const root = document.documentElement;
-    const full = window.innerHeight;
+    // キーボードのない高さ。書いたまま次の回へ移ると、キーボードが出た状態から始まるので、いちばん高かった値を使う
+    let full = 0;
+    let width = 0;
     // ほかのアプリの中に埋め込まれているとき（お試し版など）は、キーボードの出入りも高さも伝わってこない。
     // 画面を縮めると、キーボードだけ閉じたときに空きが残る。画面はそのままにして、
     // 文の下に余白を足し、書いている行がキーボードの上に来るように送る
     const embedded = window.parent !== window && window.matchMedia("(pointer: coarse)").matches;
     const set = () => {
+      if (width !== window.innerWidth) full = 0; // 向きを変えたら測り直す
+      width = window.innerWidth;
+      full = Math.max(full, window.innerHeight, root.clientHeight);
       const seen = Math.min(vv?.height ?? full, window.innerHeight);
       const known = seen <= full - 100; // キーボードの高さが分かっている
       const guess = embedded && !known && (document.activeElement?.matches("textarea, input") ?? false);
