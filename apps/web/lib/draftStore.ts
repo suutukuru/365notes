@@ -11,7 +11,14 @@ export interface LocalDraft {
   /** サーバに送っていない変更があるか */
   dirty: boolean;
   savedAt: number;
+  /** 送ったが、届いたか分からない文。サーバの文がこれなら、別の端末ではなく自分が送ったもの */
+  sent?: string[];
 }
+
+/** サーバは改行をそろえ、末尾の空白・改行を落として持つ */
+const stored = (t: string) => t.replace(/\r\n?/g, "\n").trimEnd();
+/** 返事を受け取れなかっただけの、自分の保存か */
+export const isOwnSave = (server: { content: string } | null | undefined, sent: string[] | undefined): boolean => !!server?.content && !!sent?.some((t) => stored(t) === server.content);
 
 const PREFIX = "365notes:draft:";
 /** page = 作品ID:日番号 */

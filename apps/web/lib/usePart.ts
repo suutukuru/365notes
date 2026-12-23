@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Heading, type OwnPart } from "./api";
 import { CONFIG } from "./config";
 import type { Version } from "@/components/Versions";
-import { clearLocal, clearLocalIf, dirtyPages, loadLocal, saveLocal } from "./draftStore";
+import { clearLocal, clearLocalIf, dirtyPages, isOwnSave, loadLocal, saveLocal } from "./draftStore";
 import { isKept } from "./offline";
 
 /**
@@ -48,7 +48,7 @@ export const STATUS_LABEL: Record<SaveStatus, string> = {
 
 type Neighbors = { prev: number | null; next: number | null };
 type Loaded = Neighbors & { part: OwnPart | null };
-type Mine = { text: string; baseRevision: number };
+type Mine = { text: string; baseRevision: number; sent?: string[] };
 
 /**
  * 通信の列は頁ごとに一本（画面の部品ではなくモジュールに持つ）。
@@ -78,10 +78,14 @@ export async function sendLeftovers(userId: string): Promise<number> {
         const local = loadLocal(userId, page);
         if (openPages.has(`${userId}:${page}`) || !local?.dirty || !local.content.trim()) return;
         const [workId, day] = page.split(":");
-        await api("PUT", `/api/me/works/${workId}/parts/${day}`, { content: local.content, base_revision: local.baseRevision }).catch((e) => {
+        const send = (base_revision: number) => api("PUT", `/api/me/works/${workId}/parts/${day}`, { content: local.content, base_revision });
+        await send(local.baseRevision).catch(async (e) => {
           // 前に送ったとき、返事を受け取る前に頁を離れていた：同じ文が届いているなら、もう済んでいる
-          const saved = e instanceof ApiError && e.status === 409 ? (e.body as { part: OwnPart | null }).part?.content : undefined;
-          if (saved === undefined || saved.trim() !== local.content.replace(/\r\n?/g, "\n").trim()) throw e;
+          const saved = e instanceof ApiError && e.status === 409 ? (e.body as { part: OwnPart | null }).part : null;
+          if (saved && saved.content.trim() === local.content.replace(/\r\n?/g, "\n").trim()) return;
+          // 届いていたのが、この文の書きかけ（自分が送ったもの）なら、その続きとして送る
+          if (!saved || !isOwnSave(saved, local.sent)) throw e;
+          await send(saved.revision);
         });
         clearLocalIf(userId, page, local.content);
       }),
@@ -115,6 +119,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     blocked: true, // 突き合わせ前・競合中はサーバへ送らない
     part: null as OwnPart | null,
     loaded: false,
+    sent: [] as string[], // 送ったが、返事をまだ受け取っていない文
     keep: false, // 次の保存で、いまサーバにある文を「前の文」に必ず残す
   });
   const qkey = `${userId}:${page}`;
@@ -144,6 +149,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       baseRevision: v.baseRevision,
       dirty: true,
       savedAt: Date.now(),
+      ...(v.sent.length ? { sent: v.sent } : {}),
     });
   }, [userId, page]);
 
@@ -166,7 +172,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       const rev = server?.revision ?? 0;
 
       const adopt = (t: string, dirty: boolean) => {
-        Object.assign(v, { text: t, baseRevision: rev, dirty, blocked: false });
+        Object.assign(v, { text: t, baseRevision: rev, dirty, blocked: false, sent: [] });
         adoptText(t);
         setConflict(null);
         if (dirty) {
@@ -183,9 +189,9 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       const same = (t: string) => (server ? server.content === t.trimEnd() : !t.trim());
       if (!mine) return adopt(same(v.text) ? v.text : (server?.content ?? ""), false);
       if (same(mine.text)) return adopt(mine.text, false);
-      // 手元の原稿が、いまのサーバの版を前提に書かれている（未送信なだけ）
-      if (mine.baseRevision === rev) return adopt(mine.text, true);
-      Object.assign(v, { ...mine, dirty: true, blocked: true });
+      // 手元の原稿が、いまのサーバの版を前提に書かれている（未送信なだけ）。自分が送った文の続きも同じ
+      if (mine.baseRevision === rev || isOwnSave(server, mine.sent)) return adopt(mine.text, true);
+      Object.assign(v, { text: mine.text, baseRevision: mine.baseRevision, dirty: true, blocked: true });
       adoptText(mine.text);
       setConflict({
         mine: { label: "この端末で書いた文", text: mine.text },
@@ -218,7 +224,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
           // （もう書きはじめていれば、画面の文のほうが新しいので触らない）
           if (!v.loaded && !v.dirty) {
             const local = loadLocal(userId, page);
-            Object.assign(v, local ? { text: local.content, baseRevision: local.baseRevision, dirty: local.dirty } : {});
+            Object.assign(v, local ? { text: local.content, baseRevision: local.baseRevision, dirty: local.dirty, sent: local.sent ?? [] } : {});
             adoptText(v.text);
           }
           v.blocked = true;
@@ -230,10 +236,10 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
         if (!kept) retryDelay.current = 2000;
         setNeighbors({ prev: data.prev, next: data.next });
         let mine: Mine | null = null;
-        if (v.dirty) mine = { text: v.text, baseRevision: v.baseRevision };
+        if (v.dirty) mine = { text: v.text, baseRevision: v.baseRevision, sent: v.sent };
         else {
           const local = loadLocal(userId, page);
-          if (local?.dirty) mine = { text: local.content, baseRevision: local.baseRevision };
+          if (local?.dirty) mine = { text: local.content, baseRevision: local.baseRevision, sent: local.sent };
         }
         v.loaded = true;
         reconcile(data.part, mine);
@@ -283,11 +289,15 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
             v.baseRevision = 0;
             setPartBoth(null);
           } else {
+            // 返事が途切れても、届いていたのが自分の文だと分かるように、送る前に控える
+            v.sent = [...v.sent.filter((t) => t !== sent), sent].slice(-3);
+            persistLocalNow();
             const r = await api<{ part: OwnPart }>("PUT", url, { content: emptying ? "" : sent, base_revision: v.baseRevision, ...(v.keep ? { keep: true } : {}) }, init);
             v.baseRevision = r.part.revision;
             setPartBoth(r.part);
           }
           retryDelay.current = 2000;
+          v.sent = [];
           v.keep = false;
           if (v.text === sent) {
             v.dirty = false;
@@ -299,8 +309,16 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
             persistLocalNow();
           }
         } catch (e) {
-          if (e instanceof ApiError && e.status === 409) {
-            reconcile((e.body as { part: OwnPart | null }).part, { text: v.text, baseRevision: v.baseRevision });
+          const server = e instanceof ApiError && e.status === 409 ? (e.body as { part: OwnPart | null }).part : undefined;
+          if (server && isOwnSave(server, v.sent)) {
+            // 前の保存は届いていて、返事だけが途切れていた。入力には触れず、版だけ合わせて続きを送る
+            v.baseRevision = server.revision;
+            v.sent = [];
+            setPartBoth(server);
+            persistLocalNow();
+            scheduleRef.current(0);
+          } else if (server !== undefined) {
+            reconcile(server, { text: v.text, baseRevision: v.baseRevision });
           } else if (e instanceof ApiError && e.status === 400) {
             setStatus("error");
             setNotice(e.code === "too_long" ? `${CONFIG.maxEntryChars.toLocaleString()}字までです` : "保存できない内容です");
@@ -471,7 +489,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       const v = s.current;
       const rev = c.part?.revision ?? 0;
       const pick = keep === "mine" ? c.mine : c.theirs;
-      Object.assign(v, { text: pick.text, baseRevision: rev, blocked: false, dirty: keep === "mine" });
+      Object.assign(v, { text: pick.text, baseRevision: rev, blocked: false, dirty: keep === "mine", sent: [] });
       adoptText(pick.text);
       setConflict(null);
       if (keep === "mine") {
