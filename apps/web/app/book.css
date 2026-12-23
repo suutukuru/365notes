@@ -730,8 +730,9 @@ textarea.ed__text {
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
+/* 書いた文と見まちがえないよう、はっきり薄くする */
 .ed__text::placeholder {
-  color: var(--ink-faint);
+  color: color-mix(in srgb, var(--ink-faint) 55%, transparent);
   opacity: 1;
 }
 /* 白い頁のときだけ見える、書きだしのきっかけ。ボタンのほかは、さわっても入力欄に届く */

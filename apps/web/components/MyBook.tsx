@@ -405,7 +405,7 @@ function DayLeaf({
           listVersions={leaf.listVersions}
           readVersion={leaf.readVersion}
           dateLine={dateLine(date ?? todayIn(timezone))}
-          placeholder={day === 1 ? "書き出しを。" : "続きを。"}
+          placeholder={day === 1 ? "ここに書く" : "ここに続きを書く"}
           label={`${label}の文章`}
           readOnly={leaf.conflict !== null}
           status={leaf.notice ?? STATUS_LABEL[leaf.status]}
