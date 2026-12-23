@@ -63,7 +63,15 @@ export const resumeOf = (w: OwnWork) => (w.finished_at ? Math.max(1, w.last) : M
 
 /** 一覧で読んだばかりの作品。さわった本を、読み直しを待たずに開くために、一度だけ使う */
 let fresh: { at: number; works: OwnWork[] } | null = null;
+let opening = false;
+/** できたばかりの一冊を、一覧をはさまず、そのまま開く用意をする */
+export function openMade(w: OwnWork) {
+  fresh = { at: Date.now(), works: [w] };
+  opening = true;
+}
+export const isOpeningMade = () => opening;
 export function takeFresh(id: string): OwnWork | null {
+  opening = false;
   const w = fresh && Date.now() - fresh.at < 60_000 ? (fresh.works.find((x) => x.id === id) ?? null) : null;
   fresh = null;
   return w;

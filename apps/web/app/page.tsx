@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Shell } from "@/components/Masthead";
 import { MyWorks } from "@/components/MyWorks";
+import { isOpeningMade } from "@/lib/works";
 import { StartWriting } from "@/components/StartWriting";
 import { cameBefore } from "@/lib/entry";
 import { useSession } from "@/lib/session";
@@ -11,7 +12,7 @@ import { Loading } from "@/components/Loading";
 /** はじめの画面：自分の本の一覧。まだ入っていなければ、紹介とはじめる口 */
 export default function Home() {
   const { status, userId, profile } = useSession();
-  if (status === "loading") return <Loading />;
+  if (status === "loading" || (status === "authenticated" && isOpeningMade())) return <Loading />;
   if (status === "anonymous") return <Welcome />;
   if (!profile || !userId) {
     return (

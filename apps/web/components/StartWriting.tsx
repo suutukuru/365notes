@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, type OwnWork } from "@/lib/api";
+import { openMade } from "@/lib/works";
 import { insideApp, isApple } from "@/lib/browser";
 import { introduceTabs, startGuest } from "@/lib/entry";
 import { copyText } from "@/lib/files";
@@ -27,7 +28,8 @@ export function StartWriting({ primary = true }: { primary?: boolean }) {
     try {
       await startGuest();
       const { works } = await api<{ works: unknown[] }>("GET", "/api/me/works");
-      const made = works.length ? null : await api<{ work: { id: string } }>("POST", "/api/me/works", { period: span });
+      const made = works.length ? null : await api<{ work: OwnWork }>("POST", "/api/me/works", { period: span });
+      if (made) openMade(made.work);
       forgetKept("start:");
       introduceTabs();
       await refresh();
