@@ -161,16 +161,11 @@ async function connectStore() {
   if (!store || !user) return;
   const id = await user.id();
   if (!id) return;
-  // 日記だったころの保存（state）は読むだけ。古い画面が開いたままでも、作品を上書きされないように場所を分ける
-  const doc = store.doc(`data/users/${id}/365notes/works`);
-  const oldDoc = store.doc(`data/users/${id}/365notes/state`);
+  // 場所の区切りは偶数でないと文書にならない（奇数だと例外になり、一度も保存されない）
+  const doc = store.doc(`data/users/${id}/works`);
   const local = loadLocal();
   try {
-    let snap = await doc.get();
-    if (!snap.exists) {
-      const old = await oldDoc.get();
-      if (old.exists) snap = old;
-    }
+    const snap = await doc.get();
     const remote = snap.exists ? (snap.data() as { json?: string }) : null;
     const saved: Saved | null = remote?.json ? parseSaved(remote.json) : null;
     if (saved && (!local || saved.savedAt > local.savedAt)) {
@@ -180,6 +175,13 @@ async function connectStore() {
     } else if (!saved && local && !snap.metadata?.fromCache) {
       await doc.set({ json: JSON.stringify(local) });
     }
+  } catch (e) {
+    console.warn("store", e);
+  }
+  // この端末で読めなくなって、よけてあった保存も、失くさないように預ける
+  try {
+    const unreadable = localStorage.getItem("365notes-demo:unreadable");
+    if (unreadable) await store.doc(`data/users/${id}/unreadable`).set({ json: unreadable });
   } catch (e) {
     console.warn("store", e);
   }
