@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheerButton } from "@/components/CheerButton";
 import { BookPages } from "@/components/BookPages";
 import { pageHeading } from "@/components/PageHeading";
-import { SettingsSheet, ViewPanel } from "@/components/ViewPanel";
+import { SettingsSheet, ViewButton, ViewPanel } from "@/components/ViewPanel";
 import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
 import { unitOf } from "@/lib/dates";
 import { directionOf, useView } from "@/lib/view";
@@ -134,9 +134,7 @@ export default function ReadDayPage() {
         </Link>
         <span className="book__date">{error ? "続きをひらけませんでした" : workTitle(work)}</span>
         <span className="book__end">
-          <button type="button" className="book__aa" onClick={() => setSettings(true)}>
-            表示
-          </button>
+          <ViewButton onClick={() => setSettings(true)} />
         </span>
       </header>
       <main className="book__stage">
@@ -176,7 +174,7 @@ export default function ReadDayPage() {
           }
         />
       </main>
-      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "view", label: "表示", body: <ViewPanel /> }]} />}
+      {settings && <SettingsSheet onClose={() => setSettings(false)} tabs={[{ id: "view", label: "表示設定", body: <ViewPanel /> }]} />}
     </div>
   );
 }

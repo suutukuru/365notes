@@ -19,7 +19,7 @@ import { Shell, TabBar } from "./Masthead";
 import { pageHeading } from "./PageHeading";
 import { ShareLink } from "./ShareLink";
 import { SuspendedNote } from "./SuspendedNote";
-import { Choice, SettingsSheet, Toggle, ViewPanel } from "./ViewPanel";
+import { Choice, SettingsSheet, Toggle, ViewButton, ViewPanel } from "./ViewPanel";
 
 /**
  * 書いている作品。開くと、まず今日の分を書く画面（Editor）。右上の「書く｜読む」で本の姿と行き来する。
@@ -179,9 +179,7 @@ export function MyBook({
           </Link>
           <span />
           <span className="book__end">
-            <button type="button" className="book__aa" onClick={() => setSettings(true)}>
-              表示
-            </button>
+            <ViewButton onClick={() => setSettings(true)} />
             <ModeSwitch mode="read" onPick={() => writeRef.current?.()} />
           </span>
         </header>

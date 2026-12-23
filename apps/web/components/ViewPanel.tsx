@@ -27,6 +27,21 @@ export function Toggle({ label, value, onPick, hint, words = onOff }: { label: s
   return <Choice label={label} value={value ? "on" : "off"} options={words} onPick={(v) => onPick(v === "on")} hint={hint} />;
 }
 
+/** 設定のしるし（つまみ）。書く画面・読む画面で同じ絵を使う */
+export const SETTINGS_ICON = "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M8 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5";
+
+/** 読む画面の右上の「表示設定」 */
+export function ViewButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="viewbtn" onClick={onClick}>
+      <svg viewBox="0 0 24 24" aria-hidden>
+        <path d={SETTINGS_ICON} />
+      </svg>
+      表示設定
+    </button>
+  );
+}
+
 /** 本の表示（この端末）。よく変えるものだけを先に出し、細かいものは「くわしく」にしまう */
 export function ViewPanel() {
   const v = useView();
@@ -152,7 +167,7 @@ export function WritePanel() {
           ["mincho", "明朝"],
         ]}
         onPick={(writeFont) => setView({ writeFont })}
-        hint="書くときだけの書体です。本にしたときの書体は「読む」の「表示」で選べます"
+        hint="書くときだけの書体です。本にしたときの書体は「読む画面」で選べます"
       />
       <Toggle label="はじめに日付を入れる" value={v.autoDate} onPick={(autoDate) => setView({ autoDate })} hint="白紙の日を開くと、一行目に「12月22日（火）」のように入っています。ふつうの文なので、消したり直したりできます" />
       <Toggle label="改行したら、次の行も字下げする" value={v.autoIndent} onPick={(autoIndent) => setView({ autoIndent })} hint="行のはじめに空白を入れて書いているときだけ働きます" />

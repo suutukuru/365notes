@@ -42,7 +42,7 @@ export default function SettingsPage() {
         <ViewPanel />
         <h2 className="section-title">書くとき</h2>
         <WritePanel />
-        <p className="set__hint">段落の字下げや、日付を出すかどうかは作品ごとに、本の右上の「表示」から決められます。</p>
+        <p className="set__hint">段落の字下げや、日付を出すかどうかは作品ごとに、本の右上の「表示設定」から決められます。</p>
       </div>
     </div>
   );

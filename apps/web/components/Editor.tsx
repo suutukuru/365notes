@@ -7,7 +7,7 @@ import { shuffled, SPARKS } from "@/lib/sparks";
 import { countBody, countParagraphs, findAll, indentParagraphs, insertHeadline, insertMark, MARKS, nearest, tidyLines, tidyPaste, type Edit } from "@/lib/typeset";
 import { useView, writeFontCss } from "@/lib/view";
 import { VersionSheet, type Version } from "./Versions";
-import { SettingsSheet, WritePanel } from "./ViewPanel";
+import { SettingsSheet, SETTINGS_ICON, ViewPanel, WritePanel } from "./ViewPanel";
 
 /** キーボードの高さの見込み（変換候補の段まで） */
 const KEYBOARD = 336;
@@ -28,7 +28,7 @@ const ICONS = {
   find: "m21 21-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   indent: "m3 8 4 4-4 4M21 12H11M21 6H11M21 18H11",
   versions: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2",
-  settings: "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M8 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5",
+  settings: SETTINGS_ICON,
   marks: "M4 5h16M4 19h16M9 12h.01M12 12h.01M15 12h.01",
 };
 
@@ -558,7 +558,15 @@ export const Editor = forwardRef<
           </div>
         )}
       </div>
-      {settings && <SettingsSheet onClose={closeSettings} tabs={[{ id: "pad", label: "書く画面の設定", body: <WritePanel /> }]} />}
+      {settings && (
+        <SettingsSheet
+          onClose={closeSettings}
+          tabs={[
+            { id: "pad", label: "書く画面", body: <WritePanel /> },
+            { id: "view", label: "読む画面", body: <ViewPanel /> },
+          ]}
+        />
+      )}
       {versions && (
         <VersionSheet
           list={listVersions}
