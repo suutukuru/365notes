@@ -5,7 +5,11 @@
  * - つながっていれば、いつもサーバの新しい画面を使う
  */
 const CACHE = "shell-v1";
-const NAV_WAIT_MS = 4000;
+const NAV_WAIT_MS = 2500;
+/** いちど返事がなかったら、しばらくはほとんど待たない */
+let slowUntil = 0;
+const patience = () => (self.navigator.onLine === false || Date.now() < slowUntil ? 400 : NAV_WAIT_MS);
+const tooSlow = () => (slowUntil = Date.now() + 30_000);
 /** 作品ごと・日ごとの画面は、仮の番号で一つだけ控え、開くときに本当の番号へ置きかえる */
 const W = "TPLWORK0";
 const D = "TPLDAY0";
@@ -82,9 +86,13 @@ const offlinePage = () =>
 async function navigate(e) {
   const path = new URL(e.request.url).pathname;
   const net = fetch(e.request);
-  const slow = new Promise((r) => setTimeout(() => r(null), NAV_WAIT_MS));
+  const slow = new Promise((r) => setTimeout(() => r(null), patience()));
+  net.catch(() => {});
   try {
-    const r = (await Promise.race([net, slow])) ?? (await keptPage(path)) ?? (await net);
+    const first = await Promise.race([net, slow]);
+    if (first) slowUntil = 0;
+    else tooSlow();
+    const r = first ?? (await keptPage(path)) ?? (await net);
     if (r.status >= 500) return (await keptPage(path)) ?? r;
     e.waitUntil(checkNew(net));
     return r;
@@ -116,9 +124,13 @@ async function asset(e) {
   return r;
 }
 
+const quick = (req) => Promise.race([fetch(req), new Promise((r) => setTimeout(() => (tooSlow(), r(Response.error())), patience()))]).catch(() => Response.error());
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  // 画面のあいだの移動で読む部品。返事がなければ早めにあきらめて、控えてある画面で開き直させる
+  if (url.searchParams.has("_rsc") && !e.request.headers.has("next-router-prefetch")) return e.respondWith(quick(e.request));
   if (e.request.mode === "navigate") e.respondWith(navigate(e));
   else if (url.pathname.startsWith("/_next/static/")) e.respondWith(asset(e));
 });

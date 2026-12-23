@@ -106,8 +106,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (!userId) return;
     const send = () => void sendLeftovers(userId);
     send();
+    // iOS は「つながった」を知らせないことがあるので、アプリに戻ったときにも送る
+    const back = () => document.visibilityState === "visible" && send();
     window.addEventListener("online", send);
-    return () => window.removeEventListener("online", send);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.removeEventListener("online", send);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [userId]);
 
   return <Ctx.Provider value={{ status, userId, profile, ...account, admin, ...counts, refresh, signOut }}>{children}</Ctx.Provider>;

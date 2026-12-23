@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, type OwnWork } from "./api";
+import { api, keepWorks, type OwnWork } from "./api";
 import { CONFIG } from "./config";
 import { dirtyPages } from "./draftStore";
+import { isKept } from "./offline";
 
 export const workTitle = (w: { title: string }) => w.title || "無題";
 
@@ -81,6 +82,8 @@ export function takeFresh(id: string): OwnWork | null {
 export function useMyWorks(userId: string) {
   const [works, setWorks] = useState<OwnWork[] | null>(null);
   const [failed, setFailed] = useState(false);
+  /** 控えから出している（つながっていない） */
+  const [offline, setOffline] = useState(false);
   const reload = useCallback(() => {
     setFailed(false);
     // 書いてすぐ戻ってきたときは、まだ送っている途中の文がある。いまの一覧は古いかもしれないので、開くのには使わず、読み直す
@@ -88,6 +91,9 @@ export function useMyWorks(userId: string) {
     api<{ works: OwnWork[] }>("GET", "/api/me/works")
       .then((r) => {
         setWorks(r.works);
+        setOffline(isKept(r));
+        // 画面が落ち着いてから、どの本も圏外で開けるように控える
+        if (!isKept(r)) setTimeout(() => void keepWorks(r.works), 1500);
         fresh = sending ? null : { at: Date.now(), works: r.works };
       })
       .catch(() => setFailed(true));
@@ -98,5 +104,14 @@ export function useMyWorks(userId: string) {
     const t = setTimeout(reload, 1500);
     return () => clearTimeout(t);
   }, [reload]);
-  return { works, failed, reload };
+  // つながったら、自分で読み直す
+  useEffect(() => {
+    window.addEventListener("online", reload);
+    const id = offline ? setInterval(reload, 15_000) : undefined;
+    return () => {
+      window.removeEventListener("online", reload);
+      clearInterval(id);
+    };
+  }, [reload, offline]);
+  return { works, failed, offline, reload };
 }

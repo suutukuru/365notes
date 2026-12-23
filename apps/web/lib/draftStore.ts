@@ -71,10 +71,10 @@ export function dirtyPages(userId: string): string[] {
 export function clearAllLocal(userId?: string) {
   forgetKept();
   try {
-    const p = userId ? `${PREFIX}${userId}:` : PREFIX;
+    const ps = [PREFIX, "365notes:new-work:"].map((p) => (userId ? `${p}${userId}:` : p));
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k?.startsWith(p)) localStorage.removeItem(k);
+      if (k && ps.some((p) => k.startsWith(p))) localStorage.removeItem(k);
     }
   } catch {}
 }

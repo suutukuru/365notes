@@ -105,6 +105,23 @@ export async function recall<T>(path: string): Promise<T | undefined> {
   return { ...near, part } as T;
 }
 
+/** 送ったばかりの本を控えに足す（すぐ圏外になっても開けるように） */
+export async function keepNew(work: { id: string }) {
+  if (!on) return;
+  const path = `/api/me/works/${work.id}`;
+  const list = await get<{ works: { id: string }[] }>("/api/me/works");
+  await Promise.all([
+    put(path, { work, parts: [] }),
+    put(`${path}/export`, { work, parts: [] }),
+    list && !list.works.some((w) => w.id === work.id) ? put("/api/me/works", { ...list, works: [work, ...list.works] }) : undefined,
+  ]);
+}
+/** 作品まるごとの控えが、一覧で見えている姿と同じか */
+export async function isWhole(work: { id: string }): Promise<boolean> {
+  const whole = await get<{ work: unknown }>(`/api/me/works/${work.id}/export`);
+  return !!whole && JSON.stringify(whole.work) === JSON.stringify(work);
+}
+
 /** 控えをすべて消す（ログアウトなど。休んでいるあいだでも必ず試みる） */
 export const forgetAll = () => (typeof indexedDB === "undefined" ? Promise.resolve() : run("readwrite", (s) => void s.clear(), true).catch(() => {}));
 

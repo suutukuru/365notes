@@ -6,7 +6,7 @@ import { isAdmin } from "../lib/admin";
 import { deletingWork, DEPARTED } from "../lib/works";
 import { daysBetween, isSpan, isSpanDays, isValidTimeZone, localDate, spanDays, yearOf } from "../lib/dates";
 import { badRequest, notFound, readJson } from "../lib/http";
-import { newId } from "../lib/ids";
+import { newId, workIdFor } from "../lib/ids";
 import { countBody, countChars, normalizeContent } from "../lib/text";
 import { type Heading, HEADINGS, listVisibleWorks, tocPart, VISIBLE_WORK } from "./public";
 import { waitingReports } from "./admin";
@@ -397,17 +397,24 @@ meRoutes.post("/works", async (c) => {
   const dated = body.dated ?? false;
   if (typeof dated !== "boolean") return badRequest(c, "invalid_dated");
 
-  const id = newId();
+  // 圏外で始めた作品は、端末が鍵を付けて送ってくる。もう届いていれば、それを返す
+  const key = body.client_key;
+  if (key !== undefined && (typeof key !== "string" || !/^[0-9a-f]{32}$/.test(key))) return badRequest(c, "invalid_client_key");
+  const id = key === undefined ? newId() : await workIdFor(userId, key);
+  const made = key === undefined ? null : await ownWork(db, userId, id);
+  if (made) return c.json({ work: made });
   const at = now.toISOString();
   const r = await db
     .prepare(
       `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, visibility, dated, heading, blank_lines, created_at, updated_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paragraph', ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paragraph', ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?
+       ON CONFLICT (id) DO NOTHING`,
     )
     .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", period.start, period.days, dir, vis, Number(dated), dated ? "day" : "none", at, at, userId, CONFIG.maxWorksPerUser)
     .run();
-  if (r.meta.changes === 0) return badRequest(c, "too_many_works");
-  return c.json({ work: await ownWork(db, userId, id) }, 201);
+  const work = await ownWork(db, userId, id);
+  if (r.meta.changes === 0 && !work) return badRequest(c, "too_many_works");
+  return c.json({ work }, 201);
 });
 
 /** 作品と、書いた日の目次 */

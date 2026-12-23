@@ -33,7 +33,7 @@ export default function EditWorkPage() {
                 <section className="greeting">
                   <h1 className="greeting__date">表紙と設定</h1>
                 </section>
-                <WorkForm profile={profile} work={work} onDone={() => router.replace(`/w/${id}/toc`)} />
+                <WorkForm userId={userId} profile={profile} work={work} onDone={() => router.replace(`/w/${id}/toc`)} />
                 <WorkLayout work={work} />
                 <PeriodForm userId={userId} profile={profile} work={work} />
                 <ExportWork userId={userId} work={work} />

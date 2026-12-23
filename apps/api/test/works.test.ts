@@ -22,6 +22,24 @@ describe("作品をはじめる", () => {
     expect((await write(u, b.id, 1, "二冊目")).status).toBe(200);
   });
 
+  it("圏外で始めた作品：同じ鍵で何度送っても一冊のまま。ほかの人が同じ鍵を使っても、別の作品になる", async () => {
+    const [u, other] = [await newUser(), await newUser()];
+    const body = { title: "圏外の本", period: "week", client_key: "0123456789abcdef0123456789abcdef" };
+    const first = await u.req("POST", "/api/me/works", body);
+    expect(first.status).toBe(201);
+    const { work } = await json(first);
+    // 端末側（apps/web/lib/newWorks.ts）と同じ計算
+    const me = (await json(u.req("GET", "/api/me"))).user.id;
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${me}:${body.client_key}`)));
+    expect(work.id).toBe([...h.subarray(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join(""));
+    await write(u, work.id, 1, "書いた文");
+    const again = await Promise.all([1, 2].map(() => json(u.req("POST", "/api/me/works", { ...body, title: "ちがう題" }))));
+    for (const r of again) expect(r.work).toMatchObject({ id: work.id, title: "圏外の本", written: 1 });
+    expect((await json(u.req("GET", "/api/me/works"))).works).toHaveLength(1);
+    expect((await json(other.req("POST", "/api/me/works", body))).work.id).not.toBe(work.id);
+    expect((await u.req("POST", "/api/me/works", { ...body, client_key: work.id + "x" })).status).toBe(400);
+  });
+
   it("新しい作品は、はじめから公開の設定。それでも「公開する」を押すまでは、あることも見えない", async () => {
     const u = await newUser();
     const seen = async (id: string) => [(await anon().req("GET", `/api/works/${id}`)).status, (await json(anon().req("GET", "/api/works"))).works.some((w: any) => w.id === id)];

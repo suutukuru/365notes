@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, ApiError, type OwnWork, type Profile } from "@/lib/api";
+import { api, ApiError, createWork, type OwnWork, type Profile } from "@/lib/api";
 import type { Direction, Visibility } from "@/lib/config";
 import { todayIn } from "@/lib/dates";
 import { forgetKept, useKept } from "@/lib/kept";
@@ -10,7 +10,7 @@ import { isSpan, startOk, type Span } from "@/lib/span";
 import { DatedChoice, PeriodPick } from "./PeriodForm";
 
 /** 作品をはじめる・表紙（題やあらすじ）を書き直す */
-export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: OwnWork; onDone: (w: OwnWork) => void }) {
+export function WorkForm({ userId, profile, work, onDone }: { userId: string; profile: Profile; work?: OwnWork; onDone: (w: OwnWork) => void }) {
   const today = todayIn(profile.timezone);
   const group = work ? null : "new:";
   // 新しい作品の入力は、ほかの画面を見て戻っても残しておく
@@ -30,21 +30,13 @@ export function WorkForm({ profile, work, onDone }: { profile: Profile; work?: O
     setError(null);
     try {
       const body = { title, synopsis, writing_direction: dir };
-      const r = work
-        ? await api<{ work: OwnWork }>("PATCH", `/api/me/works/${work.id}`, body)
-        : await api<{ work: OwnWork }>("POST", "/api/me/works", {
-            ...body,
-            period,
-            start,
-            dated,
-            visibility: vis,
-          });
+      const saved = work ? (await api<{ work: OwnWork }>("PATCH", `/api/me/works/${work.id}`, body)).work : await createWork(userId, { ...body, period, start, dated, visibility: vis });
       forgetKept("new:");
-      onDone(r.work);
+      onDone(saved);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
       setError(
-        code === "invalid_title" ? "題は40字までです" : code === "invalid_synopsis" ? "あらすじは400字までです" : code === "too_many_works" ? "これ以上は作品を増やせません" : "保存できませんでした",
+        code === "invalid_title" ? "題は40字までです" : code === "invalid_synopsis" ? "あらすじは400字までです" : code === "too_many_works" ? "これ以上は作品を増やせません" : err instanceof ApiError ? "保存できませんでした" : "つながっていないので、保存できませんでした。つながってから、もう一度押してください",
       );
       setBusy(false);
     }

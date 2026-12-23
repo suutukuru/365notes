@@ -1,11 +1,35 @@
 import type { Direction, Visibility } from "./config";
-import { canKeep, markKept, recall, remember } from "./offline";
+import { answerNew, dropNewWork, getNewWork, listNewWorks, prepareWork, withLocal, type NewWork, type NewWorkBody } from "./newWorks";
+import { canKeep, isWhole, keepNew, markKept, recall, remember } from "./offline";
 import type { BlankLines, Rules } from "./typeset";
 
 /** 控えがあるとき、電波の悪いところで待つ上限 */
-const SLOW_MS = 5000;
+const SLOW_MS = 2500;
+/** いちど遅かったら、しばらくはあまり待たずに控えを出す（画面ごとに何度も待たせない） */
+const IMPATIENT_MS = 400;
+const SLOW_KEY = "365notes:slow-until";
+/** 画面を開き直しても覚えておく */
+const setSlow = (until: number) => {
+  try {
+    if (until) sessionStorage.setItem(SLOW_KEY, String(until));
+    else sessionStorage.removeItem(SLOW_KEY);
+  } catch {}
+};
+const isSlow = () => {
+  try {
+    // 画面そのものが来るのも遅かった（控えから開いた）なら、続けて待たせない
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav && nav.responseStart - nav.startTime > 2000 && performance.now() < 15_000) return true;
+    return Date.now() < Number(sessionStorage.getItem(SLOW_KEY));
+  } catch {
+    return false;
+  }
+};
+const patience = () => (navigator.onLine === false || isSlow() ? IMPATIENT_MS : SLOW_MS);
 /** 読むだけの通信を待つ上限。返事のない通信を、いつまでも待たない */
 const GIVE_UP_MS = 15000;
+/** 文の保存を待つ上限。返事がなければ送り直す（届いていたかどうかは、そのとき見分ける） */
+const SAVE_MS = 20000;
 
 export class ApiError extends Error {
   constructor(
@@ -19,42 +43,118 @@ export class ApiError extends Error {
 
 /** API を呼ぶ。自分の作品を読むときに通信できなければ、この端末の控えから返す（isKept で見分けられる） */
 export async function api<T = any>(method: string, path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  // 圏外で始めた本は、先に本そのものを送る。まだ送れなければ、端末にあるもので答える
+  const id = /^\/api\/me\/works\/([^/?]+)/.exec(path)?.[1];
+  const mine = id ? getNewWork(id) : null;
+  if (mine && !(await soon(sendNewWork(mine).catch(() => null), method === "GET" ? patience() : SAVE_MS))) {
+    const local = method === "GET" ? answerNew(path, mine) : undefined;
+    if (local === undefined) throw new TypeError("not sent yet");
+    return markKept(withLocal(path, local as T));
+  }
   if (method !== "GET" || !canKeep(path)) {
     const data = await call<T>(method, path, body, init);
     await remember(method, path, data);
     return data;
   }
+  const isList = path === "/api/me/works";
+  if (isList) await soon(sendNewWorks(), patience());
+  const news = isList ? listNewWorks() : [];
   const net = call<T>(method, path, body, init);
   // 控えに頼るのは、つながらないときとサーバが倒れているときだけ（401・404 などは、そのまま伝える）
   const down = (e: unknown) => !(e instanceof ApiError) || e.status >= 500;
-  const slow = new Promise<"slow">((r) => setTimeout(() => r("slow"), SLOW_MS));
+  const slow = new Promise<"slow">((r) => setTimeout(() => r("slow"), patience()));
   try {
     const first = await Promise.race([net, slow]);
     if (first === "slow") {
       const kept = await recall<T>(path);
       if (kept !== undefined) {
-        net.catch(() => {});
-        return markKept(kept);
+        setSlow(Date.now() + 30_000);
+        // 遅れて届いた返事も、控えには残しておく
+        net.then((d) => remember(method, path, d)).catch(() => {});
+        return markKept(withLocal(path, kept, news));
       }
     }
     const data = await net;
+    if (first !== "slow") setSlow(0);
     await remember(method, path, data);
-    return data;
+    return withLocal(path, data, news);
   } catch (e) {
     const kept = down(e) ? await recall<T>(path) : undefined;
-    if (kept !== undefined) return markKept(kept);
+    if (kept !== undefined) return markKept(withLocal(path, kept, news));
     throw e;
   }
 }
 
+/** ms だけ待つ。間に合わなければ null（通信はそのまま続く） */
+const soon = <T>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+
+// ------------------------------------------------------------ 作品をはじめる（圏外でも）
+const sending = new Map<string, Promise<OwnWork>>();
+/** 端末で始めた本をサーバに送る。何度呼んでも、送るのは一つずつ */
+function sendNewWork(n: NewWork): Promise<OwnWork> {
+  const { id } = n.work;
+  const now = sending.get(id);
+  if (now) return now;
+  const p = call<{ work: OwnWork }>("POST", "/api/me/works", n.body, { signal: AbortSignal.timeout(SAVE_MS) })
+    .then(async ({ work }) => {
+      await keepNew(work);
+      dropNewWork(id);
+      return work;
+    })
+    .finally(() => sending.delete(id));
+  sending.set(id, p);
+  return p;
+}
+/** まだ送れていない本をすべて送る。残った数を返す */
+export async function sendNewWorks(): Promise<number> {
+  await Promise.all(listNewWorks().map((n) => sendNewWork(n).catch(() => null)));
+  return listNewWorks().length;
+}
+
+/** 作品をはじめる。つながらなければ、この端末に用意した本をそのまま返す（つながったときに送る） */
+export async function createWork(userId: string, body: NewWorkBody): Promise<OwnWork> {
+  const n = await prepareWork(userId, body);
+  if (!n) return (await api<{ work: OwnWork }>("POST", "/api/me/works", body)).work;
+  try {
+    return (await soon(sendNewWork(n), navigator.onLine === false ? IMPATIENT_MS : 6000)) ?? n.work;
+  } catch (e) {
+    if (e instanceof ApiError && e.status < 500) {
+      dropNewWork(n.work.id);
+      throw e;
+    }
+    return n.work;
+  }
+}
+
+let keeping = false;
+/** 自分の本をすべて端末に控える。この端末で開いたことのない本も、圏外で開いて書けるように */
+export async function keepWorks(works: OwnWork[]) {
+  if (keeping || !canKeep("/api/me/works")) return;
+  keeping = true;
+  try {
+    for (const w of works) {
+      if (getNewWork(w.id) || (await isWhole(w))) continue;
+      for (const u of ["", "/export"]) {
+        const path = `/api/me/works/${w.id}${u}`;
+        await remember("GET", path, await call("GET", path));
+      }
+    }
+  } catch {
+    // つながらなくなった：次に一覧を開いたときに続きから
+  } finally {
+    keeping = false;
+  }
+}
+
 async function call<T>(method: string, path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const limit = method === "GET" ? GIVE_UP_MS : method === "PUT" && path.includes("/parts/") ? SAVE_MS : 0;
   const res = await fetch(path, {
     method,
     credentials: "same-origin",
     cache: "no-store",
     headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-    ...(method === "GET" && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(GIVE_UP_MS) } : {}),
+    ...(limit && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(limit) } : {}),
     ...init,
   });
   if (res.status === 204) return undefined as T;

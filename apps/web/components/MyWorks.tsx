@@ -11,13 +11,18 @@ import { Loading } from "./Loading";
 
 /** 自分の本の一覧。本をさわると、そのまま今日の分（続き）を書く画面へ。目次や公開・設定は「詳細」から */
 export function MyWorks({ userId, profile }: { userId: string; profile: Profile }) {
-  const { works, failed, reload } = useMyWorks(userId);
+  const { works, failed, offline, reload } = useMyWorks(userId);
   return (
     <main className="page fade-in">
       <section className="greeting">
         <h1 className="greeting__date">自分の本</h1>
       </section>
       <GuestNote />
+      {offline && (
+        <p className="offline-note" role="status">
+          つながっていないか、電波が弱いようです。このまま書けます。書いた文はこの端末に残り、つながったら自動で保存されます。
+        </p>
+      )}
       {failed ? (
         <button type="button" className="btn btn--ghost" onClick={reload}>
           もう一度ひらく

@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, type Heading, type OwnPart } from "./api";
+import { api, ApiError, sendNewWorks, type Heading, type OwnPart } from "./api";
 import { CONFIG } from "./config";
 import type { Version } from "@/components/Versions";
 import { clearLocal, clearLocalIf, dirtyPages, isOwnSave, loadLocal, saveLocal } from "./draftStore";
-import { isKept } from "./offline";
+import { isKept, recall } from "./offline";
 
 /**
  * 第N日の頁の保存。書いた文字はそのまま手元の文として残る。
@@ -21,6 +21,10 @@ import { isKept } from "./offline";
  * - 端末どうしの競合は版番号で検出し、時刻では判断しない。中身が同じなら黙って版を取り込む。
  * - 外から textarea の値を書き換えるのは、読み込み・競合の解決のときだけ。
  */
+
+/** 頁が開かないとき、端末にある文で先に開くまで。まだ送れていない文があれば、それがいちばん新しいので早めに */
+const OPEN_MS = 3500;
+const OPEN_MINE_MS = 700;
 
 export type SaveStatus = "loading" | "clean" | "local" | "saving" | "saved" | "offline" | "conflict" | "error";
 
@@ -72,6 +76,7 @@ function enqueueOn<T>(qkey: string, op: () => Promise<T>): Promise<T | undefined
  * 食い違いがあれば端末に残し、その頁を開いたときに選んでもらう。まだ残っている頁の数を返す
  */
 export async function sendLeftovers(userId: string): Promise<number> {
+  const works = await sendNewWorks();
   await Promise.all(
     dirtyPages(userId).map((page) =>
       enqueueOn(`${userId}:${page}`, async () => {
@@ -91,7 +96,7 @@ export async function sendLeftovers(userId: string): Promise<number> {
       }),
     ),
   );
-  return dirtyPages(userId).length;
+  return dirtyPages(userId).length + works;
 }
 
 export function usePart({ userId, workId, day }: { userId: string; workId: string; day: number }) {
@@ -144,13 +149,15 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     }
     const v = s.current;
     if (!v.dirty) return;
-    saveLocal(userId, page, {
+    const ok = saveLocal(userId, page, {
       content: v.text,
       baseRevision: v.baseRevision,
       dirty: true,
       savedAt: Date.now(),
       ...(v.sent.length ? { sent: v.sent } : {}),
     });
+    // 端末に空きがない：黙っていると、圏外で閉じたときに文が消える
+    if (!ok) setNotice("この端末に空きがなく、控えを残せません。閉じる前に、つながるところで保存してください");
   }, [userId, page]);
 
   const persistLocalSoon = useCallback(() => {
@@ -254,12 +261,30 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
   );
 
   loadRef.current = () => void load();
+  /**
+   * 前の保存や読み込みの返事を待ったまま、頁が開かない：端末にある文で先に開いて、書けるようにする。
+   * 送るのは、読み込みが済んで突き合わせてから（blocked のまま）
+   */
+  const openKept = async () => {
+    const v = s.current;
+    if (v.loaded || !v.blocked) return;
+    const local = loadLocal(userId, page);
+    const kept = local?.dirty ? null : await recall<Loaded>(url);
+    if (!alive.current || v.loaded || v.dirty || (!local?.dirty && !kept)) return;
+    Object.assign(v, local?.dirty ? { text: local.content, baseRevision: local.baseRevision, dirty: true, sent: local.sent ?? [] } : { text: kept?.part?.content ?? "", baseRevision: kept?.part?.revision ?? 0 });
+    adoptText(v.text);
+    if (kept) setNeighbors({ prev: kept.prev, next: kept.next });
+    setPartBoth(kept?.part ?? null);
+    setStatus("offline");
+  };
 
   useEffect(() => {
     alive.current = true;
     openPages.add(qkey);
     void load();
+    const wait = setTimeout(() => void openKept(), loadLocal(userId, page)?.dirty ? OPEN_MINE_MS : OPEN_MS);
     return () => {
+      clearTimeout(wait);
       alive.current = false;
       openPages.delete(qkey);
       if (retryTimer.current) clearTimeout(retryTimer.current);

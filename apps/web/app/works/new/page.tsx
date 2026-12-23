@@ -10,13 +10,13 @@ export default function NewWorkPage() {
   return (
     <Shell>
       <Gate>
-        {({ profile }) => (
+        {({ userId, profile }) => (
           <main className="page fade-in">
             <section className="greeting">
               <h1 className="greeting__date">作品をはじめる</h1>
               <p className="greeting__sub">短い一冊からでも。長さは、あとからのばせます。</p>
             </section>
-            <WorkForm profile={profile} onDone={(w) => router.replace(`/w/${w.id}`)} />
+            <WorkForm userId={userId} profile={profile} onDone={(w) => router.replace(`/w/${w.id}`)} />
           </main>
         )}
       </Gate>
