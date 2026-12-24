@@ -570,11 +570,27 @@ textarea.field__input {
   padding: 0 0.25rem 0.6rem;
 }
 .cal__title {
-  display: flex;
-  align-items: baseline;
-  gap: 0.55rem;
+  min-width: 0;
   margin: 0;
   font-weight: 400;
+}
+/* 上に年、下に月と、その月に書いた日数・字数。さわると年と月を選べる */
+.cal__pick {
+  display: block;
+  min-height: 2.75rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.cal__title-year {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+.cal__title-row {
+  display: flex;
+  align-items: baseline;
 }
 .cal__title-month {
   font-family: var(--font-body);
@@ -582,11 +598,77 @@ textarea.field__input {
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-.cal__title-old {
-  font-family: var(--font-body);
+.cal__caret {
+  align-self: center;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: -0.2rem 0.65rem 0 0.4rem;
+  border: solid var(--ink-soft);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+[aria-expanded="true"] .cal__caret {
+  margin-top: 0.2rem;
+  transform: rotate(225deg);
+}
+.cal__sum {
   font-size: 13px;
   color: var(--ink-soft);
-  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 359px) {
+  .cal__sum {
+    font-size: 11.5px;
+  }
+  .cal__caret {
+    margin-right: 0.5rem;
+  }
+  .cal__head .cal__arrow {
+    width: 2.3rem;
+  }
+}
+/* 月の一覧は升目の上に重ねる（開いても、下にあるものの位置が変わらないように） */
+.cal__body {
+  position: relative;
+}
+.cal__grid[inert] {
+  visibility: hidden;
+}
+.cal__months {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 0.4rem;
+  padding: 0.2rem 0.25rem 0.4rem;
+}
+.cal__month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.cal__month small {
+  min-height: 1.35em;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.cal__month.is-written {
+  background: var(--shu-wash);
+}
+.cal__month[aria-pressed="true"] {
+  border-color: var(--shu-ink);
+  box-shadow: inset 0 0 0 1px var(--shu-ink);
+}
+.cal__month[disabled] {
+  border-color: transparent;
+  opacity: 0.35;
 }
 .cal__arrows {
   display: flex;
