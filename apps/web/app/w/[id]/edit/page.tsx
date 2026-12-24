@@ -13,7 +13,6 @@ import { WorkForm } from "@/components/WorkForm";
 import { WorkLayout } from "@/components/WorkLayout";
 import { api, type OwnWork } from "@/lib/api";
 import { useNeedsRegistration } from "@/lib/register";
-import { unitOf } from "@/lib/dates";
 import { workTitle } from "@/lib/works";
 
 /** 表紙と設定：題・あらすじ・向き・公開・削除 */
@@ -87,7 +86,7 @@ function Settings({ work }: { work: OwnWork }) {
       <p className="field__hint">
         {vis === "public"
           ? work.released > 0
-            ? `公開した${work.released}${unitOf(work)}ぶんが読まれています。まだ公開していないところは、ほかの人には見えません。`
+            ? `公開した${work.dated ? `${work.released}日ぶん` : "ところ"}が読まれています。まだ公開していないところは、ほかの人には見えません。`
             : "まだ何も公開していないので、ほかの人には見えていません。書く画面の上の「公開する」か、本の「詳細」の「まとめて公開する」で公開できます。"
           : "作品があることも、ほかの人には分かりません。"}
       </p>
@@ -101,7 +100,7 @@ function Settings({ work }: { work: OwnWork }) {
             <h2 id="del-title" className="sheet__title">
               『{workTitle(work)}』を消しますか
             </h2>
-            <p className="muted small">書いた{work.written}{unitOf(work)}ぶん、{work.chars.toLocaleString()}字がすべて消えます。元に戻せません。</p>
+            <p className="muted small">書いた{work.dated ? `${work.written}日ぶん、` : "文、"}{work.chars.toLocaleString()}字がすべて消えます。元に戻せません。</p>
             <div className="sheet__actions">
               <button type="button" className="btn btn--shu" onClick={remove}>
                 すべて消す

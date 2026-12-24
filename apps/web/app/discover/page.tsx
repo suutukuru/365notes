@@ -88,7 +88,7 @@ function EmptyShelf({ writing }: { writing: boolean }) {
               <span className="work__title">本の題（見本）</span>
               <span className="work__sub">書き手の名前</span>
               <span className="work__synopsis">ここに、あらすじが入ります。</span>
-              <span className="work__meta">第3回まで・1,200字</span>
+              <span className="work__meta">1,200字</span>
             </span>
           </span>
         </li>

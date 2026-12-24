@@ -6,7 +6,7 @@ import { useNeedsRegistration } from "@/lib/register";
 import { flushSync } from "react-dom";
 import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
-import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, unitOf, weekday } from "@/lib/dates";
+import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
 import { offlineEnabled } from "@/lib/offline";
 import { STATUS_LABEL, usePart } from "@/lib/usePart";
 import { directionOf, useView } from "@/lib/view";
@@ -199,7 +199,7 @@ export function MyBook({
         toToday={
           day < today
             ? {
-                label: finished || (dated && rawToday > work.days) ? "最後へ" : dated ? "今日へ" : "書いている回へ",
+                label: finished || (dated && rawToday > work.days) ? "最後へ" : dated ? "今日へ" : "書いているところへ",
                 run: () => {
                   setEnter("first");
                   setDay(today);
@@ -327,10 +327,10 @@ function DayLeaf({
   useEffect(() => {
     if (!empty) onWritten(day);
   }, [empty, day, onWritten]);
-  const u = unitOf(work);
   const date = work.dated ? addDays(work.start_date, day - 1) : null;
-  const label = dayLabel(day, work);
-  const said = `この${u}`;
+  /** この頁の呼び方。日付と結びつかない作品には、番号を見せない */
+  const label = work.dated ? dayLabel(day, work) : "この文";
+  const said = work.dated ? "この日" : "この文";
   const heading = pageHeading({ heading: leaf.part?.heading ?? work.heading, day, date, direction, dated: work.dated });
 
   // ------------------------------------------------------------ 出す・ひっこめる
@@ -364,7 +364,7 @@ function DayLeaf({
       setDone(
         live
           ? { title: "入れかえました", text: `${label}は、直した文が読まれるようになりました。`, live: true }
-          : { title: "公開しました", text: `『${workTitle(work)}』の${label}を、ほかの人が読めるようになりました。みんなの本棚に並びます。`, live: true },
+          : { title: "公開しました", text: `『${workTitle(work)}』${work.dated ? `の${label}` : ""}を、ほかの人が読めるようになりました。みんなの本棚に並びます。`, live: true },
       );
     }, "作品を公開できませんでした。もう一度お試しください");
   };
@@ -444,7 +444,7 @@ function DayLeaf({
               {released && empty
                 ? "手元の頁は空ですが、前に公開した文が残っています。読めないようにするには、公開をやめてください。"
                 : work.visibility === "private"
-                  ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した${u}だけが読まれます。`
+                  ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した${work.dated ? "日" : "ところ"}だけが読まれます。`
                   : !released
                     ? `ほかの人が読めるようになります。${work.released ? "" : "作品は、みんなの本棚に並びます。"}あとからやめることもできます。`
                     : changed
@@ -497,17 +497,17 @@ function DayLeaf({
           readVersion={leaf.readVersion}
           dateLine={dateLine(date ?? todayIn(timezone))}
           placeholder={day === 1 ? "ここに書く" : "ここに続きを書く"}
-          label={`${label}の文章`}
+          label={work.dated ? `${label}の文章` : "本文"}
           readOnly={leaf.conflict !== null}
           status={leaf.notice ?? STATUS_LABEL[leaf.status]}
           partSettings={
             <Choice<Heading | "work">
-              label={`この${u}のはじめに出すもの`}
+              label={`${said}のはじめに出すもの`}
               value={leaf.part?.heading ?? "work"}
-              options={[["work", "作品の設定どおり"], ...headings(label, work.dated)]}
+              options={[["work", "作品の設定どおり"], ...headings(dayLabel(day, work), work.dated)]}
               onPick={(h) => void leaf.setHeading(h === "work" ? null : h)}
               disabled={!leaf.part}
-              hint={leaf.part ? "本の形にしたとき、読む人にも見えます。作品ぜんたいの決まりは、本の「詳細」の「表紙と設定」から" : `${said}の分を書くと、選べるようになります`}
+              hint={leaf.part ? "本の形にしたとき、読む人にも見えます。作品ぜんたいの決まりは、本の「詳細」の「表紙と設定」から" : `${work.dated ? "この日の分を" : "何か"}書くと、選べるようになります`}
             />
           }
           onRead={finish}
@@ -516,11 +516,13 @@ function DayLeaf({
             live || toToday || toNext || canRelease
               ? {
                   quiet: !live && !toToday,
-                  text: `${work.dated && !toToday ? said : `第${day}${u}`}${live ? (changed ? "は公開中・直しは未公開" : "は公開中") : `を書いています${work.visibility === "private" ? "（自分だけ）" : ""}`}`,
+                  text: work.dated
+                    ? `${toToday ? label : said}${live ? (changed ? "は公開中・直しは未公開" : "は公開中") : `を書いています${work.visibility === "private" ? "（自分だけ）" : ""}`}`
+                    : `${toToday ? "前に書いた文・" : ""}${live ? (changed ? "公開中・直しは未公開" : "公開中") : work.visibility === "private" ? "自分だけの作品" : "まだ公開していません"}`,
                   actions: [
                     ...(toToday ? [toToday] : []),
                     ...(canRelease && !empty ? [{ label: "公開する", run: () => ((document.activeElement as HTMLElement | null)?.blur(), setAsking(true)) }] : []),
-                    ...(!toToday && toNext && !empty ? [{ label: "次の回を書く", run: () => (leaf.flush(), toNext()) }] : []),
+                    ...(!toToday && toNext && !empty ? [{ label: "区切って次を書く", run: () => (leaf.flush(), toNext()) }] : []),
                   ],
                 }
               : null
@@ -534,7 +536,7 @@ function DayLeaf({
 
   return (
     <>
-      <main className="book__stage" aria-label={`${label}の頁`}>
+      <main className="book__stage" aria-label={work.dated ? `${label}の頁` : "本文"}>
         {!leaf.loaded ? null : (
           <BookPages
             text={leaf.text}
@@ -557,7 +559,7 @@ function DayLeaf({
         )}
         {leaf.loaded && empty && (
           <button type="button" className="leaf__blank" onClick={() => startEditing(0)}>
-            {day === 1 ? "書き出しを、ここに。" : isToday ? (work.dated ? "今日の続きを、ここに。" : "続きを、ここに。") : `${said}の分を、ここに。`}
+            {day === 1 ? "書き出しを、ここに。" : isToday ? (work.dated ? "今日の続きを、ここに。" : "続きを、ここに。") : work.dated ? "この日の分を、ここに。" : "ここに、書けます。"}
             <small>さわって書く</small>
           </button>
         )}
@@ -573,7 +575,7 @@ function DayLeaf({
             </button>
           ) : (
             <span className="leaf__count">
-              {work.dated ? `${day} ／ ${work.days}日` : `第${day}回`}
+              {work.dated && `${day} ／ ${work.days}日`}
             </span>
           )}
           {toToday && (

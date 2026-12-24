@@ -131,14 +131,17 @@ let keeping = false;
 export async function keepWorks(works: OwnWork[]) {
   if (keeping || !canKeep("/api/me/works")) return;
   keeping = true;
+  let some = false;
   try {
     for (const w of works) {
       if (getNewWork(w.id) || (await isWhole(w))) continue;
+      some = true;
       for (const u of ["", "/export"]) {
         const path = `/api/me/works/${w.id}${u}`;
         await remember("GET", path, await call("GET", path));
       }
     }
+    if (some) await remember("GET", "/api/me/days", await call("GET", "/api/me/days"));
   } catch {
     // つながらなくなった：次に一覧を開いたときに続きから
   } finally {
@@ -236,6 +239,11 @@ export interface PublicWork {
 
 export const rulesOf = (w: { indent: 0 | 1; blank_lines: BlankLines }): Rules => ({ indent: !!w.indent, blankLines: w.blank_lines });
 
+/** 何日に何字ふえたか（減らした日は負） */
+export interface WritingDay {
+  date: string;
+  chars: number;
+}
 export interface TocPart {
   day: number;
   char_count: number;

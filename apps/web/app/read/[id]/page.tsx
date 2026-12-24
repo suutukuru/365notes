@@ -11,7 +11,6 @@ import { ReportButton } from "@/components/ReportButton";
 import { ShareLink } from "@/components/ShareLink";
 import { hasHeadings, Toc } from "@/components/Toc";
 import { api, type PublicWork, type TocPart } from "@/lib/api";
-import { unitOf } from "@/lib/dates";
 import { useSession } from "@/lib/session";
 import { bookmarkOf, setBookmark, spotPath, workTitle, type Spot } from "@/lib/works";
 import { Loading } from "@/components/Loading";
@@ -53,7 +52,6 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
   // 栞の日がひっこめられていたら、その次にある日から
   const there = mark && (parts.find((p) => p.day >= mark.day)?.day ?? null);
   const resume: Spot | null = mark && there && (there > first || mark.at > 0) ? { day: there, at: there === mark.day ? mark.at : 0 } : null;
-  const u = unitOf(work);
   const headed = hasHeadings(parts);
   return (
     <>
@@ -68,11 +66,11 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
           <span className="door__author">{work.author.display_name}</span>
         )}
         <p className="door__meta">
-          {work.finished ? `完結・${work.released}${u}` : work.dated ? `第${work.last_day}日まで ／ ${work.days}日` : `第${work.last_day}回まで`}・{work.chars.toLocaleString()}字
+          {work.finished ? (work.dated ? `完結・${work.released}日・` : "完結・") : work.dated ? `第${work.last_day}日まで ／ ${work.days}日・` : ""}{work.chars.toLocaleString()}字
         </p>
         {work.synopsis && <p className="door__synopsis">{work.synopsis}</p>}
         <Link href={`/read/${work.id}/${resume ? spotPath(resume) : first}`} className="btn btn--primary btn--block">
-          {resume ? `続きから読む（第${resume.day}${u}）` : "はじめから読む"}
+          {resume ? work.dated ? `続きから読む（第${resume.day}日）` : "続きから読む" : "はじめから読む"}
         </Link>
         {resume && (
           <Link href={`/read/${work.id}/${first}`} className="text-btn" onClick={() => setBookmark(work.id, null)}>
@@ -96,13 +94,13 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
               見出し
             </button>
             <button type="button" aria-pressed={by === "parts"} onClick={() => setBy("parts")}>
-              {u}ごと
+              書き出し
             </button>
           </div>
         </div>
       )}
       <Toc parts={parts} by={headed ? by : "parts"} dated={work.dated} hrefFor={(s) => `/read/${work.id}/${s}`} />
-      <ReportButton workId={work.id} authorHandle={work.author.handle} days={parts.map((p) => p.day)} dated={work.dated} />
+      <ReportButton workId={work.id} authorHandle={work.author.handle} parts={parts} dated={work.dated} />
       {admin && (
         <>
           <h2 className="section-title">管理</h2>

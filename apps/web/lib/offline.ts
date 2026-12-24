@@ -67,7 +67,7 @@ const put = (path: string, data: unknown) => run("readwrite", (s) => s.put(data,
 const get = <T>(path: string) => run<T>("readonly", (s) => s.get(key(path)) as IDBRequest<T>).catch(() => undefined);
 
 const PART = /^(\/api\/me\/works\/[^/?]+)\/parts\/(\d+)(\/release)?(?:\?.*)?$/;
-const KEEP = /^\/api\/me(\/works(\/[^/]+(\/export|\/parts\/\d+|\/glimpses\/\d+)?)?)?$/;
+const KEEP = /^\/api\/me(\/days|\/works(\/[^/]+(\/export|\/parts\/\d+|\/glimpses\/\d+)?)?)?$/;
 
 export const canKeep = (path: string) => on && KEEP.test(path);
 
@@ -111,7 +111,7 @@ export async function keepNew(work: { id: string }) {
   const path = `/api/me/works/${work.id}`;
   const list = await get<{ works: { id: string }[] }>("/api/me/works");
   await Promise.all([
-    put(path, { work, parts: [] }),
+    put(path, { work, parts: [], days: [] }),
     put(`${path}/export`, { work, parts: [] }),
     list && !list.works.some((w) => w.id === work.id) ? put("/api/me/works", { ...list, works: [work, ...list.works] }) : undefined,
   ]);

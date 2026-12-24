@@ -2,30 +2,41 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { CONFIG } from "@/lib/config";
 import { daysInMonth, iso, WEEK_LABELS } from "@/lib/dates";
 
-export type DayMark = "released" | "changed" | "written";
-const MARK_LABEL: Record<DayMark, string> = { released: "（公開した）", changed: "（公開したあと直している）", written: "（書いた）" };
+/** 升目に入る字数の書き方：1,234 / 1.2万 */
+export const amountText = (n: number) => (n >= 10_000 ? `${Math.floor(n / 1000) / 10}万` : n.toLocaleString());
+/** 濃さは三段。目安の一日ぶんを書いたら、いちばん濃く */
+const level = (n: number) => (n <= 0 ? 0 : n < CONFIG.dailyChars / 3 ? 1 : n < CONFIG.dailyChars ? 2 : 3);
 
-/** 月ごとの暦（書き手本人用）。書いた日＝淡い墨の丸 / 出した日＝朱の丸。日をさわるとその頁へ */
+/** 月ごとの暦（書き手本人用）。書いた日に、その日の字数を出す。多く書いた日ほど濃い */
 export function Calendar({
   month: ym,
   min,
   max,
   onMonthChange,
-  marks,
+  amounts,
+  released,
   hrefFor,
   today,
+  picked,
+  onPick,
 }: {
   /** YYYY-MM */
   month: string;
-  /** 作品の最初の日と最後の日。この範囲の月だけをめくれる */
+  /** この範囲の月だけをめくれる */
   min: string;
   max: string;
   onMonthChange: (ym: string) => void;
-  marks: Map<string, DayMark>;
-  hrefFor: (date: string) => string | null;
+  /** その日に書いた字数。0以下は、書き直しただけの日 */
+  amounts: Map<string, number>;
+  /** 公開した日（一日が一頁の作品だけ） */
+  released?: Set<string>;
+  hrefFor?: (date: string) => string | null;
   today: string;
+  picked?: string | null;
+  onPick?: (date: string) => void;
 }) {
   const year = Number(ym.slice(0, 4));
   const month = Number(ym.slice(5, 7));
@@ -37,8 +48,8 @@ export function Calendar({
   const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: n }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
 
-  let written = 0;
-  for (const d of marks.keys()) if (d.startsWith(ym)) written++;
+  const inMonth = [...amounts].filter(([d]) => d.startsWith(ym));
+  const total = inMonth.reduce((n, [, c]) => n + c, 0);
 
   // 横スワイプで月送り
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -49,7 +60,7 @@ export function Calendar({
         <h2 className="cal__title">
           <span className="cal__title-month">{month}月</span>
           <span className="cal__title-old">{year}年</span>
-          <span className="faint small">{written ? `${written}日書いた` : ""}</span>
+          <span className="faint small">{inMonth.length ? `${inMonth.length}日${total > 0 ? `・${total.toLocaleString()}字` : ""}` : ""}</span>
         </h2>
         <div className="cal__arrows">
           <button type="button" className="cal__arrow" onClick={() => prev && onMonthChange(prev)} disabled={!prev} aria-label="前の月">
@@ -84,20 +95,27 @@ export function Calendar({
         {cells.map((d, i) => {
           if (d === null) return <div key={`e${i}`} className="cal__cell is-empty" />;
           const date = iso(year, month, d);
-          const mark = marks.get(date);
-          const href = hrefFor(date);
-          const cls = ["cal__cell", mark ? `has-${mark}` : "", date === today ? "is-today" : "", !href ? "is-future" : ""].join(" ");
+          const n = amounts.get(date);
+          const out = !!released?.has(date);
+          const href = hrefFor?.(date) ?? null;
+          const cls = ["cal__cell", n === undefined ? "" : `has-${level(n)}`, date === today ? "is-today" : "", date === picked ? "is-picked" : "", date > today || (hrefFor && !href) ? "is-future" : ""].join(" ");
           const inner = (
             <>
               <span className="cal__mark" aria-hidden />
               <span className="cal__num">{d}</span>
+              <span className="cal__amount">{n === undefined ? "" : n > 0 ? amountText(n) : "直し"}</span>
+              {out && <span className="cal__out" aria-hidden />}
             </>
           );
-          const label = `${month}月${d}日${mark ? MARK_LABEL[mark] : ""}`;
+          const label = `${month}月${d}日${n === undefined ? "" : n > 0 ? `、${n}字` : "、書き直し"}${out ? "、公開した" : ""}`;
           return href ? (
             <Link key={date} href={href} className={cls} aria-label={label} role="gridcell">
               {inner}
             </Link>
+          ) : onPick && n !== undefined ? (
+            <button key={date} type="button" className={cls} aria-label={label} aria-pressed={date === picked} onClick={() => onPick(date)}>
+              {inner}
+            </button>
           ) : (
             <div key={date} className={cls} aria-label={label} role="gridcell">
               {inner}
@@ -105,21 +123,11 @@ export function Calendar({
           );
         })}
       </div>
-    </div>
-  );
-}
-
-export function CalendarLegend() {
-  return (
-    <div className="cal__legend">
-      <span>
-        <i style={{ background: "var(--shu)" }} />
-        公開した
-      </span>
-      <span>
-        <i style={{ background: "var(--paper-deep)", boxShadow: "inset 0 0 0 1px var(--rule-strong)" }} />
-        書いた
-      </span>
+      {released && (
+        <p className="cal__legend">
+          <i /> 公開した日
+        </p>
+      )}
     </div>
   );
 }

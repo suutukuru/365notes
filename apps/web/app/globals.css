@@ -625,9 +625,12 @@ textarea.field__input {
   position: relative;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
   aspect-ratio: 1;
   font-variant-numeric: tabular-nums;
-  border-radius: 50%;
+  border-radius: 8px;
   margin: 1px;
 }
 .cal__num {
@@ -638,47 +641,81 @@ textarea.field__input {
 }
 .cal__mark {
   position: absolute;
-  inset: 12%;
-  border-radius: 50%;
+  inset: 1px;
+  border-radius: 8px;
 }
-/* 出した日：朱の丸に白抜きの数字（判子を押したように） */
-.has-released .cal__mark,
-.has-changed .cal__mark {
-  background: var(--shu);
-}
-.has-released .cal__num,
-.has-changed .cal__num {
-  color: var(--on-main, #fff);
-  font-weight: 500;
-}
-/* 書いた日（まだ出していない）：淡い墨の丸 */
-.has-written .cal__mark {
-  background: var(--paper-deep);
+/* 書いた日：多く書いた日ほど濃い */
+.has-0 .cal__mark {
   box-shadow: inset 0 0 0 1px var(--rule-strong);
 }
-.has-written .cal__num {
-  color: var(--ink);
-  font-weight: 500;
+.has-1 .cal__mark {
+  background: color-mix(in srgb, var(--shu) 13%, transparent);
+}
+.has-2 .cal__mark {
+  background: color-mix(in srgb, var(--shu) 24%, transparent);
+}
+.has-3 .cal__mark {
+  background: color-mix(in srgb, var(--shu) 38%, transparent);
+}
+.is-picked .cal__mark {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.cal__amount {
+  position: relative;
+  z-index: 1;
+  height: 11px;
+  font-size: 10.5px;
+  line-height: 11px;
+  letter-spacing: -0.02em;
+}
+.cal__out {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 4px;
+}
+.cal__out,
+.cal__legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--shu-ink);
+}
+.cal__legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4em;
+  margin: 0.5rem 0.25rem 0;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.cal__day {
+  margin-top: 0.7rem;
+  font-size: 13.5px;
+}
+.cal__day ul {
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cal__day li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--rule);
 }
 
 .cal__cell.is-future .cal__num {
   color: var(--ink-faint);
   opacity: 0.6;
 }
-/* 今日：数字の下に墨の短い線 */
-.cal__cell.is-today::after {
-  content: "";
-  position: absolute;
-  bottom: 2px;
-  left: 50%;
-  width: 14px;
-  height: 2px;
-  margin-left: -7px;
-  border-radius: 1px;
-  background: var(--ink);
-}
+/* 今日：数字を太く、下線を引く */
 .cal__cell.is-today .cal__num {
-  font-weight: 600;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 a.cal__cell {
   transition: background 0.15s var(--ease);
@@ -688,26 +725,6 @@ a.cal__cell:hover {
 }
 a.cal__cell:active {
   background: var(--shu-wash);
-}
-
-.cal__legend {
-  display: flex;
-  gap: 1.1rem;
-  justify-content: center;
-  margin-top: 0.9rem;
-  font-size: 11.5px;
-  color: var(--ink-soft);
-}
-.cal__legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-}
-.cal__legend i {
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
 }
 
 /* --------------------------------------------------------------------------

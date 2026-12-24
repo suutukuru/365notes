@@ -42,7 +42,7 @@ export function ExportWork({ userId, work }: { userId: string; work: OwnWork }) 
       ) : (
         <>
           <p className="small">
-            {ready.parts.length}日ぶんを、一つにまとめました。
+            書いた文を、一つにまとめました。
             {ready.kept && "（圏外のため、この端末に控えてある文です）"}
           </p>
           <div className="row-actions">
@@ -56,7 +56,7 @@ export function ExportWork({ userId, work }: { userId: string; work: OwnWork }) 
         </>
       )}
       <p className="field__hint" role="status">
-        {note || "書いた日をはじめから順に並べます。非公開の日や、まだ公開していない直しも入ります。"}
+        {note || "書いた順に並べます。非公開のところや、まだ公開していない直しも入ります。"}
       </p>
     </>
   );

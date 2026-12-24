@@ -8,7 +8,6 @@ import { BookPages } from "@/components/BookPages";
 import { pageHeading } from "@/components/PageHeading";
 import { SettingsSheet, ViewButton, ViewPanel } from "@/components/ViewPanel";
 import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
-import { unitOf } from "@/lib/dates";
 import { directionOf, useView } from "@/lib/view";
 import { bookmarkOf, parseSpot, replacePath, setBookmark, spotPath, workTitle } from "@/lib/works";
 import { Loading } from "@/components/Loading";
@@ -125,7 +124,6 @@ export default function ReadDayPage() {
   const { part, prev, next } = cur.data;
   const direction = directionOf(view, work.writing_direction);
   const complete = (!!work.finished || (!!work.dated && work.last_day >= work.days)) && !next;
-  const u = unitOf(work);
   return (
     <div className={`reader ${quiet ? "is-quiet" : ""}`} data-paper={view.paper}>
       <header className="book__bar">
@@ -155,7 +153,7 @@ export default function ReadDayPage() {
             next ? null : (
               <div className="tail">
                 <p className="tail__title">{complete ? "おわり" : "つづく"}</p>
-                <p className="muted small">{complete ? `${work.released}${u}の作品を読み終えました。` : "書かれているのは、ここまでです。"}</p>
+                <p className="muted small">{complete ? `『${workTitle(work)}』を読み終えました。` : "書かれているのは、ここまでです。"}</p>
                 {!complete && work.author.handle && (
                   <CheerButton
                     workId={id}

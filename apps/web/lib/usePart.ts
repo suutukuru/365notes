@@ -83,7 +83,7 @@ export async function sendLeftovers(userId: string): Promise<number> {
         const local = loadLocal(userId, page);
         if (openPages.has(`${userId}:${page}`) || !local?.dirty || !local.content.trim()) return;
         const [workId, day] = page.split(":");
-        const send = (base_revision: number) => api("PUT", `/api/me/works/${workId}/parts/${day}`, { content: local.content, base_revision });
+        const send = (base_revision: number) => api("PUT", `/api/me/works/${workId}/parts/${day}`, { content: local.content, base_revision, written_at: local.savedAt });
         await send(local.baseRevision).catch(async (e) => {
           // 前に送ったとき、返事を受け取る前に頁を離れていた：同じ文が届いているなら、もう済んでいる
           const saved = e instanceof ApiError && e.status === 409 ? (e.body as { part: OwnPart | null }).part : null;
@@ -125,6 +125,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
     part: null as OwnPart | null,
     loaded: false,
     sent: [] as string[], // 送ったが、返事をまだ受け取っていない文
+    at: 0, // 最後に書いた時刻
     keep: false, // 次の保存で、いまサーバにある文を「前の文」に必ず残す
   });
   const qkey = `${userId}:${page}`;
@@ -153,7 +154,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       content: v.text,
       baseRevision: v.baseRevision,
       dirty: true,
-      savedAt: Date.now(),
+      savedAt: v.at || loadLocal(userId, page)?.savedAt || Date.now(),
       ...(v.sent.length ? { sent: v.sent } : {}),
     });
     // 端末に空きがない：黙っていると、圏外で閉じたときに文が消える
@@ -317,7 +318,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
             // 返事が途切れても、届いていたのが自分の文だと分かるように、送る前に控える
             v.sent = [...v.sent.filter((t) => t !== sent), sent].slice(-3);
             persistLocalNow();
-            const r = await api<{ part: OwnPart }>("PUT", url, { content: emptying ? "" : sent, base_revision: v.baseRevision, ...(v.keep ? { keep: true } : {}) }, init);
+            const r = await api<{ part: OwnPart }>("PUT", url, { content: emptying ? "" : sent, base_revision: v.baseRevision, written_at: v.at || loadLocal(userId, page)?.savedAt, ...(v.keep ? { keep: true } : {}) }, init);
             v.baseRevision = r.part.revision;
             setPartBoth(r.part);
           }
@@ -434,6 +435,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
       if (keep) v.keep = true;
       v.text = value;
       v.dirty = true;
+      v.at = Date.now();
       persistLocalSoon();
       if (!v.blocked) scheduleSave();
       if (showTimer.current) clearTimeout(showTimer.current);

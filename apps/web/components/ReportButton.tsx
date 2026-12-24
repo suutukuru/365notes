@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { api, ApiError } from "@/lib/api";
-import { unitOf } from "@/lib/dates";
+import { api, ApiError, type TocPart } from "@/lib/api";
+import { excerptText } from "@/lib/typeset";
 import { useNeedsRegistration } from "@/lib/register";
 import { REASONS } from "@/lib/reports";
 import { useSession } from "@/lib/session";
 
 /** 作品の扉のいちばん下：この作品を運営に知らせる。書き手には伝わらない */
-export function ReportButton({ workId, authorHandle, days, dated }: { workId: string; authorHandle: string | null; days: number[]; dated: number }) {
+export function ReportButton({ workId, authorHandle, parts, dated }: { workId: string; authorHandle: string | null; parts: TocPart[]; dated: number }) {
   const { status, guest, profile } = useSession();
   const registered = useNeedsRegistration();
   const [open, setOpen] = useState(false);
@@ -94,9 +94,9 @@ export function ReportButton({ workId, authorHandle, days, dated }: { workId: st
                   <span className="field__label">どこが</span>
                   <select className="field__input" value={day} onChange={(e) => setDay(e.target.value)}>
                     <option value="">作品ぜんたい</option>
-                    {days.map((d) => (
-                      <option key={d} value={d}>
-                        第{d}{unitOf({ dated })}
+                    {parts.map((p) => (
+                      <option key={p.day} value={p.day}>
+                        {dated ? `第${p.day}日` : `「${Array.from(excerptText(p.opening).trim().split("\n")[0] ?? "").slice(0, 16).join("")}」のところ`}
                       </option>
                     ))}
                   </select>

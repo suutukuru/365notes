@@ -165,8 +165,8 @@ meRoutes.delete("/", async (c) => {
   await db.batch([
     // 同じユーザーIDを別の人が取って、なりすませないようにする
     ...(profile && isNamed(profile.handle) ? [db.prepare(`INSERT INTO retired_handles (handle_hash) VALUES (?) ON CONFLICT DO NOTHING`).bind(await handleHash(profile.handle))] : []),
-    // 書き直す前の文は、書き手が戻すためのものなので残さない
-    ...["part_versions", "part_tombstones"].map((t) => del(`DELETE FROM ${t} WHERE ${mine}`)),
+    // 書き直す前の文と、いつ書いたかは、書き手のためのものなので残さない
+    ...["writing_days", "part_versions", "part_tombstones"].map((t) => del(`DELETE FROM ${t} WHERE ${mine}`)),
     db.prepare(`UPDATE works SET user_id = ?, departed_at = ? WHERE user_id = ?`).bind(DEPARTED, new Date().toISOString(), userId),
     del(`DELETE FROM cheers WHERE user_id = ?`),
     del(`UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?`),
@@ -417,6 +417,16 @@ meRoutes.post("/works", async (c) => {
   return c.json({ work }, 201);
 });
 
+/** 何日に何字書いたか。すべての作品を、作品ごとに分けて返す（本人だけ） */
+meRoutes.get("/days", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT d.date, d.chars, d.work_id, w.title FROM writing_days d JOIN works w ON w.id = d.work_id WHERE w.user_id = ? ORDER BY d.date, w.created_at`,
+  )
+    .bind(uid(c))
+    .all<{ date: string; chars: number; work_id: string; title: string }>();
+  return c.json({ days: results });
+});
+
 /** 作品と、書いた日の目次 */
 meRoutes.get("/works/:id", async (c) => {
   const db = c.env.DB;
@@ -431,7 +441,8 @@ meRoutes.get("/works/:id", async (c) => {
     )
     .bind(CONFIG.openingChars, work.id)
     .all<{ day: number; char_count: number; revision: number; opening: string; headed: string | null; state: string }>();
-  return c.json({ work, parts: results.map(tocPart) });
+  const days = await db.prepare(`SELECT date, chars FROM writing_days WHERE work_id = ? ORDER BY date`).bind(work.id).all<{ date: string; chars: number }>();
+  return c.json({ work, parts: results.map(tocPart), days: days.results });
 });
 
 /** 題・あらすじ・文字の向き・公開設定・組みの決まり・書き終えたか */
@@ -605,7 +616,11 @@ const lastDay = (w: Bounds) => (w.dated ? w.days : CONFIG.maxParts);
 /** 自分の作品と、その中の日番号を確かめる。だめなら応答を返す */
 async function target(c: Context<AppEnv, any>) {
   // 保存のたびに通るので、数の多い列は読まない
-  const work = await c.env.DB.prepare(`SELECT id, start_date, days, dated FROM works WHERE id = ? AND user_id = ?`).bind(c.req.param("id")!, uid(c)).first<Bounds>();
+  const work = await c.env.DB.prepare(
+    `SELECT id, start_date, days, dated, (SELECT timezone FROM profiles p WHERE p.user_id = works.user_id) AS timezone FROM works WHERE id = ? AND user_id = ?`,
+  )
+    .bind(c.req.param("id")!, uid(c))
+    .first<Bounds & { timezone: string | null }>();
   if (!work) return { error: notFound(c) };
   const day = Number(c.req.param("day"));
   if (!Number.isInteger(day) || day < 1 || day > lastDay(work)) return { error: badRequest(c, "invalid_day") };
@@ -770,6 +785,23 @@ meRoutes.post("/works/:id/restore", async (c) => {
 // ------------------------------------------------------------ 保存
 
 /**
+ * 書いた日の字数に、前の文との差を足す。文を書きかえる直前に、同じ条件（where：parts の列。値は ?5 から）で、同じ batch に入れる
+ */
+const countDay = (db: D1Database, workId: string, day: number, date: string, chars: number, where: string, ...values: unknown[]) =>
+  db
+    .prepare(
+      `INSERT INTO writing_days (work_id, date, chars)
+       SELECT work_id, ?3, ?4 - char_count FROM parts WHERE work_id = ?1 AND day = ?2 AND ${where}
+       ON CONFLICT (work_id, date) DO UPDATE SET chars = chars + excluded.chars`,
+    )
+    .bind(workId, day, date, chars, ...values);
+/** 書いた日。圏外で書いた文はあとから届くので、端末が覚えていた時刻を使う（先の時刻や、古すぎる時刻は信じない） */
+function writtenOn(at: unknown, timezone: string | null) {
+  const now = Date.now();
+  return localDate(new Date(typeof at === "number" && at <= now && at > now - 366 * 86_400_000 ? at : now), timezone ?? "Asia/Tokyo");
+}
+
+/**
  * 手元の文の保存（自動保存もここ）。読者に見える文は変わらない。
  * - base_revision = 0 は新規。既にあれば 409。それ以外は版が一致するときだけ更新する。
  * - 書き直す前の文は、ときどき残しておく（keepVersion）。keep = true なら必ず残す。
@@ -795,21 +827,30 @@ meRoutes.put("/works/:id/parts/:day", async (c) => {
   if (empty && baseRev === 0) return badRequest(c, "empty_content");
 
   const now = new Date().toISOString();
+  const date = writtenOn(body.written_at, work.timezone);
   let changed: number;
   if (baseRev === 0) {
     // 以前この日を消していれば、版番号はその続きから（古い端末の版番号と重ならないように）
-    const r = await db
-      .prepare(
+    const [, r] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO writing_days (work_id, date, chars)
+           SELECT ?1, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM parts WHERE work_id = ?1 AND day = ?2)
+           ON CONFLICT (work_id, date) DO UPDATE SET chars = chars + excluded.chars`,
+        )
+        .bind(work.id, day, date, chars),
+      db.prepare(
         `INSERT INTO parts (work_id, day, content, char_count, revision, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4,
                  COALESCE((SELECT last_revision FROM part_tombstones WHERE work_id = ?1 AND day = ?2), 0) + 1, ?5, ?5)
          ON CONFLICT DO NOTHING`,
       )
-      .bind(work.id, day, content, chars, now)
-      .run();
-    changed = r.meta.changes;
+      .bind(work.id, day, content, chars, now),
+    ]);
+    changed = r!.meta.changes;
   } else {
-    const [, r] = await db.batch([
+    const [, , r] = await db.batch([
+      countDay(db, work.id, day, date, chars, `revision = ?5 AND content <> ?6 AND (?6 <> '' OR released_content IS NOT NULL)`, baseRev, content),
       keepVersion(db, work.id, day, baseRev, { content, chars, now, always: body.keep === true }),
       db
         .prepare(
@@ -845,7 +886,8 @@ meRoutes.delete("/works/:id/parts/:day", async (c) => {
   if (!isRevision(rev) || rev === 0) return badRequest(c, "invalid_revision");
   const db = c.env.DB;
   const where = `work_id = ? AND day = ? AND revision = ? AND released_content IS NULL`;
-  const [, , r] = await db.batch([
+  const [, , , r] = await db.batch([
+    countDay(db, t.work.id, t.day, writtenOn(undefined, t.work.timezone), 0, `revision = ?5 AND released_content IS NULL`, rev),
     keepVersion(db, t.work.id, t.day, rev, { content: "", chars: 0, now: new Date().toISOString(), always: true }),
     buryPart(db, where).bind(t.work.id, t.day, rev),
     db.prepare(`DELETE FROM parts WHERE ${where}`).bind(t.work.id, t.day, rev),

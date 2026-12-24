@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 it("日記のデータを作品へ引き継ぐ（文章を一つも落とさず、公開していないものを公開しない）", async () => {
   const db = env.DB;
-  for (const t of ["passkey", "recovery_codes", "cheers", "reports", "retired_handles", "notices", "part_versions", "part_tombstones", "parts", "works", "legacy_drafts", "profiles", "session", "account", "verification", "user", "d1_migrations"])
+  for (const t of ["passkey", "recovery_codes", "cheers", "reports", "retired_handles", "notices", "writing_days", "part_versions", "part_tombstones", "parts", "works", "legacy_drafts", "profiles", "session", "account", "verification", "user", "d1_migrations"])
     await db.exec(`DROP TABLE IF EXISTS "${t}"`);
   const split = env.TEST_MIGRATIONS.findIndex((m) => m.name.startsWith("0003"));
   await applyD1Migrations(db, env.TEST_MIGRATIONS.slice(0, split));
@@ -53,5 +53,7 @@ it("日記のデータを作品へ引き継ぐ（文章を一つも落とさず�
   expect((await db.prepare(`SELECT entry_date AS d, content FROM legacy_drafts`).all()).results).toEqual([
     { d: "2026-03-02", content: "古い版をもとにした下書き" },
   ]);
+  // 書いた日の字数は、合わせると、いまの字数になる
+  expect(await db.prepare(`SELECT SUM(chars) AS n FROM writing_days`).first()).toEqual(await db.prepare(`SELECT SUM(chars) AS n FROM works`).first());
   expect((await db.prepare(`SELECT day, last_revision AS r FROM part_tombstones`).all()).results).toEqual([{ day: 10, r: 7 }]);
 });

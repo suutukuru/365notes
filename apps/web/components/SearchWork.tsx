@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { OwnWork } from "@/lib/api";
 import { loadWhole, type Whole } from "@/lib/backup";
-import { unitOf } from "@/lib/dates";
 import { findAll } from "@/lib/typeset";
 import { spotPath } from "@/lib/works";
 
@@ -70,10 +69,7 @@ export function SearchWork({ userId, work }: { userId: string; work: OwnWork }) 
               {hits.list.map((h) => (
                 <li key={`${h.day}-${h.at}`}>
                   <Link href={`/w/${work.id}/${spotPath(h)}`} className="toc__row">
-                    <span className="toc__day">
-                      第{h.day}
-                      {unitOf(work)}
-                    </span>
+                    {!!work.dated && <span className="toc__day">第{h.day}日</span>}
                     <span className="search__hit">
                       {h.before}
                       <mark>{h.hit}</mark>

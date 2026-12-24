@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BulkRelease, type OwnTocPart } from "@/components/BulkRelease";
-import { Calendar, CalendarLegend } from "@/components/Calendar";
+import { Calendar } from "@/components/Calendar";
 import { FinishWork } from "@/components/FinishWork";
 import { Gate } from "@/components/Gate";
 import { Shell } from "@/components/Masthead";
@@ -13,13 +13,13 @@ import { SearchWork } from "@/components/SearchWork";
 import { ShareLink } from "@/components/ShareLink";
 import { SuspendedNote } from "@/components/SuspendedNote";
 import { hasHeadings, Toc } from "@/components/Toc";
-import { api, type OwnWork } from "@/lib/api";
+import { api, type OwnWork, type WritingDay } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
-import { addDays, dayNumber, todayIn, unitOf } from "@/lib/dates";
+import { addDays, dayNumber, todayIn } from "@/lib/dates";
 import { resumeOf, workTitle } from "@/lib/works";
 import { Loading } from "@/components/Loading";
 
-/** 本の詳細：続きへの入口、積み上がった字数、目次と暦 */
+/** 本の詳細：続きへの入口、積み上がった字数、書いた日の暦、目次 */
 export default function TocPage() {
   const { id } = useParams<{ id: string }>();
   return (
@@ -29,7 +29,7 @@ export default function TocPage() {
   );
 }
 
-type View = "headings" | "parts" | "calendar";
+type View = "headings" | "parts";
 
 function WorkToc({ userId, work: initial, timezone }: { userId: string; work: OwnWork; timezone: string }) {
   const [work, setWork] = useState(initial);
@@ -37,19 +37,23 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
   const end = addDays(work.start_date, work.days - 1);
   const [picked, setPicked] = useState<View | null>(null);
   const [parts, setParts] = useState<OwnTocPart[] | null>(null);
-  // 暦は今日の月から（始まる前・終わったあとは、作品の範囲の端）
-  const [month, setMonth] = useState(() => (today < work.start_date ? work.start_date : today > end ? end : today).slice(0, 7));
+  const [days, setDays] = useState<WritingDay[]>([]);
+  // 暦は今日の月から（一日が一頁の作品では、始まる前・終わったあとは、作品の範囲の端）
+  const [month, setMonth] = useState(() => (!work.dated ? today : today < work.start_date ? work.start_date : today > end ? end : today).slice(0, 7));
   const reload = useCallback(() => {
-    api<{ work: OwnWork; parts: OwnTocPart[] }>("GET", `/api/me/works/${initial.id}`)
+    api<{ work: OwnWork; parts: OwnTocPart[]; days?: WritingDay[] }>("GET", `/api/me/works/${initial.id}`)
       .then((r) => {
         setWork(r.work);
         setParts(r.parts);
+        setDays(r.days ?? []);
       })
       .catch(() => setParts((p) => p ?? []));
   }, [initial.id]);
   useEffect(reload, [reload]);
-  const marks = useMemo(() => new Map((parts ?? []).map((p) => [addDays(work.start_date, p.day - 1), p.state])), [parts, work.start_date]);
-  const u = unitOf(work);
+  // 一日が一頁の作品は、その日の頁の字数。そうでなければ、その日に書いた字数
+  const dateOf = useCallback((p: OwnTocPart) => addDays(work.start_date, p.day - 1), [work.start_date]);
+  const amounts = useMemo(() => new Map<string, number>(work.dated ? (parts ?? []).map((p) => [dateOf(p), p.char_count]) : days.map((d) => [d.date, d.chars])), [work.dated, parts, days, dateOf]);
+  const released = useMemo(() => (work.dated ? new Set((parts ?? []).filter((p) => p.state !== "written").map(dateOf)) : undefined), [work.dated, parts, dateOf]);
   const day = dayNumber(work.start_date, today);
   const open = work.dated ? Math.min(day, work.days) : resumeOf(work);
   const wrote = !!parts?.some((p) => p.day === open);
@@ -58,7 +62,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
   const goal = long ? CONFIG.bookChars : work.days * CONFIG.dailyChars;
   const ratio = work.chars / goal;
   const headed = !!parts && hasHeadings(parts);
-  const views: [View, string][] = [...(headed ? [["headings", "目次"] as [View, string]] : []), ["parts", headed ? `${u}ごと` : "目次"], ...(work.dated ? [["calendar", "暦"] as [View, string]] : [])];
+  const views: [View, string][] = [...(headed ? [["headings", "目次"] as [View, string]] : []), ["parts", headed ? "書き出し" : "目次"]];
   const view = picked && views.some(([v]) => v === picked) ? picked : views[0]![0];
   const live = work.visibility === "public" && !work.suspended && work.released > 0;
 
@@ -73,16 +77,14 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
           {work.finished_at && <span className="badge">完結</span>}
         </h1>
         <p className="greeting__sub">
-          {work.written}
-          {u}書いた・{work.released}
-          {u}公開
+          {work.dated ? `${work.written}日書いた・${work.released}日公開` : work.visibility === "private" ? "自分だけの作品" : !work.released ? "まだ公開していません" : work.released < work.written ? "一部を公開中" : "公開中"}
           {work.cheers > 0 && `・${work.cheers}人が続きを楽しみにしています`}
         </p>
       </section>
       {!!work.suspended && <SuspendedNote />}
       {!work.finished_at && (!work.dated || day >= 1) && (
         <Link href={`/w/${work.id}/${open}`} className="btn btn--primary btn--block" style={{ marginBottom: "1.2rem" }}>
-          {!work.dated ? `${wrote ? "続きを書く" : open === 1 ? "書きはじめる" : "次の回を書く"}（第${open}回）` : day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
+          {!work.dated ? `${wrote ? "続きを書く" : open === 1 ? "書きはじめる" : "次を書く"}` : day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
         </Link>
       )}
       <div className="panel piled">
@@ -95,6 +97,22 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
         </span>
         {!work.dated && !work.finished_at && day >= 1 && <p className="field__hint">{day <= work.days ? `はじめてから${day}日目（${work.days}日のうち）` : `はじめてから${work.days}日がたちました`}</p>}
       </div>
+      {parts && (
+        <>
+          <h2 className="section-title">書いた日</h2>
+          <Calendar
+            month={month}
+            min={work.dated ? work.start_date : (days[0]?.date ?? today)}
+            max={work.dated ? end : today}
+            onMonthChange={setMonth}
+            amounts={amounts}
+            released={released}
+            hrefFor={work.dated ? (date) => (date >= work.start_date && date <= today && date <= end ? `/w/${work.id}/${dayNumber(work.start_date, date)}` : null) : undefined}
+            today={today}
+          />
+        </>
+      )}
+      <h2 className="section-title">目次</h2>
       {!!parts?.length && <SearchWork userId={userId} work={work} />}
       {views.length > 1 && (
         <div className="toc-head">
@@ -109,19 +127,6 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
       )}
       {!parts ? (
         <Loading />
-      ) : view === "calendar" ? (
-        <>
-          <Calendar
-            month={month}
-            min={work.start_date}
-            max={end}
-            onMonthChange={setMonth}
-            marks={marks}
-            hrefFor={(date) => (date >= work.start_date && date <= today && date <= end ? `/w/${work.id}/${dayNumber(work.start_date, date)}` : null)}
-            today={today}
-          />
-          <CalendarLegend />
-        </>
       ) : parts.length ? (
         <Toc
           parts={parts}

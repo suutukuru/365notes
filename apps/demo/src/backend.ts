@@ -16,6 +16,7 @@ import reports from "../../api/migrations/0006_reports.sql";
 import notices from "../../api/migrations/0008_notices.sql";
 import untied from "../../api/migrations/0009_untied.sql";
 import passkeys from "../../api/migrations/0010_passkeys.sql";
+import writingDays from "../../api/migrations/0011_writing_days.sql";
 import { guestProfile, isRegistered } from "../../api/src/lib/account";
 import departed from "../../api/migrations/0007_departed.sql";
 import type { AppEnv } from "../../api/src/env";
@@ -37,7 +38,7 @@ const VERSIONS_KEY = "365notes-demo:versions";
 
 type Row = Record<string, unknown>;
 /** 残しておく表（自分の分だけ） */
-const TABLES = ["works", "parts", "part_tombstones", "cheers", "notices"] as const;
+const TABLES = ["works", "parts", "part_tombstones", "writing_days", "cheers", "notices"] as const;
 export type Saved = { v: 2; savedAt: number; signedIn: boolean; profile: Row | null } & Record<(typeof TABLES)[number], Row[]>;
 /** 日記だったころの形 */
 type SavedV1 = { v: 1; savedAt: number; signedIn: boolean; profile: Row | null; books: Row[]; entries: Row[]; drafts: Row[] };
@@ -268,6 +269,7 @@ export async function boot() {
   db.exec(notices);
   db.exec(untied);
   db.exec(passkeys);
+  db.exec(writingDays);
   seedOthers();
   seedMe();
   const local = loadLocal();
@@ -277,6 +279,8 @@ export async function boot() {
   } catch {
     /* なくても続ける */
   }
+  // 書いた日の記録ができる前の保存や見本には、本番の移行と同じ割り出しを使う
+  if (!rows(db, `SELECT 1 FROM writing_days LIMIT 1`).length) db.exec(writingDays.slice(writingDays.indexOf("INSERT INTO")));
 }
 
 const env = () => ({ DB: d1(db, scheduleSave), APP_ORIGIN: location.origin, BETTER_AUTH_SECRET: "", ADMIN_USER_IDS: ME }) as unknown as AppEnv["Bindings"];
@@ -288,7 +292,7 @@ app.use("*", async (c, next) => {
 });
 // お試し版では「あなた」が管理者も兼ねる（通報から管理までを試せるように）
 const clearGuest = () => {
-  for (const t of ["part_versions", "part_tombstones", "parts"]) db.run(`DELETE FROM ${t} WHERE work_id IN (SELECT id FROM works WHERE user_id = ?)`, [GUEST]);
+  for (const t of ["writing_days", "part_versions", "part_tombstones", "parts"]) db.run(`DELETE FROM ${t} WHERE work_id IN (SELECT id FROM works WHERE user_id = ?)`, [GUEST]);
   for (const t of ["works", "cheers", "notices", "profiles", "recovery_codes"]) db.run(`DELETE FROM ${t} WHERE user_id = ?`, [GUEST]);
   db.run(`DELETE FROM passkey WHERE "userId" = ?`, [GUEST]);
   db.run(`DELETE FROM "user" WHERE id = ?`, [GUEST]);

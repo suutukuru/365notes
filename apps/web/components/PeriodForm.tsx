@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, ApiError, type OwnWork, type Profile } from "@/lib/api";
-import { addDays, monthDay, parts, todayIn, unitOf } from "@/lib/dates";
+import { addDays, monthDay, parts, todayIn } from "@/lib/dates";
 import { dirtyPages } from "@/lib/draftStore";
 import { lastDate, SPANS, spanOf, START_MIN, startMax, startOk, type Span } from "@/lib/span";
 import { sendLeftovers } from "@/lib/usePart";
@@ -65,7 +65,7 @@ export function DatedChoice({ dated, onPick }: { dated: boolean; onPick: (v: boo
       <div className="choices" role="radiogroup" aria-labelledby="dated-label">
         <button type="button" role="radio" aria-checked={!dated} className="choice" onClick={() => onPick(false)}>
           <span>結びつけない</span>
-          <small>第1回、第2回と、好きなところで区切る</small>
+          <small>好きなときに書いて、好きなところで区切る</small>
         </button>
         <button type="button" role="radio" aria-checked={dated} className="choice" onClick={() => onPick(true)}>
           <span>結びつける</span>
@@ -138,9 +138,9 @@ export function PeriodForm({ userId, profile, work: initial }: { userId: string;
             {dated && work.dated
               ? "書いた日付はそのままで、「第何日」の数だけが変わります。"
               : dated
-                ? "第1回が第1日、第2回が第2日になります。"
+                ? "書いた順に、第1日、第2日になります。"
                 : work.dated
-                  ? "書かなかった日を詰めて、第1回から番号を振り直します。文は変わりません。"
+                  ? "書かなかった日を詰めて、書いた順に並べます。文は変わりません。"
                   : "期間は、いまどのあたりかの目安です。書いた文には関わりません。"}
           </p>
           <div className="row-actions">
@@ -158,7 +158,7 @@ export function PeriodForm({ userId, profile, work: initial }: { userId: string;
           {note.text}
         </p>
       )}
-      {!work.finished_at && work.written > 0 && open && <p className="field__hint">いま{work.written}{unitOf(work)}ぶん書いてあります。</p>}
+      {!work.finished_at && work.written > 0 && open && <p className="field__hint">いま{work.dated ? `${work.written}日ぶん、` : ""}{work.chars.toLocaleString()}字書いてあります。</p>}
     </>
   );
 }

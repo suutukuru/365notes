@@ -1,6 +1,6 @@
 "use client";
 
-import type { OwnPart, OwnWork, TocPart } from "./api";
+import type { OwnPart, OwnWork, TocPart, WritingDay } from "./api";
 import type { Direction, Visibility } from "./config";
 import { dirtyPages, loadLocal } from "./draftStore";
 import { spanDays, type Span } from "./span";
@@ -104,7 +104,10 @@ function draftsOf(workId: string) {
   const user = userNow();
   return dirtyPages(user)
     .filter((p) => p.startsWith(`${workId}:`))
-    .map((p) => ({ day: Number(p.slice(workId.length + 1)), text: loadLocal(user, p)?.content ?? "" }))
+    .map((p) => {
+      const d = loadLocal(user, p);
+      return { day: Number(p.slice(workId.length + 1)), text: d?.content ?? "", at: d?.savedAt ?? Date.now() };
+    })
     .filter((d) => d.text.trim())
     .sort((a, b) => a.day - b.day);
 }
@@ -112,6 +115,16 @@ function withDrafts(w: OwnWork): OwnWork {
   const more = draftsOf(w.id).filter((d) => d.day > w.last);
   if (!more.length) return w;
   return { ...w, last: more[more.length - 1]!.day, written: w.written + more.length, chars: w.chars + more.reduce((n, d) => n + bodyChars(d.text), 0) };
+}
+
+/** 書いた日の字数にも、まだ送れていない分を足す */
+function daysWithDrafts(workId: string, days: WritingDay[], parts: TocPart[]): WritingDay[] {
+  const sum = new Map(days.map((d) => [d.date, d.chars]));
+  for (const d of draftsOf(workId)) {
+    const date = new Intl.DateTimeFormat("en-CA").format(new Date(d.at));
+    sum.set(date, (sum.get(date) ?? 0) + bodyChars(d.text) - (parts.find((p) => p.day === d.day)?.char_count ?? 0));
+  }
+  return [...sum].map(([date, chars]) => ({ date, chars })).sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
 /** 応答に、まだ送れていないものを重ねる。控えに残すのは、重ねる前のサーバの状態 */
@@ -124,13 +137,13 @@ export function withLocal<T>(path: string, data: T, news: NewWork[] = []): T {
   const m = WORK.exec(path);
   if (!m || m[2] === "export") return data;
   if (!m[2]) {
-    const d = data as { work: OwnWork; parts: (TocPart & { state: string; revision: number })[] };
+    const d = data as { work: OwnWork; parts: (TocPart & { state: string; revision: number })[]; days?: WritingDay[] };
     if (!d.work) return data;
     const have = new Set(d.parts.map((p) => p.day));
     const more = draftsOf(m[1]!)
       .filter((x) => !have.has(x.day))
       .map((x) => ({ day: x.day, char_count: bodyChars(x.text), revision: 0, opening: x.text.slice(0, 80), headings: [], state: "written" }));
-    return { ...d, work: withDrafts(d.work), parts: [...d.parts, ...more].sort((a, b) => a.day - b.day) } as T;
+    return { ...d, work: withDrafts(d.work), days: daysWithDrafts(m[1]!, d.days ?? [], d.parts), parts: [...d.parts, ...more].sort((a, b) => a.day - b.day) } as T;
   }
   const d = data as { part: OwnPart | null; prev: number | null; next: number | null };
   const day = Number(m[3]);
@@ -144,7 +157,7 @@ export function withLocal<T>(path: string, data: T, news: NewWork[] = []): T {
 export function answerNew(path: string, n: NewWork): unknown {
   const m = WORK.exec(path);
   if (!m) return undefined;
-  if (!m[2]) return { work: n.work, parts: [] };
+  if (!m[2]) return { work: n.work, parts: [], days: [] };
   if (m[2] === "export") return { work: n.work, parts: [] };
   return { part: null, prev: null, next: null };
 }

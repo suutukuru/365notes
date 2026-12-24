@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type OwnWork } from "@/lib/api";
-import { unitOf } from "@/lib/dates";
 import { workTitle } from "@/lib/works";
 import { BulkRelease, type OwnTocPart } from "./BulkRelease";
 
@@ -66,8 +65,7 @@ export function FinishWork({ userId, work, parts, onChange }: { userId: string; 
                   『{workTitle(work)}』を書き終えました
                 </h2>
                 <p className="muted small">
-                  {work.written}
-                  {unitOf(work)}、{work.chars.toLocaleString()}字。おつかれさまでした。
+                  {!!work.dated && `${work.written}日、`}{work.chars.toLocaleString()}字。おつかれさまでした。
                 </p>
                 <div className="sheet__actions">
                   <Link href={`/w/${work.id}/1`} className="btn btn--primary btn--block">

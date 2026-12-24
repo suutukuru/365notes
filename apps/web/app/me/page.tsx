@@ -9,6 +9,7 @@ import { Keys } from "@/components/Keys";
 import { Shell } from "@/components/Masthead";
 import { ProfileForm } from "@/components/ProfileForm";
 import { Withdraw } from "@/components/Withdraw";
+import { WritingDays } from "@/components/WritingDays";
 import { bookShowsBlank, setBookShowsBlank } from "@/components/MyBook";
 import { useSession } from "@/lib/session";
 import { sendLeftovers } from "@/lib/usePart";
@@ -94,6 +95,8 @@ export default function MePage() {
             公開ページを見る
           </Link>
         </div>}
+
+        <WritingDays timezone={profile.timezone} />
 
         <Link href="/notices" className="btn btn--ghost btn--block" style={{ marginTop: "0.6rem" }}>
           運営からのお知らせ
