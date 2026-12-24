@@ -13,12 +13,14 @@ import { WorkForm } from "@/components/WorkForm";
 import { WorkLayout } from "@/components/WorkLayout";
 import { api, type OwnWork } from "@/lib/api";
 import { useNeedsRegistration } from "@/lib/register";
+import { useSession } from "@/lib/session";
 import { workTitle } from "@/lib/works";
 
 /** 表紙と設定：題・あらすじ・向き・公開・削除 */
 export default function EditWorkPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { named } = useSession();
   return (
     <Shell>
       <Gate>
@@ -35,7 +37,7 @@ export default function EditWorkPage() {
                 <WorkForm userId={userId} profile={profile} work={work} onDone={() => router.replace(`/w/${id}/toc`)} />
                 <WorkLayout work={work} />
                 <PeriodForm userId={userId} profile={profile} work={work} />
-                <ExportWork userId={userId} work={work} />
+                <ExportWork userId={userId} work={work} author={named ? profile.display_name : ""} />
                 <Settings work={work} />
               </main>
             )}

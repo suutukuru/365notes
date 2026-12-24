@@ -115,8 +115,8 @@ export function MyBook({
     };
   }, [dayToday]);
   const [enter, setEnter] = useState<Enter>(start?.at || "first");
-  // 書くためのアプリなので、本をさわったら書く画面。目次から前の日を選んだときだけ、本で開く
-  const [editing, setEditing] = useState(() => !finished && !start?.at && day >= today);
+  // 書くためのアプリなので、本をさわったら書く画面。詳細の「読む」や、目次から前の日を選んだときだけ、本で開く
+  const [editing, setEditing] = useState(() => !finished && !start?.read && day >= today);
   const [showBlank, setShowBlank] = useState(false);
   useEffect(() => setShowBlank(dated && bookShowsBlank()), [dated]);
 

@@ -94,11 +94,19 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
         </p>
       </section>
       {!!work.suspended && <SuspendedNote />}
-      {!work.finished_at && (!work.dated || day >= 1) && (
-        <Link href={`/w/${work.id}`} className="btn btn--primary btn--block" style={{ marginBottom: "1.2rem" }}>
-          {!work.dated ? `${wrote ? "続きを書く" : open === 1 ? "書きはじめる" : "次を書く"}` : day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
-        </Link>
-      )}
+      <div className="pair">
+        {!work.finished_at && (!work.dated || day >= 1) && (
+          <Link href={`/w/${work.id}`} className="btn btn--primary">
+            {!work.dated ? `${wrote ? "続きを書く" : open === 1 ? "書きはじめる" : "次を書く"}` : day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
+          </Link>
+        )}
+        {/* 本の形で、はじめから */}
+        {!!parts?.length && (
+          <Link href={`/w/${work.id}/${parts[0]!.day}-0`} className="btn btn--ghost">
+            読む
+          </Link>
+        )}
+      </div>
       <div className="panel piled">
         <p className="piled__chars">
           <strong>{work.chars.toLocaleString()}</strong>字

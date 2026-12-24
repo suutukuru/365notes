@@ -36,10 +36,12 @@ const set = (k: string, v: string) => {
 export interface Spot {
   day: number;
   at: number;
+  /** 書く画面ではなく、本で開く（12-0 のように、位置まで書いてあるとき） */
+  read?: boolean;
 }
 export const parseSpot = (s: string): Spot => {
   const m = /^(\d+)(?:-(\d+))?$/.exec(s);
-  return { day: Math.max(1, Number(m?.[1]) || 1), at: Number(m?.[2]) || 0 };
+  return { day: Math.max(1, Number(m?.[1]) || 1), at: Number(m?.[2]) || 0, read: m?.[2] !== undefined };
 };
 export const spotPath = ({ day, at }: Spot) => (at ? `${day}-${at}` : `${day}`);
 

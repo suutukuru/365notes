@@ -11,8 +11,8 @@ export const setSaver = (f: Saver) => {
 };
 
 /** 押した操作の中で、待たずに呼ぶ（iOS は、間があくと共有の画面を出せない） */
-export async function saveFile(name: string, text: string, type: string): Promise<Outcome> {
-  const blob = new Blob([text], { type: `${type};charset=utf-8` });
+export async function saveFile(name: string, data: string | Uint8Array, type: string): Promise<Outcome> {
+  const blob = new Blob([data as BlobPart], { type: typeof data === "string" ? `${type};charset=utf-8` : type });
   if (saver) return saver(name, blob);
   // スマホ・タブレットでは共有の画面から「ファイルに保存」や送り先を選べる
   const file = new File([blob], name, { type });

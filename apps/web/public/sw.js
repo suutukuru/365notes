@@ -132,5 +132,5 @@ self.addEventListener("fetch", (e) => {
   // 画面のあいだの移動で読む部品。返事がなければ早めにあきらめて、控えてある画面で開き直させる
   if (url.searchParams.has("_rsc") && !e.request.headers.has("next-router-prefetch")) return e.respondWith(quick(e.request));
   if (e.request.mode === "navigate") e.respondWith(navigate(e));
-  else if (url.pathname.startsWith("/_next/static/")) e.respondWith(asset(e));
+  else if (/^\/(_next\/static|fonts)\//.test(url.pathname)) e.respondWith(asset(e));
 });

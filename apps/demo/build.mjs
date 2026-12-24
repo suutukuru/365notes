@@ -19,6 +19,7 @@ await esbuild.build({
   alias: {
     "next/link": here("src/shim/link.tsx"),
     "@/lib/browser": here("src/shim/browser.ts"),
+    "@/lib/bookPdf": here("src/shim/bookPdf.ts"),
     "@/lib/keys": here("src/shim/keys.ts"),
     "next/navigation": here("src/shim/navigation.ts"),
   },

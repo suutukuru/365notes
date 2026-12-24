@@ -2,7 +2,7 @@
 
 import { api, type Heading, type OwnPart, type OwnWork } from "./api";
 import { CONFIG, type Direction } from "./config";
-import { addDays, dayLabel, monthDay, weekday } from "./dates";
+import { addDays, dayLabel, kanjiMonthDay, monthDay, weekday } from "./dates";
 import { loadLocal } from "./draftStore";
 import { isKept } from "./offline";
 import type { BlankLines } from "./typeset";
@@ -29,15 +29,19 @@ export async function loadWhole(userId: string, workId: string): Promise<Whole> 
   return { work: r.work, parts: [...parts.values()].filter((p) => p.content).sort((a, b) => a.day - b.day), kept: isKept(r) };
 }
 
+/** 頁の頭に刷る見出し（読む画面の PageHeading と同じ決まり）。刷らないときは空 */
+export function partHead(work: OwnWork, p: Whole["parts"][number], vertical = false): string {
+  const h = p.heading ?? work.heading;
+  if (h === "none") return "";
+  const date = addDays(work.start_date, p.day - 1);
+  const when = work.dated ? `${vertical ? kanjiMonthDay(date) : monthDay(date)}（${weekday(date)}）` : "";
+  if (h === "date" && when) return when;
+  return h === "day_date" && when ? `${dayLabel(p.day, work)}　${when}` : dayLabel(p.day, work);
+}
+
 /** 読める形のテキスト。日の区切りには、本に刷るのと同じ見出しを置く。記法（ルビ・改ページなど）は書いたまま */
 export function toText({ work, parts }: Whole): string {
-  const head = (p: Whole["parts"][number]) => {
-    const h = p.heading ?? work.heading;
-    const date = addDays(work.start_date, p.day - 1);
-    const when = `${monthDay(date)}（${weekday(date)}）`;
-    return h === "none" ? "" : h === "date" ? when : h === "day_date" ? `${dayLabel(p.day, work)}　${when}` : dayLabel(p.day, work);
-  };
-  return `${[workTitle(work), ...parts.map((p) => [head(p), p.content].filter(Boolean).join("\n\n"))].join("\n\n\n")}\n`;
+  return `${[workTitle(work), ...parts.map((p) => [partHead(work, p), p.content].filter(Boolean).join("\n\n"))].join("\n\n\n")}\n`;
 }
 
 interface BackupWork {

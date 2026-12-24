@@ -1333,6 +1333,25 @@ a.cal__cell:active {
 }
 
 /* 書き出し・バックアップ */
+.keep {
+  margin-bottom: 1.4rem;
+}
+.keep__name {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.pair {
+  display: flex;
+  gap: 0.7rem;
+  margin-bottom: 1.2rem;
+}
+.pair > .btn {
+  flex: 1;
+}
+.pair > .btn--primary {
+  flex: 2;
+}
 .row-actions {
   display: flex;
   flex-wrap: wrap;
