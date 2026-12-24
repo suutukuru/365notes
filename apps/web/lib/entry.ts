@@ -1,6 +1,6 @@
 "use client";
 
-import { api, browserTimeZone } from "./api";
+import { api, browserTimeZone, type Me } from "./api";
 import { installed } from "@/lib/browser";
 
 /** 登録とログインの入口まわりの覚え：この端末で本を残した（登録した）ことがあるか、終わったらどこへ戻るか */
@@ -64,8 +64,8 @@ export const endTabsIntro = () => {
   } catch {}
 };
 
-/** 登録せずに書きはじめる（もう入っていれば、そのまま） */
-export const startGuest = () => api("POST", "/api/auth/guest", { timezone: browserTimeZone() });
+/** 登録せずに書きはじめる。はじめてなら、その人の情報（GET /api/me と同じ形）が付く。もう入っていれば、そのままで何も付かない */
+export const startGuest = () => api<{ me?: Me }>("POST", "/api/auth/guest", { timezone: browserTimeZone() });
 
 /** 登録せずに書いている人が続きを開いた回数。3回目に一度だけ、残すことを勧める（閉じて30分以内の開き直しは数えない） */
 export function shouldSuggestKeeping(): boolean {

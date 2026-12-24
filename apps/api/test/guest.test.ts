@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addKey, anon, byCode, newGuest, newUser, newWork, publish, release, write, type Client } from "./helpers";
 
@@ -61,6 +61,10 @@ describe("ゲスト", () => {
   it("接続元のアドレスとブラウザの種類を残さない", async () => {
     const res = await anon().req("POST", "/api/auth/guest", {});
     expect(res.status).toBe(200);
+    // 書く画面をすぐ開けるように、GET /api/me と同じものが付く
+    const { me: given } = await json(res.clone());
+    const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    expect(await json(await SELF.fetch("http://localhost:3000/api/me", { headers: { Cookie: cookie } }))).toEqual(given);
     const { results } = await env.DB.prepare(`SELECT "ipAddress" AS ip, "userAgent" AS ua FROM session`).all<any>();
     expect(results.length).toBeGreaterThan(0);
     expect(results.every((r) => !r.ip && !r.ua)).toBe(true);

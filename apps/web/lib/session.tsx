@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, ApiError, type Profile } from "./api";
+import { api, ApiError, type Me, type Profile } from "./api";
 import { clearAllLocal } from "./draftStore";
 import { forgetAll, remember } from "./offline";
 import { sendLeftovers } from "./usePart";
@@ -20,6 +20,7 @@ interface SessionState {
   unread: number;
   waiting: number;
   refresh: () => Promise<void>;
+  enter: (me: Me, between?: () => Promise<void>) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -37,24 +38,29 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   /** はじめの確かめに失敗した回数。増えたら、もう一度確かめる */
   const [tries, setTries] = useState(0);
 
+  /** この人として入る。between は、端末の片づけが済んで、画面が変わる前にすること */
+  const enter = useCallback(async (me: Me, between?: () => Promise<void>) => {
+    // 別のユーザーでログインし直した場合、前のユーザーの退避原稿を消す
+    const last = localStorage.getItem("365notes:last-user");
+    if (last && last !== me.user.id) {
+      clearAllLocal(last);
+      await forgetAll();
+    }
+    if (between || (last && last !== me.user.id)) await remember("GET", "/api/me", me);
+    localStorage.setItem("365notes:last-user", me.user.id);
+    await between?.();
+    setUserId(me.user.id);
+    // 中身が同じなら入れかえない（本棚などが読み直されないように）
+    setProfile((p) => (JSON.stringify(p) === JSON.stringify(me.profile) ? p : me.profile));
+    setAccount({ guest: me.guest === true, recovery: me.recovery === true, named: me.named === true });
+    setAdmin(me.admin === true);
+    setCounts({ unread: me.unread ?? 0, waiting: me.waiting ?? 0 });
+    setStatus("authenticated");
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
-      const me = await api<{ user: { id: string }; profile: Profile | null; guest?: boolean; recovery?: boolean; named?: boolean; admin?: boolean; unread?: number; waiting?: number }>("GET", "/api/me");
-      // 別のユーザーでログインし直した場合、前のユーザーの退避原稿を消す
-      const last = localStorage.getItem("365notes:last-user");
-      if (last && last !== me.user.id) {
-        clearAllLocal(last);
-        await forgetAll();
-        await remember("GET", "/api/me", me);
-      }
-      localStorage.setItem("365notes:last-user", me.user.id);
-      setUserId(me.user.id);
-      // 中身が同じなら入れかえない（本棚などが読み直されないように）
-      setProfile((p) => (JSON.stringify(p) === JSON.stringify(me.profile) ? p : me.profile));
-      setAccount({ guest: me.guest === true, recovery: me.recovery === true, named: me.named === true });
-      setAdmin(me.admin === true);
-      setCounts({ unread: me.unread ?? 0, waiting: me.waiting ?? 0 });
-      setStatus("authenticated");
+      await enter(await api<Me>("GET", "/api/me"));
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         await forgetAll(); // ログインが切れた端末で、圏外なら読める、とならないように
@@ -70,7 +76,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         else setStatus((s) => (s === "loading" ? "anonymous" : s));
       }
     }
-  }, []);
+  }, [enter]);
 
   const signOut = useCallback(async () => {
     // 圏外では離れられない（サーバ側のログインが残ったままになるため）
@@ -116,7 +122,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId]);
 
-  return <Ctx.Provider value={{ status, userId, profile, ...account, admin, ...counts, refresh, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ status, userId, profile, ...account, admin, ...counts, refresh, enter, signOut }}>{children}</Ctx.Provider>;
 }
 
 export function useSession() {

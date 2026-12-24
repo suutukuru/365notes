@@ -21,7 +21,8 @@ const guestHandle = () => GUEST_HANDLE + randomText("0123456789abcdefghjkmnpqrst
 
 export const guestProfile = (db: D1Database, userId: string, timezone: string, now: string) =>
   db
-    .prepare(`INSERT INTO profiles (user_id, handle, display_name, bio, timezone, default_direction, created_at, updated_at) VALUES (?, ?, '名無し', '', ?, 'horizontal', ?, ?)`)
+    .prepare(`INSERT INTO profiles (user_id, handle, display_name, bio, timezone, default_direction, created_at, updated_at) VALUES (?, ?, '名無し', '', ?, 'horizontal', ?, ?)
+              RETURNING handle, display_name, bio, timezone, default_direction`)
     .bind(userId, guestHandle(), timezone, now, now);
 
 /** 何も書かないまま開けなくなったゲストを片づける（作品のある人は残す） */

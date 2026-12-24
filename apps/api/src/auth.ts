@@ -19,11 +19,15 @@ const guests = (env: Env) =>
         if (await getSessionFromCtx(ctx)) return ctx.json({ ok: true });
         const tz = (ctx.body as { timezone?: unknown } | undefined)?.timezone;
         const now = new Date();
-        await sweepEmptyGuests(env.DB, now.toISOString()).run();
         const user = await ctx.context.internalAdapter.createUser({ name: "ゲスト", email: placeholderEmail(), emailVerified: false, createdAt: now, updatedAt: now }, { method: "guest" });
-        await guestProfile(env.DB, user.id, typeof tz === "string" && isValidTimeZone(tz) ? tz : "Asia/Tokyo", now.toISOString()).run();
-        await setSessionCookie(ctx, { session: await ctx.context.internalAdapter.createSession(user.id), user });
-        return ctx.json({ ok: true });
+        // はじめての人を待たせないよう、いっしょにできることは同時に。片づけも、ここでついでに行う
+        const [session, [profile]] = await Promise.all([
+          ctx.context.internalAdapter.createSession(user.id),
+          env.DB.batch([guestProfile(env.DB, user.id, typeof tz === "string" && isValidTimeZone(tz) ? tz : "Asia/Tokyo", now.toISOString()), sweepEmptyGuests(env.DB, now.toISOString())]),
+        ]);
+        await setSessionCookie(ctx, { session, user });
+        // GET /api/me と同じ形。画面は、これだけで書く画面を開ける
+        return ctx.json({ ok: true, me: { user: { id: user.id }, guest: true, recovery: false, named: false, unread: 0, profile: profile!.results[0] } });
       }),
       /** 復旧コードで入る。コードは、作り直すまで使える */
       signInWithCode: createAuthEndpoint("/recovery/sign-in", { method: "POST" }, async (ctx) => {

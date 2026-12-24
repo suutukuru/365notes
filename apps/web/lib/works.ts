@@ -72,6 +72,7 @@ let opening = false;
 /** できたばかりの一冊を、一覧をはさまず、そのまま開く用意をする */
 export function openMade(w: OwnWork) {
   fresh = { at: Date.now(), works: [w] };
+  ahead = { at: Date.now(), id: w.id, day: 1, page: { part: null, prev: null, next: null } }; // まだ何も書いていない
   opening = true;
 }
 /** 詳細で読んだ作品を、書く画面へ渡す。まだ送っている途中の文があるなら渡さない（続きの場所が古いかもしれない） */

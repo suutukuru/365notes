@@ -111,6 +111,14 @@ export async function sendNewWorks(): Promise<number> {
   return listNewWorks().length;
 }
 
+/** 作品をはじめ、サーバの返事を待たずに返す（送るのは裏で。届かなければ、つながったときに送り直す） */
+export async function createWorkNow(userId: string, body: NewWorkBody): Promise<OwnWork> {
+  const n = await prepareWork(userId, body);
+  if (!n) return (await api<{ work: OwnWork }>("POST", "/api/me/works", body)).work;
+  void sendNewWork(n).catch(() => {});
+  return n.work;
+}
+
 /** 作品をはじめる。つながらなければ、この端末に用意した本をそのまま返す（つながったときに送る） */
 export async function createWork(userId: string, body: NewWorkBody): Promise<OwnWork> {
   const n = await prepareWork(userId, body);
@@ -166,6 +174,17 @@ async function call<T>(method: string, path: string, body?: unknown, init?: Requ
   return data as T;
 }
 
+/** GET /api/me */
+export interface Me {
+  user: { id: string };
+  profile: Profile | null;
+  guest?: boolean;
+  recovery?: boolean;
+  named?: boolean;
+  admin?: boolean;
+  unread?: number;
+  waiting?: number;
+}
 export interface Profile {
   handle: string;
   display_name: string;

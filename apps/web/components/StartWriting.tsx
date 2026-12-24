@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, type OwnWork } from "@/lib/api";
+import { api, createWorkNow, type OwnWork } from "@/lib/api";
+import { todayIn } from "@/lib/dates";
 import { openMade } from "@/lib/works";
 import { insideApp, isApple } from "@/lib/browser";
 import { introduceTabs, startGuest } from "@/lib/entry";
@@ -15,7 +16,7 @@ import { SpanChoice } from "./PeriodForm";
 
 /** 登録せずに、すぐ書きはじめる。アプリの中のブラウザなら、書く前に外のブラウザへ案内する */
 export function StartWriting({ primary = true }: { primary?: boolean }) {
-  const { refresh } = useSession();
+  const { refresh, enter } = useSession();
   const router = useRouter();
   const [app, setApp] = useState<ReturnType<typeof insideApp>>(null);
   const [busy, setBusy] = useState(false);
@@ -26,14 +27,23 @@ export function StartWriting({ primary = true }: { primary?: boolean }) {
     setBusy(true);
     setFailed(false);
     try {
-      await startGuest();
-      const { works } = await api<{ works: unknown[] }>("GET", "/api/me/works");
-      const made = works.length ? null : await api<{ work: OwnWork }>("POST", "/api/me/works", { period: span });
-      if (made) openMade(made.work);
+      const { me } = await startGuest();
+      let work: OwnWork | null = null;
+      if (me?.profile) {
+        const { timezone, default_direction } = me.profile;
+        // はじめての人：本は端末で用意してすぐ開き、サーバへは裏で送る
+        await enter(me, async () => {
+          work = await createWorkNow(me.user.id, { title: "", synopsis: "", writing_direction: default_direction, period: span, start: todayIn(timezone), dated: false, visibility: "public" });
+          openMade(work);
+        });
+      } else {
+        const { works } = await api<{ works: unknown[] }>("GET", "/api/me/works");
+        if (!works.length) openMade((work = (await api<{ work: OwnWork }>("POST", "/api/me/works", { period: span })).work));
+        await refresh();
+      }
       forgetKept("start:");
       introduceTabs();
-      await refresh();
-      router.replace(made ? `/w/${made.work.id}` : "/");
+      router.replace(work ? `/w/${(work as OwnWork).id}` : "/");
     } catch {
       setFailed(true);
       setBusy(false);
