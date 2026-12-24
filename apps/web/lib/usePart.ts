@@ -62,6 +62,8 @@ const queues = new Map<string, Promise<unknown>>();
 /** いま開いている頁（送り直しは、開いている頁には手を出さない） */
 const openPages = new Set<string>();
 
+/** いま送っている保存があれば、済むまで待つ約束を返す。なければ null */
+export const pendingSaves = () => (queues.size ? Promise.all(queues.values()) : null);
 /** その頁の保存が、すべて済むまで待つ */
 export const savesDone = (userId: string, workId: string, day: number) => queues.get(`${userId}:${workId}:${day}`) ?? Promise.resolve();
 

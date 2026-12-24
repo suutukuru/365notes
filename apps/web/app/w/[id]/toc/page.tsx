@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BulkRelease, type OwnTocPart } from "@/components/BulkRelease";
 import { Calendar } from "@/components/Calendar";
 import { FinishWork } from "@/components/FinishWork";
@@ -16,8 +16,8 @@ import { hasHeadings, Toc } from "@/components/Toc";
 import { api, type OwnWork, type WritingDay } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayNumber, todayIn } from "@/lib/dates";
-import { dirtyPages } from "@/lib/draftStore";
-import { passOn, resumeOf, workTitle } from "@/lib/works";
+import { pendingSaves } from "@/lib/usePart";
+import { fetchAhead, passOn, resumeOf, workTitle } from "@/lib/works";
 import { Loading } from "@/components/Loading";
 
 /** 本の詳細：続きへの入口、積み上がった字数、書いた日の暦、目次 */
@@ -41,11 +41,15 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
   const [days, setDays] = useState<WritingDay[]>([]);
   // 暦は今日の月から（一日が一頁の作品では、始まる前・終わったあとは、作品の範囲の端）
   const [month, setMonth] = useState(() => (!work.dated ? today : today < work.start_date ? work.start_date : today > end ? end : today).slice(0, 7));
+  const turn = useRef(0);
   const reload = useCallback(() => {
+    const mine = ++turn.current;
     api<{ work: OwnWork; parts: OwnTocPart[]; days?: WritingDay[] }>("GET", `/api/me/works/${initial.id}`)
       .then((r) => {
+        if (mine !== turn.current) return;
         setWork(r.work);
         passOn(userId, r.work);
+        if (!r.work.finished_at && !r.work.dated) void fetchAhead(r.work.id, resumeOf(r.work)).catch(() => {});
         setParts(r.parts);
         setDays(r.days ?? []);
       })
@@ -53,18 +57,18 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
   }, [initial.id, userId]);
   useEffect(() => {
     reload();
-    // 書いてすぐ戻ってきたときは、まだ送っている途中の文がある。済んだころに読み直す
-    if (!dirtyPages(userId).length) return;
-    const t = setTimeout(reload, 1500);
-    return () => clearTimeout(t);
-  }, [reload, userId]);
+    // 書いてすぐ戻ってきたときは、まだ送っている途中の文がある。済みしだい読み直す
+    let here = true;
+    void pendingSaves()?.then(() => here && reload());
+    return () => void (here = false);
+  }, [reload]);
   // 一日が一頁の作品は、その日の頁の字数。そうでなければ、その日に書いた字数
   const dateOf = useCallback((p: OwnTocPart) => addDays(work.start_date, p.day - 1), [work.start_date]);
   const amounts = useMemo(() => new Map<string, number>(work.dated ? (parts ?? []).map((p) => [dateOf(p), p.char_count]) : days.map((d) => [d.date, d.chars])), [work.dated, parts, days, dateOf]);
   const released = useMemo(() => (work.dated ? new Set((parts ?? []).filter((p) => p.state !== "written").map(dateOf)) : undefined), [work.dated, parts, dateOf]);
   const day = dayNumber(work.start_date, today);
   const open = work.dated ? Math.min(day, work.days) : resumeOf(work);
-  const wrote = !!parts?.some((p) => p.day === open);
+  const wrote = parts ? parts.some((p) => p.day === open) : work.last === open;
   // 1年の作品は文庫本一冊、短い作品は日数に合わせた長さを目安にする
   const long = work.days > 31;
   const goal = long ? CONFIG.bookChars : work.days * CONFIG.dailyChars;

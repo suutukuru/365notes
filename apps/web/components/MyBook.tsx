@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNeedsRegistration } from "@/lib/register";
 import { flushSync } from "react-dom";
-import { api, rulesOf, type Heading, type OwnPart, type OwnWork, type Profile } from "@/lib/api";
+import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
 import { offlineEnabled } from "@/lib/offline";
 import { loadLocal } from "@/lib/draftStore";
 import { savesDone, STATUS_LABEL, usePart, type Seed } from "@/lib/usePart";
 import { directionOf, useView } from "@/lib/view";
-import { resumeOf, workTitle, type Spot } from "@/lib/works";
+import { resumeOf, takeAhead, workTitle, type Page, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages, type Peek } from "./BookPages";
 import { Cover } from "./Cover";
@@ -53,7 +53,6 @@ const dateLine = (d: string) => `${monthDay(d)}（${weekday(d)}）`;
 
 type Enter = "first" | "last" | number;
 type N = { prev: number | null; next: number | null };
-type Page = N & { part: OwnPart | null };
 
 export function MyBook({
   userId,
@@ -140,7 +139,8 @@ export function MyBook({
   );
 
   // ------------------------------------------------------------ めくった先を、先に用意しておく
-  const pagesReady = useRef(new Map<number, Page>());
+  const [ahead] = useState(() => new Map<number, Page>(takeAhead(work.id)));
+  const pagesReady = useRef(ahead);
   const fetching = useRef(new Map<number, Promise<void>>());
   const opened = useRef(day);
   const [, setReady] = useState(0);

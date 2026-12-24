@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, keepWorks, type OwnWork } from "./api";
 import { CONFIG } from "./config";
 import { dirtyPages } from "./draftStore";
+import type { OwnPart } from "./api";
 import { isKept } from "./offline";
+import { pendingSaves } from "./usePart";
 
 export const workTitle = (w: { title: string }) => w.title || "無題";
 
@@ -72,6 +74,20 @@ export function openMade(w: OwnWork) {
 }
 /** 詳細で読んだ作品を、書く画面へ渡す。まだ送っている途中の文があるなら渡さない（続きの場所が古いかもしれない） */
 export const passOn = (userId: string, w: OwnWork) => void (fresh = dirtyPages(userId).length ? null : { at: Date.now(), works: [w] });
+/** 続きの頁の中身。詳細を見ているあいだに取っておき、「続きを書く」ですぐ開く。一度だけ使う */
+export type Page = { part: OwnPart | null; prev: number | null; next: number | null };
+let ahead: { at: number; id: string; day: number; page: Page } | null = null;
+export async function fetchAhead(id: string, day: number) {
+  ahead = null;
+  await pendingSaves();
+  const page = await api<Page>("GET", `/api/me/works/${id}/parts/${day}`);
+  ahead = { at: Date.now(), id, day, page };
+}
+export function takeAhead(id: string): [number, Page][] {
+  const a = ahead;
+  ahead = null;
+  return a && a.id === id && Date.now() - a.at < 60_000 ? [[a.day, a.page]] : [];
+}
 export const isOpeningMade = () => opening;
 export function takeFresh(id: string): OwnWork | null {
   opening = false;
@@ -86,25 +102,29 @@ export function useMyWorks(userId: string) {
   const [failed, setFailed] = useState(false);
   /** 控えから出している（つながっていない） */
   const [offline, setOffline] = useState(false);
+  const turn = useRef(0);
   const reload = useCallback(() => {
+    const mine = ++turn.current;
     setFailed(false);
     // 書いてすぐ戻ってきたときは、まだ送っている途中の文がある。いまの一覧は古いかもしれないので、開くのには使わず、読み直す
-    const sending = dirtyPages(userId).length > 0;
+    const sending = !!pendingSaves() || dirtyPages(userId).length > 0;
     api<{ works: OwnWork[] }>("GET", "/api/me/works")
       .then((r) => {
+        if (mine !== turn.current) return;
         setWorks(r.works);
         setOffline(isKept(r));
         // 画面が落ち着いてから、どの本も圏外で開けるように控える
         if (!isKept(r)) setTimeout(() => void keepWorks(r.works), 1500);
         fresh = sending ? null : { at: Date.now(), works: r.works };
       })
-      .catch(() => setFailed(true));
-    return sending;
+      .catch(() => mine === turn.current && setFailed(true));
   }, [userId]);
   useEffect(() => {
-    if (!reload()) return;
-    const t = setTimeout(reload, 1500);
-    return () => clearTimeout(t);
+    reload();
+    // 送っている途中の文があれば、済みしだい読み直す
+    let here = true;
+    void pendingSaves()?.then(() => here && reload());
+    return () => void (here = false);
   }, [reload]);
   // つながったら、自分で読み直す
   useEffect(() => {
