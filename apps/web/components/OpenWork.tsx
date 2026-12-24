@@ -12,7 +12,7 @@ export function OpenWork({ id, spot }: { id: string; spot?: Spot }) {
   return <Gate>{({ userId, profile }) => <Load id={id} quick={!spot}>{(work) => <MyBook userId={userId} profile={profile} work={work} start={spot} />}</Load>}</Gate>;
 }
 
-export function Load({ id, quick = false, children }: { id: string; /** 一覧で読んだばかりのものがあれば、それで開く */ quick?: boolean; children: (w: OwnWork) => React.ReactNode }) {
+export function Load({ id, quick = false, children }: { id: string; /** 前の画面で読んだばかりのものがあれば、それで開く */ quick?: boolean; children: (w: OwnWork) => React.ReactNode }) {
   const [work, setWork] = useState<OwnWork | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

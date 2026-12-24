@@ -218,7 +218,6 @@
 [data-shelf="spine"] .works > li:nth-child(4n + 3) .cover { height: 96%; }
 [data-shelf="spine"] .works .cover__label { top: 7%; left: 50%; max-width: none; max-height: 84%; font-size: 13px; transform: translateX(-50%); }
 [data-shelf="spine"] .work__body { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-[data-shelf="spine"] .works__own > .btn { display: none; }
 
 /* -------------------------------------------------------- 下のタブ */
 .tabbar__pen { display: none; }

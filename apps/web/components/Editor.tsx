@@ -47,7 +47,7 @@ export const Editor = forwardRef<
     /** いちばん新しい文と、それが外から入れかえられた回数 */
     currentText: () => string;
     epoch: number;
-    /** 左上から出ていく先（一覧か詳細） */
+    /** 左上から出ていく先（この本の詳細） */
     back: string;
     /** keep：書き直す前の文を、必ず「前の文」に残す */
     onChange: (text: string, keep?: boolean) => void;
@@ -445,7 +445,7 @@ export const Editor = forwardRef<
     <div ref={rootRef} className={`ed ${findOpen ? "is-finding" : ""}`}>
       <header className="book__bar has-mode ed__head">
         <Link href={back} className="book__side">
-          ‹ {backName(back)}
+          ‹ 詳細
         </Link>
         <span className={`ed__info ${note ? "is-note" : ""}`} aria-live="polite">
           {note || (
@@ -619,9 +619,6 @@ const Spark = memo(function Spark() {
     </>
   );
 });
-
-/** 左上に出す、出ていく先の名前 */
-export const backName = (back: string) => (back.endsWith("/toc") ? "詳細" : "一覧");
 
 /** 一致した文字に色を付ける紙。入力欄の裏に敷く（文字そのものは透明） */
 const Marks = memo(

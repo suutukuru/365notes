@@ -62,7 +62,7 @@ export const setBookmark = (workId: string, spot: Spot | null) => {
 /** 日付と結びつけない作品で、次に開く回：最後の回をまだ公開していなければその続き、公開していれば新しい回 */
 export const resumeOf = (w: OwnWork) => (w.finished_at ? Math.max(1, w.last) : Math.min(CONFIG.maxParts, w.last && w.released_last >= w.last ? w.last + 1 : Math.max(1, w.last)));
 
-/** 一覧で読んだばかりの作品。さわった本を、読み直しを待たずに開くために、一度だけ使う */
+/** 一覧や詳細で読んだばかりの作品。次の画面を、読み直しを待たずに開くために、一度だけ使う */
 let fresh: { at: number; works: OwnWork[] } | null = null;
 let opening = false;
 /** できたばかりの一冊を、一覧をはさまず、そのまま開く用意をする */
@@ -70,6 +70,8 @@ export function openMade(w: OwnWork) {
   fresh = { at: Date.now(), works: [w] };
   opening = true;
 }
+/** 詳細で読んだ作品を、書く画面へ渡す。まだ送っている途中の文があるなら渡さない（続きの場所が古いかもしれない） */
+export const passOn = (userId: string, w: OwnWork) => void (fresh = dirtyPages(userId).length ? null : { at: Date.now(), works: [w] });
 export const isOpeningMade = () => opening;
 export function takeFresh(id: string): OwnWork | null {
   opening = false;

@@ -16,7 +16,8 @@ import { hasHeadings, Toc } from "@/components/Toc";
 import { api, type OwnWork, type WritingDay } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayNumber, todayIn } from "@/lib/dates";
-import { resumeOf, workTitle } from "@/lib/works";
+import { dirtyPages } from "@/lib/draftStore";
+import { passOn, resumeOf, workTitle } from "@/lib/works";
 import { Loading } from "@/components/Loading";
 
 /** 本の詳細：続きへの入口、積み上がった字数、書いた日の暦、目次 */
@@ -24,7 +25,7 @@ export default function TocPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <Shell>
-      <Gate>{({ userId, profile }) => <Load id={id}>{(work) => <WorkToc userId={userId} work={work} timezone={profile.timezone} />}</Load>}</Gate>
+      <Gate>{({ userId, profile }) => <Load id={id} quick>{(work) => <WorkToc userId={userId} work={work} timezone={profile.timezone} />}</Load>}</Gate>
     </Shell>
   );
 }
@@ -44,12 +45,19 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
     api<{ work: OwnWork; parts: OwnTocPart[]; days?: WritingDay[] }>("GET", `/api/me/works/${initial.id}`)
       .then((r) => {
         setWork(r.work);
+        passOn(userId, r.work);
         setParts(r.parts);
         setDays(r.days ?? []);
       })
       .catch(() => setParts((p) => p ?? []));
-  }, [initial.id]);
-  useEffect(reload, [reload]);
+  }, [initial.id, userId]);
+  useEffect(() => {
+    reload();
+    // 書いてすぐ戻ってきたときは、まだ送っている途中の文がある。済んだころに読み直す
+    if (!dirtyPages(userId).length) return;
+    const t = setTimeout(reload, 1500);
+    return () => clearTimeout(t);
+  }, [reload, userId]);
   // 一日が一頁の作品は、その日の頁の字数。そうでなければ、その日に書いた字数
   const dateOf = useCallback((p: OwnTocPart) => addDays(work.start_date, p.day - 1), [work.start_date]);
   const amounts = useMemo(() => new Map<string, number>(work.dated ? (parts ?? []).map((p) => [dateOf(p), p.char_count]) : days.map((d) => [d.date, d.chars])), [work.dated, parts, days, dateOf]);
@@ -83,7 +91,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
       </section>
       {!!work.suspended && <SuspendedNote />}
       {!work.finished_at && (!work.dated || day >= 1) && (
-        <Link href={`/w/${work.id}/${open}`} className="btn btn--primary btn--block" style={{ marginBottom: "1.2rem" }}>
+        <Link href={`/w/${work.id}`} className="btn btn--primary btn--block" style={{ marginBottom: "1.2rem" }}>
           {!work.dated ? `${wrote ? "続きを書く" : open === 1 ? "書きはじめる" : "次を書く"}` : day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
         </Link>
       )}

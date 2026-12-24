@@ -9,7 +9,7 @@ import { Cover } from "./Cover";
 import { GuestNote, KeepSuggestion } from "./GuestNote";
 import { Loading } from "./Loading";
 
-/** 自分の本の一覧。本をさわると、そのまま今日の分（続き）を書く画面へ。目次や公開・設定は「詳細」から */
+/** 自分の本の一覧。本をさわると「詳細」へ。書くのは、いつも「詳細」から */
 export function MyWorks({ userId, profile }: { userId: string; profile: Profile }) {
   const { works, failed, offline, reload } = useMyWorks(userId);
   return (
@@ -33,8 +33,8 @@ export function MyWorks({ userId, profile }: { userId: string; profile: Profile 
         <>
           <ul className="works">
             {works.map((w) => (
-              <li key={w.id} className="works__own">
-                <Link href={writable(w, profile.timezone) ? `/w/${w.id}` : `/w/${w.id}/toc`} className="work">
+              <li key={w.id}>
+                <Link href={`/w/${w.id}/toc`} className="work">
                   <Cover id={w.id} title={w.title} />
                   <span className="work__body">
                     <span className="work__title">{workTitle(w)}{w.finished_at && <span className="badge">完結</span>}</span>
@@ -46,11 +46,7 @@ export function MyWorks({ userId, profile }: { userId: string; profile: Profile 
                       {w.chars.toLocaleString()}字・{w.suspended ? "公開は停止中" : w.visibility === "private" ? "非公開" : w.released ? (w.dated ? `${w.released}日ぶん公開中` : w.released < w.written ? "一部を公開中" : "公開中") : "まだ公開していない"}
                       {w.cheers > 0 && `・${w.cheers}人が楽しみに`}
                     </span>
-                    {writable(w, profile.timezone) && <span className="work__go">{w.dated ? "今日の分を書く" : w.written ? "続きを書く" : "書きはじめる"} ›</span>}
                   </span>
-                </Link>
-                <Link href={`/w/${w.id}/toc`} className="btn btn--ghost btn--small" aria-label={`${workTitle(w)}の詳細`}>
-                  詳細
                 </Link>
               </li>
             ))}
@@ -64,13 +60,6 @@ export function MyWorks({ userId, profile }: { userId: string; profile: Profile 
       )}
     </main>
   );
-}
-
-function writable(w: OwnWork, tz: string) {
-  if (w.finished_at) return false;
-  if (!w.dated) return true;
-  const day = dayNumber(w.start_date, todayIn(tz));
-  return day >= 1 && day <= w.days;
 }
 
 function progress(w: OwnWork, tz: string) {

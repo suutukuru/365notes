@@ -1072,21 +1072,6 @@ a.cal__cell:active {
   font-size: 13px;
   line-height: 1.7;
 }
-.work__go {
-  padding-top: 0.15rem;
-  font-size: 13.5px;
-  color: var(--shu-ink);
-}
-.works__own {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-.works__own .work {
-  flex: 1;
-  min-width: 0;
-}
-
 /* 文庫本一冊に向けて積み上がる帯 */
 .pile {
   display: block;

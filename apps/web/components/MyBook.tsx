@@ -15,7 +15,7 @@ import { resumeOf, workTitle, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages, type Peek } from "./BookPages";
 import { Cover } from "./Cover";
-import { backName, Editor, type EditorHandle } from "./Editor";
+import { Editor, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { ModeSwitch } from "./ModeSwitch";
 import { pageHeading } from "./PageHeading";
@@ -94,8 +94,8 @@ export function MyBook({
     setLast((l) => Math.max(l, d));
   }, []);
   const [isOpening, setIsOpening] = useState(false);
-  /** 来たところへ：その本の詳細から日を選んで来たなら詳細へ、そうでなければ自分の本の一覧へ */
-  const back = start ? `/w/${work.id}/toc` : "/works";
+  /** 出ていく先は、いつもこの本の詳細（どこから来ても、同じ道で戻れるように） */
+  const back = `/w/${work.id}/toc`;
 
   // 圏外でも前の日を開けるように、目次と作品まるごとの控えを端末に取っておく（書く手をじゃましないよう、ひと呼吸おいて）
   useEffect(() => {
@@ -230,7 +230,7 @@ export function MyBook({
       {!editing && (
         <header className="book__bar has-mode">
           <Link href={back} className="book__side">
-            ‹ {backName(back)}
+            ‹ 詳細
           </Link>
           <span />
           <span className="book__end">
