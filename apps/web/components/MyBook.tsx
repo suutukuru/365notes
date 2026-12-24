@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNeedsRegistration } from "@/lib/register";
 import { flushSync } from "react-dom";
-import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
+import { api, rulesOf, type Heading, type OwnPart, type OwnWork, type Profile } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
 import { offlineEnabled } from "@/lib/offline";
-import { STATUS_LABEL, usePart } from "@/lib/usePart";
+import { loadLocal } from "@/lib/draftStore";
+import { savesDone, STATUS_LABEL, usePart, type Seed } from "@/lib/usePart";
 import { directionOf, useView } from "@/lib/view";
 import { resumeOf, workTitle, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
-import { BookPages } from "./BookPages";
+import { BookPages, type Peek } from "./BookPages";
 import { Cover } from "./Cover";
 import { backName, Editor, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
@@ -20,6 +21,7 @@ import { ModeSwitch } from "./ModeSwitch";
 import { pageHeading } from "./PageHeading";
 import { ShareLink } from "./ShareLink";
 import { SuspendedNote } from "./SuspendedNote";
+import { canHideBars, ShowBars } from "./ShowBars";
 import { Choice, SettingsSheet, ViewButton, ViewPanel } from "./ViewPanel";
 import { headings } from "./WorkLayout";
 
@@ -51,6 +53,7 @@ const dateLine = (d: string) => `${monthDay(d)}（${weekday(d)}）`;
 
 type Enter = "first" | "last" | number;
 type N = { prev: number | null; next: number | null };
+type Page = N & { part: OwnPart | null };
 
 export function MyBook({
   userId,
@@ -84,7 +87,12 @@ export function MyBook({
     },
     [],
   );
-  const onWritten = useCallback((d: number) => setLast((l) => Math.max(l, d)), []);
+  /** 開いてから文のあった頁。用意しておいた「前後の頁」は、そのあとに書いた頁を知らないので、これで補う */
+  const written = useRef(new Set<number>());
+  const onWritten = useCallback((d: number) => {
+    written.current.add(d);
+    setLast((l) => Math.max(l, d));
+  }, []);
   const [isOpening, setIsOpening] = useState(false);
   /** 来たところへ：その本の詳細から日を選んで来たなら詳細へ、そうでなければ自分の本の一覧へ */
   const back = start ? `/w/${work.id}/toc` : "/works";
@@ -120,21 +128,66 @@ export function MyBook({
         return t >= 1 && t <= limit ? t : null;
       }
       // 書いたところだけ：今日の頁（新しい回）はいつも開ける
-      if (delta > 0) return n.next && n.next <= limit ? n.next : day < limit ? limit : null;
-      return n.prev;
+      const near = [...written.current].filter((d) => (delta > 0 ? d > day && d <= limit : d < day));
+      if (delta > 0) {
+        if (n.next && n.next <= limit) near.push(n.next);
+        return near.length ? Math.min(...near) : day < limit ? limit : null;
+      }
+      if (n.prev) near.push(n.prev);
+      return near.length ? Math.max(...near) : null;
     },
     [showBlank, day, limit],
   );
 
+  // ------------------------------------------------------------ めくった先を、先に用意しておく
+  const pagesReady = useRef(new Map<number, Page>());
+  const fetching = useRef(new Map<number, Promise<void>>());
+  const opened = useRef(day);
+  const [, setReady] = useState(0);
+  /** null は、手放した頁：最後に書いた分を送っている途中なので、済んでから読み直す */
+  const keep = useCallback((d: number, p: Page | null) => void (p ? pagesReady.current.set(d, p) : pagesReady.current.delete(d)), []);
+  const knownOf = useCallback((d: number): Page | null => pagesReady.current.get(d) ?? (d > last && d !== opened.current ? { part: null, prev: last || null, next: null } : null), [last]);
+  /** その頁の、いま分かっている中身。分からなければ null */
+  const seedOf = useCallback(
+    (d: number): Seed | null => {
+      const p = knownOf(d);
+      const local = loadLocal(userId, `${work.id}:${d}`);
+      if (local?.dirty) return { part: p?.part ?? null, prev: p?.prev ?? null, next: p?.next ?? null, text: local.content, baseRevision: local.baseRevision, sent: local.sent ?? [], dirty: true };
+      return p && { ...p, text: p.part?.content ?? "", baseRevision: p.part?.revision ?? 0, sent: [], dirty: false };
+    },
+    [userId, work.id, knownOf],
+  );
+  const prepare = useCallback(
+    (d: number) => {
+      if (knownOf(d)) return Promise.resolve();
+      let p = fetching.current.get(d);
+      if (!p) {
+        p = savesDone(userId, work.id, d)
+          .then(() => api<Page>("GET", `/api/me/works/${work.id}/parts/${d}`))
+          .then((r) => {
+            if (!pagesReady.current.has(d)) keep(d, r);
+            setReady((n) => n + 1);
+          })
+          .catch(() => {})
+          .finally(() => fetching.current.delete(d));
+        fetching.current.set(d, p);
+      }
+      return p;
+    },
+    [knownOf, keep, userId, work.id],
+  );
+
   const leave = useCallback(
-    (delta: 1 | -1, n: N) => {
+    async (delta: 1 | -1, n: N) => {
       const t = target(delta, n);
       if (!t) return false;
+      // まだ用意できていなければ、少しだけ待つ
+      if (!seedOf(t)) await Promise.race([prepare(t), new Promise((r) => setTimeout(r, 4000))]);
       setEnter(delta > 0 ? "first" : "last");
       go(t);
       return true;
     },
-    [target, go],
+    [target, go, seedOf, prepare],
   );
 
   /** 作品の決まり・公開の設定を変える */
@@ -173,6 +226,7 @@ export function MyBook({
 
   return (
     <div className={`book ${editing ? "is-editing" : quiet ? "is-quiet" : ""}`} data-paper={paper}>
+      {!editing && quiet && <ShowBars onClick={() => setQuiet(false)} />}
       {!editing && (
         <header className="book__bar has-mode">
           <Link href={back} className="book__side">
@@ -192,7 +246,7 @@ export function MyBook({
         author={profile.display_name}
         work={work}
         day={day}
-        isToday={dated ? day === rawToday : day >= today}
+        isNow={(d) => (dated ? d === rawToday : d >= today)}
         enter={enter}
         editing={editing}
         setEditing={setEditing}
@@ -220,7 +274,11 @@ export function MyBook({
         back={back}
         writeRef={writeRef}
         playOpening={() => shouldPlayOpening(work.id) && setIsOpening(true)}
-        toggleQuiet={() => setQuiet((q) => !q)}
+        setQuiet={setQuiet}
+        seedOf={seedOf}
+        prepare={prepare}
+        keep={keep}
+        target={target}
         onEdge={leave}
         canGo={(d, n) => target(d, n) !== null}
         change={change}
@@ -241,11 +299,15 @@ function DayLeaf({
   author,
   work,
   day,
-  isToday,
+  isNow,
   enter,
   editing,
   setEditing,
-  toggleQuiet,
+  setQuiet,
+  seedOf,
+  prepare,
+  keep,
+  target,
   playOpening,
   toToday,
   toNext,
@@ -263,11 +325,16 @@ function DayLeaf({
   author: string;
   work: OwnWork;
   day: number;
-  isToday: boolean;
+  /** 今日の頁（日付と結びつけない作品では、いま書いているところ）か */
+  isNow: (day: number) => boolean;
   enter: Enter;
   editing: boolean;
   setEditing: (v: boolean) => void;
-  toggleQuiet: () => void;
+  setQuiet: React.Dispatch<React.SetStateAction<boolean>>;
+  seedOf: (day: number) => Seed | null;
+  prepare: (day: number) => Promise<void>;
+  keep: (day: number, p: Page | null) => void;
+  target: (delta: 1 | -1, n: N) => number | null;
   playOpening: () => void;
   toToday: { label: string; run: () => void } | null;
   toNext: (() => void) | null;
@@ -275,13 +342,15 @@ function DayLeaf({
   back: string;
   /** 上の帯の「書く」から呼ぶ */
   writeRef: React.MutableRefObject<(() => void) | null>;
-  onEdge: (delta: 1 | -1, n: N) => boolean;
+  onEdge: (delta: 1 | -1, n: N) => Promise<boolean>;
   canGo: (delta: 1 | -1, n: N) => boolean;
   change: (body: Record<string, unknown>) => Promise<void>;
   settings: boolean;
   closeSettings: () => void;
 }) {
-  const leaf = usePart({ userId, workId: work.id, day });
+  const isToday = isNow(day);
+  const [seed] = useState(() => seedOf(day));
+  const leaf = usePart({ userId, workId: work.id, day, seed });
   const direction = directionOf(useView(), work.writing_direction);
   const vertical = direction === "vertical";
   const padRef = useRef<EditorHandle>(null);
@@ -327,11 +396,41 @@ function DayLeaf({
   useEffect(() => {
     if (!empty) onWritten(day);
   }, [empty, day, onWritten]);
-  const date = work.dated ? addDays(work.start_date, day - 1) : null;
+  // 隠した帯は、書く画面から戻ったときと白い頁では出しておく（白い頁は、さわると書く画面になるので、戻せなくなる）
+  useEffect(() => {
+    if (editing || empty) setQuiet(false);
+  }, [editing, empty, setQuiet]);
+
+  // めくった先を用意しておく。この頁の中身も、戻ってきたときのために渡しておく
+  const { loaded, part, neighbors } = leaf;
+  useEffect(() => {
+    if (!loaded) return;
+    keep(day, { part, ...neighbors });
+    if (editing) return;
+    for (const d of [1, -1] as const) {
+      const t = target(d, neighbors);
+      if (t) void prepare(t);
+    }
+  }, [loaded, part, neighbors, day, editing, keep, target, prepare]);
+  useEffect(() => () => {
+    if (loadLocal(userId, `${work.id}:${day}`)?.dirty) keep(day, null);
+  }, [userId, work.id, day, keep]);
+  const invitation = (d: number) => (
+    <button type="button" className="leaf__blank" onClick={() => startEditing(0)}>
+      {d === 1 ? "書き出しを、ここに。" : isNow(d) ? (work.dated ? "今日の続きを、ここに。" : "続きを、ここに。") : work.dated ? "この日の分を、ここに。" : "ここに、書けます。"}
+      <small>さわって書く</small>
+    </button>
+  );
+  const headOf = (d: number, h: Heading | null | undefined) => pageHeading({ heading: h ?? work.heading, day: d, date: work.dated ? addDays(work.start_date, d - 1) : null, direction, dated: work.dated });
+  const peek = (delta: 1 | -1): Peek | null => {
+    const t = target(delta, neighbors);
+    const s = t && seedOf(t);
+    return s ? { text: s.text, heading: headOf(t, s.part?.heading), folio: String(t), blank: invitation(t) } : null;
+  };
   /** この頁の呼び方。日付と結びつかない作品には、番号を見せない */
   const label = work.dated ? dayLabel(day, work) : "この文";
   const said = work.dated ? "この日" : "この文";
-  const heading = pageHeading({ heading: leaf.part?.heading ?? work.heading, day, date, direction, dated: work.dated });
+  const heading = headOf(day, leaf.part?.heading);
 
   // ------------------------------------------------------------ 出す・ひっこめる
   const released = !!leaf.part?.released;
@@ -495,7 +594,7 @@ function DayLeaf({
           onChange={leaf.onInput}
           listVersions={leaf.listVersions}
           readVersion={leaf.readVersion}
-          dateLine={dateLine(date ?? todayIn(timezone))}
+          dateLine={dateLine(work.dated ? addDays(work.start_date, day - 1) : todayIn(timezone))}
           placeholder={day === 1 ? "ここに書く" : "ここに続きを書く"}
           label={work.dated ? `${label}の文章` : "本文"}
           readOnly={leaf.conflict !== null}
@@ -551,17 +650,13 @@ function DayLeaf({
               leaf.flush();
               return onEdge(d, leaf.neighbors);
             }}
-            onTap={empty ? () => startEditing(0) : toggleQuiet}
+            blank={invitation(day)}
+            peek={peek}
+            onTap={empty ? () => startEditing(0) : () => setQuiet((q) => !q && canHideBars())}
             endRef={endRef}
             onPage={onPage}
             turnRef={turnRef}
           />
-        )}
-        {leaf.loaded && empty && (
-          <button type="button" className="leaf__blank" onClick={() => startEditing(0)}>
-            {day === 1 ? "書き出しを、ここに。" : isToday ? (work.dated ? "今日の続きを、ここに。" : "続きを、ここに。") : work.dated ? "この日の分を、ここに。" : "ここに、書けます。"}
-            <small>さわって書く</small>
-          </button>
         )}
       </main>
 
@@ -575,7 +670,7 @@ function DayLeaf({
             </button>
           ) : (
             <span className="leaf__count">
-              {work.dated && `${day} ／ ${work.days}日`}
+              {work.dated ? `${day} ／ ${work.days}日` : ""}
             </span>
           )}
           {toToday && (

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheerButton } from "@/components/CheerButton";
-import { BookPages } from "@/components/BookPages";
+import { BookPages, type Peek } from "@/components/BookPages";
+import { canHideBars, ShowBars } from "@/components/ShowBars";
 import { pageHeading } from "@/components/PageHeading";
 import { SettingsSheet, ViewButton, ViewPanel } from "@/components/ViewPanel";
 import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
@@ -29,6 +30,9 @@ export default function ReadDayPage() {
   const [settings, setSettings] = useState(false);
   const view = useView();
   const cache = useRef(new Map<number, Promise<Part>>());
+  /** 届いている日。めくっている間から中身を見せる */
+  const ready = useRef(new Map<number, Part>());
+  const [, setReady] = useState(0);
   const wanted = useRef(0);
   const shown = useRef(0);
   /** いま URL に書いてある場所と、めくったか */
@@ -42,7 +46,10 @@ export default function ReadDayPage() {
       if (!p) {
         p = api<Part>("GET", `/api/works/${id}/parts/${day}`);
         c.set(day, p);
-        p.catch(() => c.delete(day)); // 失敗は覚えない
+        p.then((d) => {
+          ready.current.set(day, d);
+          setReady((n) => n + 1);
+        }).catch(() => c.delete(day)); // 失敗は覚えない
       }
       return p;
     },
@@ -58,7 +65,8 @@ export default function ReadDayPage() {
         if (wanted.current !== day) return true;
         shown.current = day;
         setCur({ data, enter });
-        if (data.next) void fetchDay(data.next).catch(() => {}); // 次の日を先に取っておく
+        // 前後の日を先に取っておく
+        for (const d of [data.next, data.prev]) if (d) void fetchDay(d).catch(() => {});
         return true;
       } catch (e) {
         if (wanted.current !== day) return true;
@@ -67,6 +75,8 @@ export default function ReadDayPage() {
         const from = shown.current;
         if (status === 404 && from && from !== day) {
           cache.current.delete(from);
+          cache.current.delete(day);
+          ready.current.delete(day);
           const fresh = await fetchDay(from).catch(() => null);
           if (wanted.current !== day) return true;
           if (fresh) {
@@ -123,9 +133,15 @@ export default function ReadDayPage() {
   const { work } = info;
   const { part, prev, next } = cur.data;
   const direction = directionOf(view, work.writing_direction);
+  const headOf = (p: Part["part"]) => pageHeading({ heading: p.heading, day: p.day, date: p.date, direction, dated: work.dated });
+  const peek = (d: 1 | -1): Peek | null => {
+    const p = ready.current.get((d > 0 ? next : prev) ?? 0)?.part;
+    return p ? { text: p.content, heading: headOf(p), folio: String(p.day) } : null;
+  };
   const complete = (!!work.finished || (!!work.dated && work.last_day >= work.days)) && !next;
   return (
     <div className={`reader ${quiet ? "is-quiet" : ""}`} data-paper={view.paper}>
+      {quiet && <ShowBars onClick={() => setQuiet(false)} />}
       <header className="book__bar">
         <Link href={`/read/${id}`} className="book__side">
           ‹ 作品
@@ -141,14 +157,15 @@ export default function ReadDayPage() {
           text={part.content}
           direction={direction}
           rules={rulesOf(work)}
-          heading={pageHeading({ heading: part.heading, day: part.day, date: part.date, direction, dated: work.dated })}
+          heading={headOf(part)}
+          peek={peek}
           title={workTitle(work)}
           folio={String(part.day)}
           enter={cur.enter}
           canEdge={(d) => !!(d > 0 ? next : prev)}
           onEdge={(d) => open((d > 0 ? next : prev)!, d > 0 ? "first" : "last")}
           onPage={onPage}
-          onTap={() => setQuiet((q) => !q)}
+          onTap={() => setQuiet((q) => !q && canHideBars())}
           tail={
             next ? null : (
               <div className="tail">

@@ -62,6 +62,9 @@ const queues = new Map<string, Promise<unknown>>();
 /** いま開いている頁（送り直しは、開いている頁には手を出さない） */
 const openPages = new Set<string>();
 
+/** その頁の保存が、すべて済むまで待つ */
+export const savesDone = (userId: string, workId: string, day: number) => queues.get(`${userId}:${workId}:${day}`) ?? Promise.resolve();
+
 function enqueueOn<T>(qkey: string, op: () => Promise<T>): Promise<T | undefined> {
   const prev = queues.get(qkey) ?? Promise.resolve();
   const p = prev.then(op, op);
@@ -99,15 +102,19 @@ export async function sendLeftovers(userId: string): Promise<number> {
   return dirtyPages(userId).length + works;
 }
 
-export function usePart({ userId, workId, day }: { userId: string; workId: string; day: number }) {
+/** めくる前に用意しておいた、その頁の中身 */
+export type Seed = Neighbors & { text: string; part: OwnPart | null; baseRevision: number; sent: string[]; dirty: boolean };
+
+/** seed があれば、読み込みを待たずにそれで開く。書きはじめてもよい（送るのは、読み込んで突き合わせてから） */
+export function usePart({ userId, workId, day, seed }: { userId: string; workId: string; day: number; seed: Seed | null }) {
   const page = `${workId}:${day}`;
   const url = `/api/me/works/${workId}/parts/${day}`;
-  const [text, setText] = useState("");
-  const [part, setPart] = useState<OwnPart | null>(null);
-  const [status, setStatus] = useState<SaveStatus>("loading");
+  const [text, setText] = useState(seed?.text ?? "");
+  const [part, setPart] = useState<OwnPart | null>(seed?.part ?? null);
+  const [status, setStatus] = useState<SaveStatus>(!seed ? "loading" : seed.dirty ? "local" : seed.part ? "saved" : "clean");
   const [conflict, setConflict] = useState<PartConflict | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [neighbors, setNeighbors] = useState<Neighbors>({ prev: null, next: null });
+  const [neighbors, setNeighbors] = useState<Neighbors>({ prev: seed?.prev ?? null, next: seed?.next ?? null });
 
   /** 外から文を入れかえた回数。書く画面は、これが進んだときだけ入力欄を書き換える */
   const [epoch, setEpoch] = useState(0);
@@ -118,13 +125,14 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
 
   /** 非同期処理から常に最新を読むための値 */
   const s = useRef({
-    text: "",
-    baseRevision: 0,
-    dirty: false,
+    text: seed?.text ?? "",
+    baseRevision: seed?.baseRevision ?? 0,
+    dirty: seed?.dirty ?? false,
     blocked: true, // 突き合わせ前・競合中はサーバへ送らない
-    part: null as OwnPart | null,
+    part: (seed?.part ?? null) as OwnPart | null,
     loaded: false,
-    sent: [] as string[], // 送ったが、返事をまだ受け取っていない文
+    // 送ったが、返事をまだ受け取っていない文。用意しておいた文は、直前の頁から送っている途中かもしれないので入れておく
+    sent: (seed ? [...seed.sent, seed.text] : []) as string[],
     at: 0, // 最後に書いた時刻
     keep: false, // 次の保存で、いまサーバにある文を「前の文」に必ず残す
   });
@@ -268,7 +276,7 @@ export function usePart({ userId, workId, day }: { userId: string; workId: strin
    */
   const openKept = async () => {
     const v = s.current;
-    if (v.loaded || !v.blocked) return;
+    if (seed || v.loaded || !v.blocked) return;
     const local = loadLocal(userId, page);
     const kept = local?.dirty ? null : await recall<Loaded>(url);
     if (!alive.current || v.loaded || v.dirty || (!local?.dirty && !kept)) return;

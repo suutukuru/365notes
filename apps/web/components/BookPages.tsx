@@ -53,7 +53,17 @@ const Flow = memo(function Flow({ rows }: { rows: Row[] }) {
   );
 });
 
+const never = () => false;
+
 type Turn = { dir: 1 | -1; to: number | "edge" };
+
+/** 端からめくった先（次の日・前の日）の頁。めくっている間から中身を見せる */
+export interface Peek {
+  text: string;
+  heading: ReactNode | null;
+  folio: string;
+  blank?: ReactNode;
+}
 
 export interface BookPagesProps {
   text: string;
@@ -68,6 +78,12 @@ export interface BookPagesProps {
   folio: string;
   /** はじめに開く頁。数なら、その文字のある頁 */
   enter?: "first" | "last" | number;
+  /** 文がまだないときに、紙の上に出すもの */
+  blank?: ReactNode;
+  /** めくった先の頁。まだ分からなければ null（白い紙を見せる） */
+  peek?: (dir: 1 | -1) => Peek | null;
+  /** めくった先として、別の本の中に出しているとき：その版面。さわっても動かない */
+  fixed?: Geometry;
   /** 端からさらにめくれるか・めくったとき。false を返すと元の頁に戻す */
   canEdge: (dir: 1 | -1) => boolean;
   onEdge: (dir: 1 | -1) => boolean | Promise<boolean>;
@@ -81,7 +97,7 @@ export interface BookPagesProps {
   endRef?: React.MutableRefObject<(() => { end: number; turned: boolean }) | null>;
 }
 
-export function BookPages({ text, direction, rules, heading, tail = null, title, folio, enter = "first", canEdge, onEdge, onTap, onPage, turnRef, endRef }: BookPagesProps) {
+export function BookPages({ text, direction, rules, heading, tail = null, title, folio, blank, peek, fixed, enter = "first", canEdge, onEdge, onTap, onPage, turnRef, endRef }: BookPagesProps) {
   const view = useView();
   const vertical = direction === "vertical";
   const stageRef = useRef<HTMLDivElement>(null);
@@ -92,7 +108,7 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
   const [turn, setTurn] = useState<Turn | null>(null);
   const { indent, blankLines } = rules;
   const rows = useMemo(() => toRows(text, { indent, blankLines }), [text, indent, blankLines]);
-  const g = useMemo(() => geometry(stage.w, stage.h, view, direction), [stage, view, direction]);
+  const g = useMemo(() => fixed ?? geometry(stage.w, stage.h, view, direction), [fixed, stage, view, direction]);
   const hasHeading = heading !== null;
 
   useLayoutEffect(() => {
@@ -288,6 +304,7 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
 
   // キーボード：縦書きは ← が次、横書きは → が次
   useEffect(() => {
+    if (fixed) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[role=dialog]")) return;
       const d = e.key === "ArrowLeft" ? (vertical ? 1 : -1) : e.key === "ArrowRight" ? (vertical ? -1 : 1) : e.key === "PageDown" ? 1 : e.key === "PageUp" ? -1 : 0;
@@ -295,7 +312,36 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [vertical]);
+  }, [vertical, fixed]);
+
+  // ホイール：下へ回すと次、上へ回すと前。一度の動きで一頁（トラックパッドは、離したあとも流れ続けるので、おさまるまで次をめくらない）
+  useEffect(() => {
+    const area = stageRef.current?.closest<HTMLElement>(".book, .reader");
+    if (fixed || !area) return;
+    let sum = 0;
+    let last = { at: 0, by: 0 };
+    let flowing = false;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || (e.target as HTMLElement).closest("[role=dialog]")) return;
+      e.preventDefault();
+      const side = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      const by = (side ? (vertical ? -e.deltaX : e.deltaX) : e.deltaY) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      const rest = e.timeStamp - last.at > 160;
+      // 歯のあるホイールは、いつも同じ大きさで届く
+      const notch = Math.abs(by) >= 50 && (rest || by === last.by);
+      last = { at: e.timeStamp, by };
+      if (rest || notch) flowing = false;
+      if (rest || Math.sign(by) !== Math.sign(sum)) sum = 0;
+      if (busy.current || flowing) return;
+      sum += by;
+      if (Math.abs(sum) < 40) return;
+      goRef.current(sum > 0 ? 1 : -1);
+      sum = 0;
+      flowing = true;
+    };
+    area.addEventListener("wheel", onWheel, { passive: false });
+    return () => area.removeEventListener("wheel", onWheel);
+  }, [vertical, fixed]);
 
   // 指：動かした分だけめくれ、離したところで決まる。縦書きは左→右へ払うと次（紙の本と同じ）
   const drag = useRef<{ id: number; x: number; y: number; t: number; turn: Turn | null; moved: boolean } | null>(null);
@@ -397,28 +443,38 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     );
   };
 
-  const other = turn && (turn.to === "edge" ? "blank" : turn.to);
+  const other = turn && turn.to !== "edge" ? turn.to : null;
+  /** 端の頁を開いているあいだに、めくった先を組んでおく（めくりはじめに引っかからないように） */
+  const edges = fixed || !g || !pages ? [] : ([1, -1] as const).filter((d) => (d > 0 ? at === count - 1 : at === 0) && canEdge(d));
   return (
     <div
       ref={stageRef}
-      className={`stage ${vertical ? "is-v" : "is-h"} turn--${view.turn} ${turn ? (turn.dir > 0 ? "to-next" : "to-prev") : ""}`}
+      className={`stage ${fixed ? "is-inner" : ""} ${vertical ? "is-v" : "is-h"} turn--${fixed ? "none" : view.turn} ${turn ? (turn.dir > 0 ? "to-next" : "to-prev") : ""}`}
       style={typeVars(view, g)}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
-      onClick={onClick}
+      {...(fixed ? {} : { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick })}
     >
       {g && (
         <div className="stage__book" style={{ width: g.paperW, height: g.paperH }}>
           <div key={at} className={`layer ${turn ? "is-from" : ""}`}>
             {sheet(at)}
+            {!text.trim() && blank}
           </div>
           {other !== null && (
             <div key={other} className="layer is-to" aria-hidden>
               {sheet(other)}
             </div>
           )}
+          {edges.map((d) => {
+            const turning = turn?.to === "edge" && turn.dir === d;
+            const p = peek?.(d);
+            return (
+              (p || turning) && (
+                <div key={`edge${d}`} className={`layer ${turning ? "is-to" : "is-waiting"}`} aria-hidden inert>
+                  {p ? <BookPages {...p} fixed={g} direction={direction} rules={rules} title={title} enter={d > 0 ? "first" : "last"} canEdge={never} onEdge={never} /> : sheet("blank")}
+                </div>
+              )
+            );
+          })}
           {turn && view.turn === "curl" && <div className="curl" aria-hidden />}
         </div>
       )}

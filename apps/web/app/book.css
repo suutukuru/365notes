@@ -145,6 +145,20 @@
 }
 
 /* 紙を置くところ */
+/* 帯を隠しているあいだも、戻し方がいつも見えているように */
+.show-bars {
+  position: fixed;
+  z-index: 20;
+  top: calc(env(safe-area-inset-top) + 0.35rem);
+  right: 0.7rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 12.5px;
+  line-height: 1;
+  color: var(--ink-soft);
+}
 .book__stage {
   position: relative;
   min-width: 0;
@@ -192,6 +206,18 @@
   position: absolute;
   inset: 0;
   z-index: 1;
+}
+/* めくった先の頁：開くまで、下で待っている */
+.layer.is-waiting {
+  z-index: 0;
+  visibility: hidden;
+}
+.is-inner .stage__book {
+  box-shadow: none;
+}
+.is-inner .stage__book::before,
+.is-inner .stage__book::after {
+  display: none;
 }
 .sheet-paper {
   position: absolute;
