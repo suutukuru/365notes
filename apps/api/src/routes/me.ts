@@ -45,6 +45,10 @@ interface WorkRow {
   /** いちばん後ろの、書いた回と公開した回 */
   last: number;
   released_last: number;
+  /** いちばん前の、書いた回 */
+  first: number;
+  /** 表紙の「形-色」。空なら、おまかせ */
+  cover: string;
   cheers: number;
   /** 運営が公開を止めているか */
   suspended: number;
@@ -335,13 +339,17 @@ for (const path of ["/works/:id/release", "/works/:id/parts/:day/release"])
 
 const WORK_COLUMNS = `w.id, w.title, w.synopsis, w.start_date, w.days, w.writing_direction, w.visibility,
   w.heading, w.indent, w.blank_lines, w.suspended_at IS NOT NULL AS suspended,
-  w.dated, w.finished_at, w.written, w.chars, w.released, w.released_last,
+  w.dated, w.finished_at, w.written, w.chars, w.released, w.released_last, w.cover,
+  (SELECT COALESCE(MIN(p.day), 0) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS first,
   (SELECT COALESCE(MAX(p.day), 0) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS last,
   (SELECT COUNT(*) FROM cheers ch WHERE ch.work_id = w.id) AS cheers`;
 
 function ownWork(db: D1Database, userId: string, id: string) {
   return db.prepare(`SELECT ${WORK_COLUMNS} FROM works w WHERE w.id = ? AND w.user_id = ?`).bind(id, userId).first<WorkRow>();
 }
+
+/** 表紙の「形-色」（画面の lib/cover.ts と合わせる）。空なら、おまかせ */
+const isCover = (v: unknown): v is string => typeof v === "string" && /^((label|frame|band)-(ai|enji|uguisu|nibi|kuchiba|sumi|fuji|sakura))?$/.test(v);
 
 /** 題とあらすじの検査。だめなら理由を返す */
 function workTexts(body: Record<string, unknown>): { title?: string; synopsis?: string } | string {
@@ -459,6 +467,8 @@ meRoutes.patch("/works/:id", async (c) => {
   if (heading !== undefined && !isHeading(heading)) return badRequest(c, "invalid_heading");
   if (indent !== undefined && typeof indent !== "boolean") return badRequest(c, "invalid_indent");
   if (blank !== undefined && blank !== "literal" && blank !== "paragraph") return badRequest(c, "invalid_blank_lines");
+  const cover = body.cover;
+  if (cover !== undefined && !isCover(cover)) return badRequest(c, "invalid_cover");
   const finished = body.finished;
   if (finished !== undefined && typeof finished !== "boolean") return badRequest(c, "invalid_finished");
   const userId = uid(c);
@@ -471,11 +481,11 @@ meRoutes.patch("/works/:id", async (c) => {
   const r = await c.env.DB.prepare(
     `UPDATE works SET title = COALESCE(?, title), synopsis = COALESCE(?, synopsis),
             writing_direction = COALESCE(?, writing_direction), visibility = COALESCE(?, visibility),
-            heading = COALESCE(?, heading), indent = COALESCE(?, indent), blank_lines = COALESCE(?, blank_lines),
+            heading = COALESCE(?, heading), indent = COALESCE(?, indent), blank_lines = COALESCE(?, blank_lines), cover = COALESCE(?, cover),
             finished_at = CASE ? WHEN 1 THEN COALESCE(finished_at, ?) WHEN 0 THEN NULL ELSE finished_at END, updated_at = ?
       WHERE id = ? AND user_id = ?`,
   )
-    .bind(texts.title ?? null, texts.synopsis ?? null, dir ?? null, vis ?? null, heading ?? null, indent === undefined ? null : Number(indent), blank ?? null, finished === undefined ? null : Number(finished), now, now, id, userId)
+    .bind(texts.title ?? null, texts.synopsis ?? null, dir ?? null, vis ?? null, heading ?? null, indent === undefined ? null : Number(indent), blank ?? null, cover ?? null, finished === undefined ? null : Number(finished), now, now, id, userId)
     .run();
   if (r.meta.changes === 0) return notFound(c);
   return c.json({ work: await ownWork(c.env.DB, userId, id) });
@@ -728,6 +738,9 @@ meRoutes.post("/works/restore", async (c) => {
   const texts = workTexts(body);
   if (typeof texts === "string") return badRequest(c, texts);
   const { start_date: start, days, writing_direction: dir, heading, indent, blank_lines: blank } = body;
+  // 表紙を選べるようになる前のバックアップには cover がない
+  const cover = body.cover ?? "";
+  if (!isCover(cover)) return badRequest(c, "invalid_cover");
   // 日付との結びつきができる前のバックアップには dated がない
   const dated = body.dated ?? true;
   if (typeof dated !== "boolean") return badRequest(c, "invalid_dated");
@@ -740,10 +753,10 @@ meRoutes.post("/works/restore", async (c) => {
   const id = newId();
   const now = new Date().toISOString();
   const r = await c.env.DB.prepare(
-    `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, dated, heading, indent, blank_lines, created_at, updated_at)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
+    `INSERT INTO works (id, user_id, title, synopsis, start_date, days, writing_direction, dated, heading, indent, blank_lines, cover, created_at, updated_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM works WHERE user_id = ?) < ?`,
   )
-    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, Number(dated), heading, indent ? 1 : 0, blank, now, now, userId, CONFIG.maxWorksPerUser)
+    .bind(id, userId, texts.title ?? "", texts.synopsis ?? "", start, days, dir, Number(dated), heading, indent ? 1 : 0, blank, cover, now, now, userId, CONFIG.maxWorksPerUser)
     .run();
   if (r.meta.changes === 0) return badRequest(c, "too_many_works");
   return c.json({ work: await ownWork(c.env.DB, userId, id) }, 201);

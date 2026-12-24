@@ -43,6 +43,7 @@ interface PublicWorkRow {
   chars: number;
   last_day: number;
   cheers: number;
+  cover: string;
   handle: string;
   display_name: string;
 }
@@ -52,6 +53,7 @@ function workView(r: PublicWorkRow) {
     id: r.id,
     title: r.title,
     synopsis: r.synopsis,
+    cover: r.cover,
     days: r.days,
     writing_direction: r.writing_direction,
     indent: r.indent,
@@ -77,7 +79,7 @@ export async function listVisibleWorks(
 ) {
   const { results } = await db
     .prepare(
-      `SELECT w.id, w.title, w.synopsis, w.days, w.writing_direction, w.indent, w.blank_lines, w.dated, w.finished_at IS NOT NULL AS finished,
+      `SELECT w.id, w.title, w.synopsis, w.cover, w.days, w.writing_direction, w.indent, w.blank_lines, w.dated, w.finished_at IS NOT NULL AS finished,
               a.handle, a.display_name, w.released, w.released_chars AS chars, w.released_last AS last_day,
               (SELECT COUNT(*) FROM cheers ch WHERE ch.work_id = w.id) AS cheers
          FROM works w

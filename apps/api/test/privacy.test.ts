@@ -94,7 +94,7 @@ describe("出していないものは他人から一切見えない", () => {
     const r = await json(reader.req("GET", `/api/works/${work}`));
     expect(Object.keys(r).sort()).toEqual(["cheered", "parts", "work"]);
     expect(Object.keys(r.work).sort()).toEqual(
-      ["author", "blank_lines", "chars", "cheers", "dated", "days", "finished", "id", "indent", "last_day", "released", "synopsis", "title", "writing_direction"],
+      ["author", "blank_lines", "chars", "cheers", "cover", "dated", "days", "finished", "id", "indent", "last_day", "released", "synopsis", "title", "writing_direction"],
     );
     expect(Object.keys(r.work.author).sort()).toEqual(["display_name", "handle"]);
     expect(Object.keys(r.parts[0]).sort()).toEqual(["char_count", "day", "headings", "opening"]);

@@ -29,6 +29,9 @@
   --iro-enji: #8c3b3b; /* 臙脂 */
   --iro-nibi: #6e6a63; /* 鈍 */
   --iro-kuchiba: #a8783e; /* 朽葉 */
+  --iro-sumi: #37332f; /* 墨 */
+  --iro-fuji: #6d6187; /* 藤 */
+  --iro-sakura: #b27a80; /* 桜 */
 
   --font-body: var(--font-mincho), "Hiragino Mincho ProN", "Yu Mincho", serif;
   --font-ui: var(--font-gothic), "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
@@ -1004,6 +1007,84 @@ a.cal__cell:active {
   line-height: 1.35;
   letter-spacing: 0.12em;
   writing-mode: vertical-rl;
+}
+/* 枠：地の色に、二重の枠と題 */
+.cover.is-frame::before,
+.opening__cover.is-frame::before {
+  content: "";
+  position: absolute;
+  inset: 5% 6%;
+  border: 3px double #f4ecdd;
+  opacity: 0.85;
+}
+.is-frame > .cover__label,
+.is-frame > .opening__label {
+  top: 13%;
+  left: 50%;
+  max-height: 74%;
+  background: none;
+  outline: none;
+  color: #f4ecdd;
+  transform: translateX(-50%);
+}
+/* 帯：紙の地に、下の三分の一だけ色 */
+.cover.is-band,
+.opening .opening__cover.is-band {
+  background: var(--cloth), linear-gradient(to bottom, #f4ecdd 69%, var(--c) 69% 69.8%, #f4ecdd 69.8% 71%, var(--c) 71%);
+}
+.is-band > .cover__label,
+.is-band > .opening__label {
+  top: 6%;
+  left: 50%;
+  max-height: 60%;
+  background: none;
+  outline: none;
+  transform: translateX(-50%);
+}
+/* 写真（この端末で選んだもの） */
+.cover.is-photo,
+.opening .opening__cover.is-photo {
+  background: var(--photo) center / cover, var(--c);
+}
+.is-bare > .cover__label,
+.is-bare > .opening__label {
+  display: none;
+}
+.coverpick__show {
+  display: flex;
+  justify-content: center;
+  gap: 1.6rem;
+  min-height: 0;
+  margin: 0 0 1.4rem;
+  padding: 0;
+}
+.coverpick__show figure {
+  margin: 0;
+  text-align: center;
+}
+.coverpick .swatch {
+  flex: none;
+}
+.coverpick__show figcaption {
+  margin-top: 0.6rem;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.swatch {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 3px solid var(--paper-sheet);
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px var(--rule-strong);
+}
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2.5px var(--shu-ink);
 }
 .hero .cover,
 .door .cover {

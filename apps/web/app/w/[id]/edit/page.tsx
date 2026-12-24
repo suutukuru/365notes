@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Gate } from "@/components/Gate";
+import { CoverPicker } from "@/components/CoverPicker";
 import { ExportWork } from "@/components/Keep";
 import { Shell } from "@/components/Masthead";
 import { Load } from "@/components/OpenWork";
@@ -12,6 +13,7 @@ import { SuspendedNote } from "@/components/SuspendedNote";
 import { WorkForm } from "@/components/WorkForm";
 import { WorkLayout } from "@/components/WorkLayout";
 import { api, type OwnWork } from "@/lib/api";
+import { dropCoverPhoto } from "@/lib/cover";
 import { useNeedsRegistration } from "@/lib/register";
 import { useSession } from "@/lib/session";
 import { workTitle } from "@/lib/works";
@@ -27,25 +29,36 @@ export default function EditWorkPage() {
         {({ userId, profile }) => (
           <Load id={id}>
             {(work) => (
-              <main className="page fade-in">
-                <Link href={`/w/${id}/toc`} className="text-btn">
-                  ‹ {workTitle(work)}
-                </Link>
-                <section className="greeting">
-                  <h1 className="greeting__date">表紙と設定</h1>
-                </section>
-                <WorkForm userId={userId} profile={profile} work={work} onDone={() => router.replace(`/w/${id}/toc`)} />
-                <WorkLayout work={work} />
-                <PeriodForm userId={userId} profile={profile} work={work} />
-                <ExportWork userId={userId} work={work} author={named ? profile.display_name : ""} />
-                <Settings work={work} />
-              </main>
+              <Edit first={work}>
+                {(work, setWork) => (
+                  <main className="page fade-in">
+                    <Link href={`/w/${id}/toc`} className="text-btn">
+                      ‹ {workTitle(work)}
+                    </Link>
+                    <section className="greeting">
+                      <h1 className="greeting__date">表紙と設定</h1>
+                    </section>
+                    <CoverPicker work={work} onChange={setWork} />
+                    <WorkForm userId={userId} profile={profile} work={work} onDone={() => router.replace(`/w/${id}/toc`)} />
+                    <WorkLayout work={work} />
+                    <PeriodForm userId={userId} profile={profile} work={work} />
+                    <ExportWork userId={userId} work={work} author={named ? profile.display_name : ""} />
+                    <Settings work={work} />
+                  </main>
+                )}
+              </Edit>
             )}
           </Load>
         )}
       </Gate>
     </Shell>
   );
+}
+
+/** 表紙を変えたら、同じ画面の書き出しにもすぐ効くように */
+function Edit({ first, children }: { first: OwnWork; children: (work: OwnWork, set: (w: OwnWork) => void) => React.ReactNode }) {
+  const [work, setWork] = useState(first);
+  return <>{children(work, setWork)}</>;
 }
 
 function Settings({ work }: { work: OwnWork }) {
@@ -67,6 +80,7 @@ function Settings({ work }: { work: OwnWork }) {
   const remove = async () => {
     try {
       await api("DELETE", `/api/me/works/${work.id}`);
+      void dropCoverPhoto(work.id).catch(() => {});
       router.replace("/works");
     } catch {
       setAsking(false);

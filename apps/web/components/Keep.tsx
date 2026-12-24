@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { api, ApiError, type OwnWork } from "@/lib/api";
 import { loadWhole, parseBackup, restoreWork, toBackup, toText, type Whole } from "@/lib/backup";
 import { isApple } from "@/lib/browser";
+import { useCoverPhoto } from "@/lib/cover";
 import { copyText, fileName, saveFile, type Outcome } from "@/lib/files";
 import { directionOf, useView } from "@/lib/view";
 import { workTitle } from "@/lib/works";
@@ -61,10 +62,14 @@ export function ExportWork({ userId, work, author }: { userId: string; work: Own
   const text = usePrepared<Whole>(() => loadWhole(userId, work.id));
   const direction = directionOf(useView(), work.writing_direction);
   const name = fileName(workTitle(work));
+  /** 表紙を変えたら、作ってあったファイルは捨てて作り直す */
+  const look = `${work.cover} ${useCoverPhoto(work.id)?.url ?? ""}`;
   return (
     <>
       <h2 className="section-title">書き出す</h2>
+      <p className="set__lead">電子書籍とPDFには、上の「表紙」で選んだ表紙が付きます。</p>
       <ExportBook
+        key={`epub ${look}`}
         title="電子書籍（EPUB）"
         kind="EPUB"
         type="application/epub+zip"
@@ -78,6 +83,7 @@ export function ExportWork({ userId, work, author }: { userId: string; work: Own
       {/* お試し版には、PDF に埋め込む書体を入れていない */}
       {process.env.NEXT_PUBLIC_DEMO !== "1" && (
         <ExportBook
+          key={`pdf ${look}`}
           title="PDF"
           kind="PDF"
           type="application/pdf"

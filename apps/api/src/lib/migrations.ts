@@ -10,6 +10,7 @@ import m0008 from "../../migrations/0008_notices.sql";
 import m0009 from "../../migrations/0009_untied.sql";
 import m0010 from "../../migrations/0010_passkeys.sql";
 import m0011 from "../../migrations/0011_writing_days.sql";
+import m0012 from "../../migrations/0012_covers.sql";
 
 export const MIGRATIONS = [
   { name: "0001_init.sql", sql: m0001 },
@@ -23,4 +24,5 @@ export const MIGRATIONS = [
   { name: "0009_untied.sql", sql: m0009 },
   { name: "0010_passkeys.sql", sql: m0010 },
   { name: "0011_writing_days.sql", sql: m0011 },
+  { name: "0012_covers.sql", sql: m0012 },
 ];

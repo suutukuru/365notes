@@ -56,7 +56,7 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
   return (
     <>
       <div className="door">
-        <Cover id={work.id} title={work.title} />
+        <Cover id={work.id} title={work.title} cover={work.cover} />
         <h1 className="door__title">{workTitle(work)}</h1>
         {work.author.handle ? (
           <Link href={`/@${work.author.handle}`} className="door__author">

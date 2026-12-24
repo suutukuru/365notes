@@ -6,7 +6,8 @@ import { CONFIG } from "@/lib/config";
 import { addDays } from "@/lib/dates";
 import { excerptText } from "@/lib/typeset";
 import { directionOf, typeVars, useView } from "@/lib/view";
-import { coverColor, workTitle } from "@/lib/works";
+import { workTitle } from "@/lib/works";
+import { useCoverFace } from "./Cover";
 import { pageHeading } from "./PageHeading";
 
 /** 書いた頁の頭（本人のものだけ。サーバが本人にだけ返す） */
@@ -65,6 +66,7 @@ export function BookOpening({
   onDone: () => void;
 }) {
   const view = useView();
+  const face = useCoverFace(work, true);
   const binding = directionOf(view, work.writing_direction);
   const [opened, setOpened] = useState<{ day: number; sheets: Glimpse[] } | null>(null);
   const [touched, setTouched] = useState(false);
@@ -133,7 +135,7 @@ export function BookOpening({
     <div
       className={`opening opening--${binding} ${sheets ? "is-open" : ""} ${leaving ? "is-leaving" : ""}`}
       style={{ ...typeVars(view, null), "--cover-ms": `${COVER_MS}ms`, "--flip-ms": `${FLIP_MS}ms`, "--fade-ms": `${FADE_MS}ms`,
-        "--c": coverColor(work.id),
+        ...face.style,
         // 本の厚み：書いた字数が文庫本一冊ぶんに近づくほど厚くなる
         "--thick": `${(2 + 16 * Math.min(1, work.chars / CONFIG.bookChars)).toFixed(1)}px`,
       } as CSSProperties}
@@ -145,7 +147,7 @@ export function BookOpening({
         {sheets?.map((p, i) => (
           <SheetFace key={p.day} work={work} sheet={p} turning style={{ zIndex: n - i, animationDelay: `${delays[i]}ms` }} />
         ))}
-        <div className="opening__cover" style={{ zIndex: n + 1 }}>
+        <div className={`opening__cover ${face.className}`} style={{ zIndex: n + 1 }}>
           <span className="opening__label">{workTitle(work)}</span>
         </div>
       </div>

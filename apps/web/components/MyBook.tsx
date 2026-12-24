@@ -210,7 +210,7 @@ export function MyBook({
       <Shell>
         <main className="page fade-in">
           <div className="hero">
-            <Cover id={work.id} title={work.title} />
+            <Cover id={work.id} title={work.title} cover={work.cover} mine />
             <p className="hero__title" style={{ marginTop: "1.6rem" }}>
               {kanjiMonthDay(work.start_date)}に、はじまります
             </p>
@@ -253,7 +253,7 @@ export function MyBook({
         toToday={
           day < today
             ? {
-                label: finished || (dated && rawToday > work.days) ? "最後へ" : dated ? "今日へ" : "書いているところへ",
+                label: finished || (dated && rawToday > work.days) ? "最後へ" : dated ? "今日へ" : "続きへ",
                 run: () => {
                   setEnter("first");
                   setDay(today);

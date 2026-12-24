@@ -5,8 +5,9 @@ import { beginText, endText, PDFDocument, PDFHexString, ReadingDirection, rgb, s
 import { partHead, type Whole } from "./backup";
 import { layBody, lettersOf, setLine, widthOfCells, type Entry, type Frame, type Glyph, type Metrics } from "./bookLayout";
 import type { Direction } from "./config";
+import { coverPicture } from "./coverPicture";
 import { SITE_NAME } from "./site";
-import { coverColor, workTitle } from "./works";
+import { workTitle } from "./works";
 
 /** 書体（しっぽり明朝。ふだん使う字だけにしてある）。中身を変えたら名前の番号も変える */
 const FONT = "/fonts/book-1.ttf";
@@ -144,28 +145,8 @@ export async function toPdf({ work, parts }: Whole, { author, direction, onProgr
     return { size, lines: vertical ? lines : lines.map((l) => l.map((g) => ({ ...g, at: g.at + (long - even) / 2 }))) };
   };
   const cover = newPage();
-  const cloth = hexColor(getComputedStyle(document.documentElement).getPropertyValue(coverColor(work.id).slice(4, -1)));
-  cover.drawRectangle({ x: -1, y: -1, width: W + 2, height: H + 2, color: cloth });
-  // 背のみぞ：縦書きの本は右、横書きの本は左
-  const edge = (from: number, width: number) => (vertical ? W - from - width : from);
-  cover.drawRectangle({ x: edge(0, 13), y: 0, width: 13, height: H, color: rgb(0, 0, 0), opacity: 0.12 });
-  cover.drawRectangle({ x: edge(13, 1.6), y: 0, width: 1.6, height: H, color: rgb(0, 0, 0), opacity: 0.22 });
-  cover.drawRectangle({ x: edge(14.6, 1.2), y: 0, width: 1.2, height: H, color: rgb(1, 1, 1), opacity: 0.16 });
-  {
-    const t = titleLines(vertical ? 200 : 170, [22, 18, 15, 12], 2);
-    const deep = t.lines.length * t.size * 1.45;
-    const w = vertical ? Math.max(44, deep + 22) : 196;
-    const h = vertical ? 232 : Math.max(64, deep + 34);
-    const x = vertical ? 34 : (W - w) / 2 + 6;
-    const y = vertical ? H - 40 - h : H - 86 - h;
-    const paper = rgb(0.985, 0.97, 0.94);
-    cover.drawRectangle({ x, y, width: w, height: h, color: paper });
-    cover.drawRectangle({ x: x + 3.5, y: y + 3.5, width: w - 7, height: h - 7, borderColor: cloth, borderWidth: 0.7 });
-    for (const [i, line] of t.lines.entries()) {
-      const mid = (i - (t.lines.length - 1) / 2) * t.size * 1.45;
-      await (vertical ? put(cover, line, x + w / 2 - mid, y + h - 16, t.size) : put(cover, line, x + 13, y + h / 2 + t.size / 2 - mid, t.size));
-    }
-  }
+  const face = await coverPicture(work, vertical);
+  cover.drawImage(await (face.type === "image/png" ? pdf.embedPng(face.bytes) : pdf.embedJpg(face.bytes)), { x: -1, y: -1, width: W + 2, height: H + 2 });
   // ------------------------------------------------------------ 扉
   const door = newPage();
   {
@@ -236,11 +217,4 @@ export async function toPdf({ work, parts }: Whole, { author, direction, onProgr
   }
   for (const [page, { list }] of ops) page.pushOperators(...list);
   return pdf.save({ objectsPerTick: 20 });
-}
-
-function hexColor(v: string): RGB {
-  const n = /^\s*#([0-9a-f]{6})/i.exec(v);
-  if (!n) return rgb(0.2, 0.31, 0.42);
-  const i = parseInt(n[1]!, 16);
-  return rgb((i >> 16) / 255, ((i >> 8) & 255) / 255, (i & 255) / 255);
 }

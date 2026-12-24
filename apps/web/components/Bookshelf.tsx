@@ -10,7 +10,7 @@ export function Bookshelf({ works, showAuthor = true }: { works: PublicWork[]; s
       {works.map((w) => (
         <li key={w.id}>
           <Link href={`/read/${w.id}`} className="work">
-            <Cover id={w.id} title={w.title} />
+            <Cover id={w.id} title={w.title} cover={w.cover} />
             <span className="work__body">
               <span className="work__title">{workTitle(w)}</span>
               {showAuthor && <span className="work__sub">{w.author.display_name}</span>}

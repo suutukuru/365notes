@@ -35,7 +35,7 @@ export function MyWorks({ userId, profile }: { userId: string; profile: Profile 
             {works.map((w) => (
               <li key={w.id}>
                 <Link href={`/w/${w.id}/toc`} className="work">
-                  <Cover id={w.id} title={w.title} />
+                  <Cover id={w.id} title={w.title} cover={w.cover} mine />
                   <span className="work__body">
                     <span className="work__title">{workTitle(w)}{w.finished_at && <span className="badge">完結</span>}</span>
                     <span className="work__sub">{progress(w, profile.timezone)}</span>

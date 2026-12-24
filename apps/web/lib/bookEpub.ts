@@ -2,9 +2,10 @@
 
 import { partHead, type Whole } from "./backup";
 import type { Direction } from "./config";
+import { coverPicture } from "./coverPicture";
 import { SITE_NAME } from "./site";
 import { toRows, type Row } from "./typeset";
-import { coverColor, workTitle } from "./works";
+import { workTitle } from "./works";
 
 /**
  * 電子書籍（EPUB 3）。めくる向き（縦書きは右開き）を本の側で決められ、文字の大きさは読む人が変えられる。
@@ -102,6 +103,8 @@ export async function toEpub({ work, parts }: Whole, { author, direction }: { au
   const item = (id: string, href: string, type = "application/xhtml+xml", props = "") => `<item id="${id}" href="${href}" media-type="${type}"${props && ` properties="${props}"`}/>`;
   // 目次の頁は、二つ以上あるときだけ本の中にも置く
   const spine = ["cover", "door", ...(entries.length > 1 ? ["nav"] : []), ...chapters.map((_, i) => `t${i + 1}`), "end"];
+  const cover = await coverPicture(work, vertical);
+  const coverFile = cover.type === "image/png" ? "cover.png" : "cover.jpg";
   const uuid = work.id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
   const opf = `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="ja">
@@ -115,7 +118,7 @@ ${author ? `<dc:creator>${esc(author)}</dc:creator>\n` : ""}<dc:publisher>${esc(
 <meta name="primary-writing-mode" content="${vertical ? "vertical-rl" : "horizontal-lr"}"/>
 </metadata>
 <manifest>
-${[item("css", "book.css", "text/css"), item("cover-image", "cover.png", "image/png", "cover-image"), item("cover", "cover.xhtml"), item("door", "door.xhtml"), item("nav", "nav.xhtml", undefined, "nav"), ...chapters.map((c, i) => item(`t${i + 1}`, c.name)), item("end", "end.xhtml")].join("\n")}
+${[item("css", "book.css", "text/css"), item("cover-image", coverFile, cover.type, "cover-image"), item("cover", "cover.xhtml"), item("door", "door.xhtml"), item("nav", "nav.xhtml", undefined, "nav"), ...chapters.map((c, i) => item(`t${i + 1}`, c.name)), item("end", "end.xhtml")].join("\n")}
 </manifest>
 <spine page-progression-direction="${vertical ? "rtl" : "ltr"}">
 ${spine.map((id) => `<itemref idref="${id}"/>`).join("\n")}
@@ -128,70 +131,13 @@ ${spine.map((id) => `<itemref idref="${id}"/>`).join("\n")}
     ["META-INF/container.xml", text(`<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>\n`)],
     ["book/content.opf", text(opf)],
     ["book/book.css", text(css(vertical))],
-    ["book/cover.png", await coverPicture(work.id, title, vertical)],
-    ["book/cover.xhtml", text(page(title, `<div style="text-align:center"><img src="cover.png" alt="${esc(title)}" style="max-width:100%;max-height:100%"/></div>`))],
+    [`book/${coverFile}`, cover.bytes],
+    ["book/cover.xhtml", text(page(title, `<div style="text-align:center"><img src="${coverFile}" alt="${esc(title)}" style="max-width:100%;max-height:100%"/></div>`))],
     ["book/door.xhtml", text(page(title, `<div class="door"><h1>${esc(title)}</h1>${author ? `<p>${esc(author)}</p>` : ""}</div>`))],
     ["book/nav.xhtml", text(page("目次", `<nav epub:type="toc"><h2>目次</h2><ol>\n${entries.map((e) => `<li><a href="${e.href}">${esc(e.title)}</a></li>`).join("\n")}\n</ol></nav>`))],
     ...chapters.map((c): [string, Uint8Array] => [`book/${c.name}`, text(page(title, c.body))]),
     ["book/end.xhtml", text(page("奥付", `<div class="end"><h2>${esc(title)}</h2>${end.map((l) => `<p>${l}</p>`).join("")}</div>`))],
   ]);
-}
-
-/** 表紙の絵。アプリの表紙と同じ色に、題簽を貼る */
-async function coverPicture(id: string, title: string, vertical: boolean): Promise<Uint8Array> {
-  const W = 1000;
-  const H = 1410;
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const x = c.getContext("2d")!;
-  const root = getComputedStyle(document.documentElement);
-  const cloth = root.getPropertyValue(coverColor(id).slice(4, -1)).trim() || "#34506b";
-  const box = (color: string, l: number, t: number, w: number, h: number) => {
-    x.fillStyle = color;
-    x.fillRect(l, t, w, h);
-  };
-  box(cloth, 0, 0, W, H);
-  // 背のみぞ：縦書きの本は右、横書きの本は左
-  for (const [color, from, w] of [["rgba(0,0,0,.13)", 0, 44], ["rgba(0,0,0,.22)", 44, 5], ["rgba(255,255,255,.16)", 49, 4]] as const) box(color, vertical ? W - from - w : from, 0, w, H);
-  const letters = Array.from(title);
-  // 行の長さをそろえて、二行までに収まる大きさにする
-  const room = vertical ? 700 : 600;
-  const size = [78, 64, 52, 42].find((s) => letters.length * s * 1.08 <= room * 1.9) ?? 34;
-  const rows = Math.ceil((letters.length * size * 1.08) / room);
-  const per = Math.ceil(letters.length / rows);
-  const lines = Array.from({ length: rows }, (_, i) => letters.slice(i * per, (i + 1) * per));
-  const deep = rows * size * 1.5;
-  const w = vertical ? Math.max(150, deep + 70) : 690;
-  const h = vertical ? 800 : Math.max(210, deep + 110);
-  const l = vertical ? 115 : (W - w) / 2 + 20;
-  const t = vertical ? 135 : 290;
-  box("#fbf7f0", l, t, w, h);
-  x.strokeStyle = cloth;
-  x.lineWidth = 2.5;
-  x.strokeRect(l + 12, t + 12, w - 24, h - 24);
-  x.fillStyle = "#211c1a";
-  const font = `500 ${size}px ${root.getPropertyValue("--font-mincho").trim() || "serif"}, "Hiragino Mincho ProN", serif`;
-  x.font = font;
-  await document.fonts.load(font, title).catch(() => {});
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  lines.forEach((line, i) => {
-    const mid = (i - (rows - 1) / 2) * size * 1.5;
-    line.forEach((ch, k) => {
-      if (!vertical) return x.fillText(ch, l + w / 2 + (k - (line.length - 1) / 2) * size * 1.08, t + h / 2 + mid);
-      x.save();
-      x.translate(l + w / 2 - mid, t + 60 + (k + 0.5) * size * 1.08);
-      if (/[ー―—–\-…‥〜～「」『』（）()［］\[\]【】〔〕〈〉《》：:＝=a-z]/.test(ch)) x.rotate(Math.PI / 2);
-      else if (/[、。，．]/.test(ch)) x.translate(size * 0.6, -size * 0.6);
-      else if (/[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]/.test(ch)) x.translate(size * 0.1, -size * 0.1);
-      x.fillText(ch, 0, 0);
-      x.restore();
-    });
-  });
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
-  if (!blob) throw new Error("cover");
-  return new Uint8Array(await blob.arrayBuffer());
 }
 
 // ------------------------------------------------------------ ひとまとめにする（圧縮しない ZIP）

@@ -241,3 +241,23 @@ describe("組みの決まり", () => {
     expect((await json(u.req("GET", `/api/me/works/${id}/parts/2`))).part.content).toBe("［＃改ページ］");
   });
 });
+
+describe("表紙", () => {
+  it("形と色を選べて、公開した作品ではほかの人にも同じに見える。決まった値のほかは受け取らない", async () => {
+    const u = await newUser();
+    const id = await newWork(u);
+    const own = async () => ((await (await u.req("GET", `/api/me/works/${id}`)).json()) as any).work;
+    expect((await own()).cover).toBe("");
+    expect((await u.req("PATCH", `/api/me/works/${id}`, { cover: "band-fuji" })).status).toBe(200);
+    expect((await own()).cover).toBe("band-fuji");
+    for (const cover of ["band", "x-ai", "label-red", 1, null, "label-ai;url(https://example.com)"]) expect((await u.req("PATCH", `/api/me/works/${id}`, { cover })).status).toBe(400);
+    expect((await (await newUser()).req("PATCH", `/api/me/works/${id}`, { cover: "label-ai" })).status).toBe(404);
+    await u.req("PATCH", `/api/me/works/${id}`, { title: "題だけ" });
+    expect((await own()).cover).toBe("band-fuji");
+    await write(u, id, 2, "二つ目から");
+    expect((await own()).first).toBe(2);
+    await release(u, id, 2);
+    await publish(u, id);
+    expect(((await (await anon().req("GET", `/api/works/${id}`)).json()) as any).work.cover).toBe("band-fuji");
+  });
+});

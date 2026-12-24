@@ -211,6 +211,10 @@ export interface OwnWork {
   /** いちばん後ろの、書いた回と公開した回 */
   last: number;
   released_last: number;
+  /** いちばん前の、書いた回（前の控えにはない） */
+  first?: number;
+  /** 表紙の「形-色」。空なら、おまかせ */
+  cover?: string;
   writing_direction: Direction;
   visibility: Visibility;
   /** 頁の頭・改行で段落（一字下げ）にするか・空行の扱い */
@@ -241,6 +245,7 @@ export interface PublicWork {
   id: string;
   title: string;
   synopsis: string;
+  cover?: string;
   days: number;
   dated: number;
   /** 書き終えた作品 */

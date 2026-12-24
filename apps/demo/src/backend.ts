@@ -17,6 +17,7 @@ import notices from "../../api/migrations/0008_notices.sql";
 import untied from "../../api/migrations/0009_untied.sql";
 import passkeys from "../../api/migrations/0010_passkeys.sql";
 import writingDays from "../../api/migrations/0011_writing_days.sql";
+import covers from "../../api/migrations/0012_covers.sql";
 import { guestProfile, isRegistered } from "../../api/src/lib/account";
 import departed from "../../api/migrations/0007_departed.sql";
 import type { AppEnv } from "../../api/src/env";
@@ -270,6 +271,7 @@ export async function boot() {
   db.exec(untied);
   db.exec(passkeys);
   db.exec(writingDays);
+  db.exec(covers);
   seedOthers();
   seedMe();
   const local = loadLocal();

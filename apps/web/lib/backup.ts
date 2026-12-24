@@ -55,6 +55,8 @@ interface BackupWork {
   heading: Heading;
   indent: boolean;
   blank_lines: BlankLines;
+  /** ないのは、表紙を選べるようになる前のもの */
+  cover?: string;
   parts: Whole["parts"];
 }
 const APP = "365notes";
@@ -70,6 +72,7 @@ export function toBackup(all: Whole[]): string {
     heading: w.heading,
     indent: !!w.indent,
     blank_lines: w.blank_lines,
+    cover: w.cover ?? "",
     parts,
   }));
   return JSON.stringify({ app: APP, version: 1, exported_at: new Date().toISOString(), works }, null, 1);

@@ -101,8 +101,8 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
           </Link>
         )}
         {/* 本の形で、はじめから */}
-        {!!parts?.length && (
-          <Link href={`/w/${work.id}/${parts[0]!.day}-0`} className="btn btn--ghost">
+        {(parts ? parts.length > 0 : work.written > 0) && (
+          <Link href={`/w/${work.id}/${parts?.[0]?.day ?? (work.first || 1)}-0`} className="btn btn--ghost">
             読む
           </Link>
         )}

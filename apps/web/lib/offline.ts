@@ -123,7 +123,28 @@ export async function isWhole(work: { id: string }): Promise<boolean> {
 }
 
 /** 控えをすべて消す（ログアウトなど。休んでいるあいだでも必ず試みる） */
-export const forgetAll = () => (typeof indexedDB === "undefined" ? Promise.resolve() : run("readwrite", (s) => void s.clear(), true).catch(() => {}));
+/** 消したことを、画面に出している写真にも伝える */
+export const onForget = new Set<() => void>();
+export const forgetAll = () => (onForget.forEach((f) => f()), typeof indexedDB === "undefined" ? Promise.resolve() : run("readwrite", (s) => void s.clear(), true).catch(() => {}));
+
+/** 表紙に選んだ写真。この端末の中だけに置き、どこにも送らない。控えと同じ場所なので、ログアウトなどで一緒に消える */
+export interface Photo {
+  bytes: ArrayBuffer;
+  label: boolean;
+}
+const photoKey = (id: string) => `${user()} cover:${id}`;
+export const photos = {
+  who: () => user(),
+  all: async (): Promise<[string, Photo][]> => {
+    if (typeof indexedDB === "undefined") return [];
+    const from = photoKey("");
+    const range = IDBKeyRange.bound(from, `${from}\uffff`);
+    const [keys, values] = await Promise.all([run<IDBValidKey[]>("readonly", (s) => s.getAllKeys(range), true), run<Photo[]>("readonly", (s) => s.getAll(range), true)]);
+    return (keys ?? []).map((k, i) => [String(k).slice(from.length), values![i]!]);
+  },
+  save: (id: string, p: Photo) => run("readwrite", (s) => void s.put(p, photoKey(id)), true),
+  drop: (id: string) => run("readwrite", (s) => void s.delete(photoKey(id)), true),
+};
 
 /** 控えから返した応答かどうか */
 const fromKept = new WeakSet<object>();
