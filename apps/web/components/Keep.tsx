@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, ApiError, type OwnWork } from "@/lib/api";
 import { loadWhole, parseBackup, restoreWork, toBackup, toText, type Whole } from "@/lib/backup";
+import { isApple } from "@/lib/browser";
 import { copyText, fileName, saveFile, type Outcome } from "@/lib/files";
 import { directionOf, useView } from "@/lib/view";
 import { workTitle } from "@/lib/works";
@@ -32,40 +33,62 @@ function usePrepared<T>(load: () => Promise<T | null>) {
   return { ready, busy, note, setNote, prepare };
 }
 
-/** 一つの作品を、本の形（PDF）か、テキストで書き出す */
+/** 本の形のファイルを一つ作って、渡す */
+function ExportBook({ title, kind, type, name, hint, make }: { title: string; kind: string; type: string; name: string; hint: string; make: (onProgress: (done: number) => void) => Promise<{ kept: boolean; bytes: Uint8Array } | null> }) {
+  const [done, setDone] = useState(0);
+  const { ready, busy, note, setNote, prepare } = usePrepared(() => (setDone(0), make(setDone)));
+  return (
+    <div className="keep">
+      <h3 className="keep__name">{title}</h3>
+      {ready ? (
+        <button type="button" className="btn btn--primary" onClick={async () => setNote(OUTCOME[await saveFile(`${name}.${kind.toLowerCase()}`, ready.bytes, type)])}>
+          {kind}を保存
+        </button>
+      ) : (
+        <button type="button" className="btn btn--ghost" disabled={busy} onClick={prepare}>
+          {busy ? (done ? `本にしています（${Math.round(done * 100)}％）` : "本にしています") : `${kind}にする`}
+        </button>
+      )}
+      <p className="field__hint" role="status">
+        {note || (ready ? `本ができました（${Math.max(0.1, ready.bytes.length / 1048576).toFixed(1)}MB）。${ready.kept ? "圏外のため、この端末に控えてある文で作りました。" : ""}` : hint)}
+      </p>
+    </div>
+  );
+}
+
+/** 一つの作品を、本の形（電子書籍・PDF）か、テキストで書き出す */
 export function ExportWork({ userId, work, author }: { userId: string; work: OwnWork; author: string }) {
   const text = usePrepared<Whole>(() => loadWhole(userId, work.id));
   const direction = directionOf(useView(), work.writing_direction);
-  const [done, setDone] = useState(0);
-  const book = usePrepared(async () => {
-    setDone(0);
-    const [whole, { toPdf }] = await Promise.all([loadWhole(userId, work.id), import("@/lib/bookPdf")]);
-    if (!whole.parts.length) return null;
-    return { kept: whole.kept, bytes: await toPdf(whole, { author, direction, onProgress: setDone }) };
-  });
   const name = fileName(workTitle(work));
   return (
     <>
       <h2 className="section-title">書き出す</h2>
+      <ExportBook
+        title="電子書籍（EPUB）"
+        kind="EPUB"
+        type="application/epub+zip"
+        name={name}
+        make={async () => {
+          const [whole, { toEpub }] = await Promise.all([loadWhole(userId, work.id), import("@/lib/bookEpub")]);
+          return whole.parts.length ? { kept: whole.kept, bytes: await toEpub(whole, { author, direction }) } : null;
+        }}
+        hint={`スマホで読むなら、こちら。${isApple() ? "「ブック」" : "電子書籍のアプリ"}で開くと、${direction === "vertical" ? "縦書きで、右から左へめくれます" : "横書きで読めます"}。文字の大きさも変えられます。`}
+      />
       {/* お試し版には、PDF に埋め込む書体を入れていない */}
-      {process.env.NEXT_PUBLIC_DEMO !== "1" && <div className="keep">
-        <h3 className="keep__name">本の形（PDF）</h3>
-        {book.ready?.bytes ? (
-          <button type="button" className="btn btn--primary" onClick={async () => book.setNote(OUTCOME[await saveFile(`${name}.pdf`, book.ready!.bytes, "application/pdf")])}>
-            PDFを保存
-          </button>
-        ) : (
-          <button type="button" className="btn btn--ghost" disabled={book.busy} onClick={book.prepare}>
-            {book.busy ? (done ? `本にしています（${Math.round(done * 100)}％）` : "本にしています") : "PDFにする"}
-          </button>
-        )}
-        <p className="field__hint" role="status">
-          {book.note ||
-            (book.ready
-              ? `本ができました（${Math.max(0.1, book.ready.bytes.length / 1048576).toFixed(1)}MB）。${book.ready.kept ? "圏外のため、この端末に控えてある文で作りました。" : ""}`
-              : `文庫の大きさで、表紙・目次・奥付も付きます。${direction === "vertical" ? "縦書き" : "横書き"}で作ります（読む画面と同じ向き）。`)}
-        </p>
-      </div>}
+      {process.env.NEXT_PUBLIC_DEMO !== "1" && (
+        <ExportBook
+          title="PDF"
+          kind="PDF"
+          type="application/pdf"
+          name={name}
+          make={async (onProgress) => {
+            const [whole, { toPdf }] = await Promise.all([loadWhole(userId, work.id), import("@/lib/bookPdf")]);
+            return whole.parts.length ? { kept: whole.kept, bytes: await toPdf(whole, { author, direction, onProgress }) } : null;
+          }}
+          hint={`印刷するなら、こちら。文庫の大きさの${direction === "vertical" ? "縦書き" : "横書き"}です。${direction === "vertical" ? "開くアプリによっては、めくる向きが横書きの本と同じになります。" : ""}`}
+        />
+      )}
       <div className="keep">
         <h3 className="keep__name">テキスト</h3>
         {!text.ready ? (
@@ -92,7 +115,7 @@ export function ExportWork({ userId, work, author }: { userId: string; work: Own
           {text.note || "書いた順に並べます。"}
         </p>
       </div>
-      <p className="field__hint">どちらにも、非公開のところや、まだ公開していない直しも入ります。</p>
+      <p className="field__hint">電子書籍とPDFは、読む画面で選んでいる向きで作ります。どれにも、非公開のところや、まだ公開していない直しが入ります。</p>
     </>
   );
 }
