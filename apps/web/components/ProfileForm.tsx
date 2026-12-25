@@ -46,7 +46,7 @@ export function ProfileForm({ initial, isNew, onDone }: { initial: Profile | nul
     <form onSubmit={submit} style={{ marginTop: "0.8rem" }}>
       <section className="greeting">
         <h1 className="greeting__date">{isNew ? "書き手の名前" : "名前を書き直す"}</h1>
-        {isNew && <p className="greeting__sub">公開した作品に添える名前です。</p>}
+        {isNew && <p className="greeting__sub">公開した本に添える名前です。</p>}
       </section>
       <label className="field">
         <span className="field__label">名前</span>
@@ -73,7 +73,7 @@ export function ProfileForm({ initial, isNew, onDone }: { initial: Profile | nul
         <textarea className="field__input" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} />
       </label>
       <div className="field">
-        <span className="field__label">新しい作品の文字の向き</span>
+        <span className="field__label">新しい本の文字の向き</span>
         <div className="segmented" role="group">
           <button type="button" aria-pressed={dir === "horizontal"} onClick={() => setDir("horizontal")}>
             横書き
@@ -82,7 +82,7 @@ export function ProfileForm({ initial, isNew, onDone }: { initial: Profile | nul
             縦書き
           </button>
         </div>
-        <span className="field__hint">縦書きの本は、和書と同じく右から左へめくります。作品ごとに変えられます。</span>
+        <span className="field__hint">縦書きの本は、和書と同じく右から左へめくります。本ごとに変えられます。</span>
       </div>
       {error && <p className="error">{error}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "2rem" }}>

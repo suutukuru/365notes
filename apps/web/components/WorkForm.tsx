@@ -36,7 +36,7 @@ export function WorkForm({ userId, profile, work, onDone }: { userId: string; pr
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
       setError(
-        code === "invalid_title" ? "題は40字までです" : code === "invalid_synopsis" ? "あらすじは400字までです" : code === "too_many_works" ? "これ以上は作品を増やせません" : err instanceof ApiError ? "保存できませんでした" : "つながっていないので、保存できませんでした。つながってから、もう一度押してください",
+        code === "invalid_title" ? "題は40字までです" : code === "invalid_synopsis" ? "あらすじは400字までです" : code === "too_many_works" ? "これ以上は本を増やせません" : err instanceof ApiError ? "保存できませんでした" : "つながっていないので、保存できませんでした。つながってから、もう一度押してください",
       );
       setBusy(false);
     }
@@ -74,7 +74,7 @@ export function WorkForm({ userId, profile, work, onDone }: { userId: string; pr
               自分だけ
             </button>
           </div>
-          <span className="field__hint">{vis === "public" ? "書いている途中の文は見えません。「公開する」を押したところだけが読まれます。" : "作品があることも、ほかの人には分かりません。あとから公開にできます。"}</span>
+          <span className="field__hint">{vis === "public" ? "書いている途中の文は見えません。「公開する」を押したところだけが読まれます。" : "本があることも、ほかの人には分かりません。あとから公開にできます。"}</span>
         </div>
       )}
       <label className="field">

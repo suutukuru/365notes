@@ -26,6 +26,8 @@ export const CONFIG = {
   /** 運営から書き手へのひとこと */
   maxNoticeChars: 400,
   maxReportsPerDay: 20,
+  /** 公開中の文に何字書き足して出したら、本棚の前へ出すか */
+  bumpChars: 100,
   /** みんなの本棚：1回に返す件数 */
   shelfLimit: 30,
   /** 目次に出す書き出しの文字数 */

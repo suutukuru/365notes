@@ -65,7 +65,7 @@ export function ViewPanel() {
         label="縦書き・横書き"
         value={v.direction}
         options={[
-          ["work", "作品に合わせる"],
+          ["work", "本に合わせる"],
           ["vertical", "縦書き"],
           ["horizontal", "横書き"],
         ]}
@@ -135,7 +135,7 @@ export function ViewPanel() {
             onPick={pick("turn")}
           />
           <Toggle label="頁の番号" value={v.folio} onPick={pick("folio")} words={SHOW} />
-          <Toggle label="頁の上の作品名" value={v.runningTitle} onPick={pick("runningTitle")} words={SHOW} />
+          <Toggle label="頁の上の題" value={v.runningTitle} onPick={pick("runningTitle")} words={SHOW} />
         </>
       )}
     </>

@@ -73,7 +73,7 @@ export function MyBook({
   const dated = !!work.dated;
   const finished = !!work.finished_at;
   /** 日付と結びつけない作品：いま書いている回と、書いてあるいちばん後ろの回 */
-  const [head, setHead] = useState(() => resumeOf(initialWork));
+  const [head, setHead] = useState(() => Math.max(resumeOf(initialWork), start && !start.read ? Math.min(start.day, initialWork.last + 1) : 1));
   const [last, setLast] = useState(initialWork.last);
   /** 今日の頁（いま書いている回）。書き終えた作品や、365日を過ぎた作品では最後 */
   const today = dated ? (finished ? Math.min(work.days, Math.max(1, last)) : Math.min(rawToday, work.days)) : head;
@@ -185,10 +185,10 @@ export function MyBook({
       // まだ用意できていなければ、少しだけ待つ
       if (!seedOf(t)) await Promise.race([prepare(t), new Promise((r) => setTimeout(r, 4000))]);
       setEnter(delta > 0 ? "first" : "last");
-      go(t);
+      setDay(t);
       return true;
     },
-    [target, go, seedOf, prepare],
+    [target, seedOf, prepare],
   );
 
   /** 作品の決まり・公開の設定を変える */
@@ -200,6 +200,18 @@ export function MyBook({
     [work.id],
   );
   const writeRef = useRef<(() => void) | null>(null);
+  /** 本の終わりの白い頁（区切って作ったものではない）で書きはじめたら、いちばん後ろの文のつづきへ */
+  const toEnd =
+    !dated && !finished && last > 0 && day > head
+      ? () => {
+          flushSync(() => {
+            setEnter("last");
+            setDay(head);
+            setEditing(true);
+          });
+          writeRef.current?.();
+        }
+      : null;
   const [settings, setSettings] = useState(false);
   /** 真ん中をさわると、まわりの帯を隠して本だけにする */
   const [quiet, setQuiet] = useState(false);
@@ -217,7 +229,7 @@ export function MyBook({
             </p>
             <p className="hero__lead">あと{1 - rawToday}日。その日になったら、第一日の頁が開きます。</p>
             <Link href="/works" className="btn btn--ghost">
-              ほかの作品をひらく
+              ほかの本をひらく
             </Link>
           </div>
         </main>
@@ -271,6 +283,7 @@ export function MyBook({
               }
             : null
         }
+        toEnd={toEnd}
         onWritten={onWritten}
         back={back}
         writeRef={writeRef}
@@ -312,6 +325,7 @@ function DayLeaf({
   playOpening,
   toToday,
   toNext,
+  toEnd,
   onWritten,
   back,
   writeRef,
@@ -339,6 +353,7 @@ function DayLeaf({
   playOpening: () => void;
   toToday: { label: string; run: () => void } | null;
   toNext: (() => void) | null;
+  toEnd: (() => void) | null;
   onWritten: (day: number) => void;
   back: string;
   /** 上の帯の「書く」から呼ぶ */
@@ -371,6 +386,7 @@ function DayLeaf({
   const onPage = useCallback((page: number, pages: number) => setSpot({ page, pages }), []);
 
   const startEditing = (offset: number) => {
+    if (toEnd) return toEnd();
     if (!leaf.loaded || leaf.conflict) return;
     // さわった操作の中で textarea を出してすぐ focus する
     flushSync(() => setEditing(true));
@@ -440,6 +456,8 @@ function DayLeaf({
   const live = released && work.visibility === "public" && !work.suspended;
   /** 書く画面にも「公開する」を出すか（自分だけの作品では出さない） */
   const canRelease = !released && work.visibility === "public" && !work.suspended;
+  /** 日付と結びつけない作品で、公開したあとに書き足した・直した分があるか（続きを出すのと同じことなので、同じように勧める） */
+  const more = !work.dated && live && changed && !empty;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const registered = useNeedsRegistration();
@@ -463,10 +481,12 @@ function DayLeaf({
       if (work.visibility === "private") await change({ visibility: "public" });
       setDone(
         live
-          ? { title: "入れかえました", text: `${label}は、直した文が読まれるようになりました。`, live: true }
+          ? work.dated
+            ? { title: "入れかえました", text: `${label}は、直した文が読まれるようになりました。`, live: true }
+            : { title: "公開しました", text: "書き足したところや直したところも、読まれるようになりました。", live: true }
           : { title: "公開しました", text: `『${workTitle(work)}』${work.dated ? `の${label}` : ""}を、ほかの人が読めるようになりました。みんなの本棚に並びます。`, live: true },
       );
-    }, "作品を公開できませんでした。もう一度お試しください");
+    }, "本を公開できませんでした。もう一度お試しください");
   };
   const withdraw = () => run(async () => {
       if (await leaf.setReleased(false)) setDone({ title: "公開をやめました", text: `${label}は、もうほかの人には見えません。書いた文は、そのまま残っています。`, live: false });
@@ -535,7 +555,9 @@ function DayLeaf({
                 : !released
                   ? `${label}を公開しますか`
                   : !live
-                    ? "自分だけの作品です"
+                    ? "自分だけの本です"
+                    : more
+                      ? "書いた分を公開しますか"
                     : changed
                       ? "直す前の文が公開中です"
                       : `${label}は公開中です`}
@@ -546,7 +568,9 @@ function DayLeaf({
                 : work.visibility === "private"
                   ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した${work.dated ? "日" : "ところ"}だけが読まれます。`
                   : !released
-                    ? `ほかの人が読めるようになります。${work.released ? "" : "作品は、みんなの本棚に並びます。"}あとからやめることもできます。`
+                    ? `ほかの人が読めるようになります。${work.released ? "" : "本は、みんなの本棚に並びます。"}あとからやめることもできます。`
+                    : more
+                      ? "公開したあとに書き足したところや直したところは、読む人にはまだ見えていません。公開すると、いまの文が読まれます。"
                     : changed
                       ? "直した文は保存してありますが、読む人にはまだ見えていません。見せるときだけ、入れかえてください。"
                       : "書き直しても、読む人に見えている文は変わりません。"}
@@ -554,14 +578,14 @@ function DayLeaf({
             {notice && <p className="error" role="alert">{notice}</p>}
             <div className="sheet__actions">
               {/* 直している途中でうっかり公開しないよう、直した日は「このままにする」のほうを目立たせる */}
-              {live && changed && !empty && (
+              {live && changed && !empty && !more && (
                 <button type="button" className="btn btn--primary" onClick={closeSheet}>
                   このままにする
                 </button>
               )}
               {(!live || changed) && !empty && (
-                <button type="button" className={`btn ${live ? "btn--ghost" : "btn--primary"}`} disabled={busy} onClick={releaseNow}>
-                  {busy ? "送っています" : live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "作品を公開する" : `作品と${said}を公開する`) : "公開する"}
+                <button type="button" className={`btn ${live && !more ? "btn--ghost" : "btn--primary"}`} disabled={busy} onClick={releaseNow}>
+                  {busy ? "送っています" : more ? "公開する" : live ? "直した文に入れかえる" : work.visibility === "private" ? (released && !changed ? "本を公開する" : `本と${said}を公開する`) : "公開する"}
                 </button>
               )}
               {released && (
@@ -569,9 +593,9 @@ function DayLeaf({
                   {said}の公開をやめる
                 </button>
               )}
-              {!(live && changed && !empty) && (
+              {(more || !(live && changed && !empty)) && (
                 <button type="button" className="btn btn--ghost" onClick={closeSheet}>
-                  {released ? "閉じる" : "まだ公開しない"}
+                  {released && !more ? "閉じる" : "まだ公開しない"}
                 </button>
               )}
             </div>
@@ -604,10 +628,10 @@ function DayLeaf({
             <Choice<Heading | "work">
               label={`${said}のはじめに出すもの`}
               value={leaf.part?.heading ?? "work"}
-              options={[["work", "作品の設定どおり"], ...headings(dayLabel(day, work), work.dated)]}
+              options={[["work", "本の設定どおり"], ...headings(dayLabel(day, work), work.dated)]}
               onPick={(h) => void leaf.setHeading(h === "work" ? null : h)}
               disabled={!leaf.part}
-              hint={leaf.part ? "本の形にしたとき、読む人にも見えます。作品ぜんたいの決まりは、本の「詳細」の「表紙と設定」から" : `${work.dated ? "この日の分を" : "何か"}書くと、選べるようになります`}
+              hint={leaf.part ? "本の形にしたとき、読む人にも見えます。本ぜんたいの決まりは、本の「詳細」の「表紙と設定」から" : `${work.dated ? "この日の分を" : "何か"}書くと、選べるようになります`}
             />
           }
           onRead={finish}
@@ -618,10 +642,12 @@ function DayLeaf({
                   quiet: !live && !toToday,
                   text: work.dated
                     ? `${toToday ? label : said}${live ? (changed ? "は公開中・直しは未公開" : "は公開中") : `を書いています${work.visibility === "private" ? "（自分だけ）" : ""}`}`
-                    : `${toToday ? "前に書いた文・" : ""}${live ? (changed ? "公開中・直しは未公開" : "公開中") : work.visibility === "private" ? "自分だけの作品" : "まだ公開していません"}`,
+                    : (leaf.part?.char_count ?? 0) > CONFIG.maxEntryChars * 0.9
+                      ? `あと少しで上限の${CONFIG.maxEntryChars / 10_000}万字です`
+                    : `${toToday ? "前に書いた文・" : ""}${live ? (changed ? "公開中・変更は未公開" : "公開中") : work.visibility === "private" ? "自分だけの本" : "まだ公開していません"}`,
                   actions: [
                     ...(toToday ? [toToday] : []),
-                    ...(canRelease && !empty ? [{ label: "公開する", run: () => ((document.activeElement as HTMLElement | null)?.blur(), setAsking(true)) }] : []),
+                    ...((canRelease || more) && !empty ? [{ label: "公開する", run: () => ((document.activeElement as HTMLElement | null)?.blur(), setAsking(true)) }] : []),
                     ...(!toToday && toNext && !empty ? [{ label: "区切って次を書く", run: () => (leaf.flush(), toNext()) }] : []),
                   ],
                 }
@@ -667,7 +693,7 @@ function DayLeaf({
           {leaf.loaded && (released || !empty) ? (
             <button type="button" className={`visibility ${live ? "is-public" : ""}`} onClick={() => setAsking(true)}>
               <span className="visibility__dot" aria-hidden />
-              {work.suspended ? "公開は停止中" : work.visibility === "private" ? "自分だけの作品" : !released ? `${said}を公開する` : changed && !empty ? "公開中・直しあり" : "公開中"}
+              {work.suspended ? "公開は停止中" : work.visibility === "private" ? "自分だけの本" : !released ? `${said}を公開する` : changed && !empty ? "公開中・変更あり" : "公開中"}
             </button>
           ) : (
             <span className="leaf__count">

@@ -116,7 +116,7 @@ function draftsOf(workId: string) {
 function withDrafts(w: OwnWork): OwnWork {
   const more = draftsOf(w.id).filter((d) => d.day > w.last);
   if (!more.length) return w;
-  return { ...w, first: w.first || more[0]!.day, last: more[more.length - 1]!.day, written: w.written + more.length, chars: w.chars + more.reduce((n, d) => n + bodyChars(d.text), 0) };
+  return { ...w, first: w.first || more[0]!.day, last: more[more.length - 1]!.day, last_chars: bodyChars(more[more.length - 1]!.text), written: w.written + more.length, chars: w.chars + more.reduce((n, d) => n + bodyChars(d.text), 0) };
 }
 
 /** 書いた日の字数にも、まだ送れていない分を足す */

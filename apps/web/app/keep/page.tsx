@@ -68,7 +68,7 @@ export default function KeepPage() {
                 <ul className="keep-list">
                   <li>ここまで書いた本は、そのまま引き継がれます。</li>
                   <li>メールアドレスもパスワードも要りません。</li>
-                  <li>ほかの端末でも続きを書け、作品を公開できるようになります。</li>
+                  <li>ほかの端末でも続きを書け、本を公開できるようになります。</li>
                 </ul>
                 <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={keep}>
                   {busy ? "確かめています" : "Face IDや指紋で登録する"}

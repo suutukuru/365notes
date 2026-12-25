@@ -157,12 +157,12 @@ export function Backup({ userId }: { userId: string }) {
         await restoreWork(w);
         done++;
       } catch (e) {
-        why ||= e instanceof ApiError && e.code === "too_many_works" ? "作品の数が上限に達しています" : "通信か、ファイルの中身に問題があります";
+        why ||= e instanceof ApiError && e.code === "too_many_works" ? "本の数が上限に達しています" : "通信か、ファイルの中身に問題があります";
       }
     }
     setRestoring(false);
     setFound(null);
-    setResult(done === found.works.length ? `${done}作品を、新しい作品として足しました` : `${found.works.length}作品のうち${done}作品を足しました。残りは戻せませんでした（${why}）`);
+    setResult(done === found.works.length ? `${done}冊を、新しい本として足しました` : `${found.works.length}冊のうち${done}冊を足しました。残りは戻せませんでした（${why}）`);
   };
 
   return (
@@ -171,8 +171,8 @@ export function Backup({ userId }: { userId: string }) {
       <div className="panel settings">
         <div className="settings__row">
           <span>
-            すべての作品を保存
-            <small className="field__hint">{ready ? `${ready.length}作品をまとめました${ready.some((w) => w.kept) ? "（圏外のため、保存してある文です）" : ""}` : "一つのファイルにまとめます"}</small>
+            すべての本を保存
+            <small className="field__hint">{ready ? `${ready.length}冊をまとめました${ready.some((w) => w.kept) ? "（圏外のため、保存してある文です）" : ""}` : "一つのファイルにまとめます"}</small>
           </span>
           {ready ? (
             <button type="button" className="btn btn--primary btn--small" onClick={async () => setNote(OUTCOME[await saveFile(`365日_バックアップ_${stamp()}.json`, toBackup(ready), "application/json")])}>
@@ -187,7 +187,7 @@ export function Backup({ userId }: { userId: string }) {
         <div className="settings__row">
           <span>
             ファイルから復元
-            <small className="field__hint">新しい作品として足します。いまの作品は変わりません</small>
+            <small className="field__hint">新しい本として足します。いまの本は変わりません</small>
           </span>
           <button type="button" className="btn btn--ghost btn--small" onClick={() => fileRef.current?.click()}>
             選ぶ
@@ -213,7 +213,7 @@ export function Backup({ userId }: { userId: string }) {
         <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="restore-title" onClick={() => !restoring && setFound(null)}>
           <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
             <h2 id="restore-title" className="sheet__title">
-              {found.works.length}作品を復元しますか
+              {found.works.length}冊を復元しますか
             </h2>
             <ul className="restore-list">
               {found.works.map((w, i) => (
@@ -223,7 +223,7 @@ export function Backup({ userId }: { userId: string }) {
                 </li>
               ))}
             </ul>
-            <p className="muted small">新しい作品として足すので、同じ作品があれば二つになります。どれも「自分だけ」で戻ります。</p>
+            <p className="muted small">新しい本として足すので、同じ本があれば二つになります。どれも「自分だけ」で戻ります。</p>
             <div className="sheet__actions">
               <button type="button" className="btn btn--primary" disabled={restoring} onClick={restore}>
                 {restoring ? "戻しています" : "復元する"}

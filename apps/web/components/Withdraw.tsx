@@ -45,14 +45,14 @@ export function Withdraw() {
             </h2>
             <p className="muted small">登録（名前・ログイン方法・復旧コードなど）が消えます。元には戻せません。同じユーザーIDは、もう使えなくなります。</p>
             <p className="muted small">
-              <strong>作品は残ります。</strong>公開している作品は「退会した書き手」の作品として読まれ続け、非公開の作品はほかの利用者からは見えないまま残ります（片づけのために消すことがあります）。あなたの作品だという記録は残らないので、退会したあとは、直すことも消すこともできません。
+              <strong>本は残ります。</strong>公開している本は「退会した書き手」の本として読まれ続け、自分だけの本はほかの利用者からは見えないまま残ります（片づけのために消すことがあります）。あなたの本だという記録は残らないので、退会したあとは、直すことも消すこともできません。
             </p>
             <p className="muted small">
-              消したい作品があるときは、先に<Link href="/works" className="inline-link">自分の本</Link>から消してください。手元に残したいときは、この画面の「バックアップ」で保存できます。
+              消したい本があるときは、先に<Link href="/works" className="inline-link">自分の本</Link>から消してください。手元に残したいときは、この画面の「バックアップ」で保存できます。
             </p>
             <label className="check">
               <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
-              退会すると作品に手を入れられないことを確かめました
+              退会すると本に手を入れられないことを確かめました
             </label>
             {failed && (
               <p className="error" role="alert">

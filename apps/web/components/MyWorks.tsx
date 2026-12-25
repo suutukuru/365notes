@@ -53,7 +53,7 @@ export function MyWorks({ userId, profile }: { userId: string; profile: Profile 
           </ul>
           {!works.length && <p className="empty-note">まだ本がありません。小説でも、エッセイでも、7日の短い一冊からはじめられます。</p>}
           <Link href="/works/new" className={`btn btn--block ${works.length ? "btn--ghost" : "btn--primary"}`} style={{ marginTop: "1.2rem" }}>
-            新しい作品をはじめる
+            新しい本をはじめる
           </Link>
           <KeepSuggestion written={works.reduce((n, w) => n + w.written, 0)} />
         </>

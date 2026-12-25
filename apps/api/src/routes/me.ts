@@ -47,6 +47,8 @@ interface WorkRow {
   released_last: number;
   /** いちばん前の、書いた回 */
   first: number;
+  /** いちばん後ろの、書いた回の字数。まだ書いていなければ null */
+  last_chars: number | null;
   /** 表紙の「形-色」。空なら、おまかせ */
   cover: string;
   cheers: number;
@@ -342,7 +344,11 @@ const WORK_COLUMNS = `w.id, w.title, w.synopsis, w.start_date, w.days, w.writing
   w.dated, w.finished_at, w.written, w.chars, w.released, w.released_last, w.cover,
   (SELECT COALESCE(MIN(p.day), 0) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS first,
   (SELECT COALESCE(MAX(p.day), 0) FROM parts p WHERE p.work_id = w.id AND p.content <> '') AS last,
+  (SELECT p.char_count FROM parts p WHERE p.work_id = w.id AND p.content <> '' ORDER BY p.day DESC LIMIT 1) AS last_chars,
   (SELECT COUNT(*) FROM cheers ch WHERE ch.work_id = w.id) AS cheers`;
+
+/** はじめて出したとき、または、日付と結びつけない作品で書き足して出したときに、本棚の「新しく公開された順」の前へ出す。小さな直しでは動かさない */
+const releasedAt = (now: string) => `CASE WHEN released_at IS NULL OR (char_count >= released_chars + ${CONFIG.bumpChars} AND NOT (SELECT w.dated FROM works w WHERE w.id = work_id)) THEN ${now} ELSE released_at END`;
 
 function ownWork(db: D1Database, userId: string, id: string) {
   return db.prepare(`SELECT ${WORK_COLUMNS} FROM works w WHERE w.id = ? AND w.user_id = ?`).bind(id, userId).first<WorkRow>();
@@ -575,7 +581,7 @@ meRoutes.post("/works/:id/release", async (c) => {
   if (!Array.isArray(parts) || !parts.length || parts.length > CONFIG.maxParts || !parts.every((p) => Number.isInteger(p?.day) && isRevision(p?.revision))) return badRequest(c, "invalid_parts");
   const r = await db
     .prepare(
-      `UPDATE parts SET released_content = content, released_chars = char_count, released_at = COALESCE(released_at, ?1)
+      `UPDATE parts SET released_content = content, released_chars = char_count, released_at = ${releasedAt("?1")}
         WHERE work_id = ?2 AND content <> '' AND (released_content IS NULL OR released_content <> content)
           AND revision = json_extract(?3, '$."' || day || '"')
         RETURNING day`,
@@ -931,7 +937,7 @@ meRoutes.post("/works/:id/parts/:day/release", async (c) => {
   const db = c.env.DB;
   const r = await db
     .prepare(
-      `UPDATE parts SET released_content = content, released_chars = char_count, released_at = COALESCE(released_at, ?)
+      `UPDATE parts SET released_content = content, released_chars = char_count, released_at = ${releasedAt("?")}
         WHERE work_id = ? AND day = ? AND revision = ? AND content <> ''`,
     )
     .bind(new Date().toISOString(), t.work.id, t.day, body.revision)

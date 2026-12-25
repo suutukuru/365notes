@@ -63,8 +63,8 @@ export const setBookmark = (workId: string, spot: Spot | null) => {
     } catch {}
 };
 
-/** 日付と結びつけない作品で、次に開く回：最後の回をまだ公開していなければその続き、公開していれば新しい回 */
-export const resumeOf = (w: OwnWork) => (w.finished_at ? Math.max(1, w.last) : Math.min(CONFIG.maxParts, w.last && w.released_last >= w.last ? w.last + 1 : Math.max(1, w.last)));
+/** 日付と結びつけない作品で、続きを書くところ：いちばん後ろの文の、つづき。公開していても同じ。いっぱいに近いときだけ、次の白い頁 */
+export const resumeOf = (w: OwnWork) => (!w.finished_at && w.last && (w.last_chars ?? 0) >= CONFIG.continueUpTo ? Math.min(CONFIG.maxParts, w.last + 1) : Math.max(1, w.last));
 
 /** 一覧や詳細で読んだばかりの作品。次の画面を、読み直しを待たずに開くために、一度だけ使う */
 let fresh: { at: number; works: OwnWork[] } | null = null;

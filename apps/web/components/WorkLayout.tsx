@@ -32,7 +32,7 @@ export function WorkLayout({ work: initial }: { work: OwnWork }) {
   };
   return (
     <>
-      <h2 className="section-title">作品の体裁</h2>
+      <h2 className="section-title">本の体裁</h2>
       <p className="set__lead">本の形にしたときの決まりです。読む人にも、この通りに見えます。選ぶと、すぐ保存されます。</p>
       <Choice label={`${work.dated ? "一日" : "区切り"}ごとの、はじめに出すもの`} value={work.heading} options={headings(dayLabel(1, work), work.dated)} onPick={(heading) => void change({ heading })} />
       <Toggle

@@ -106,7 +106,7 @@ export default function MePage() {
         <h2 className="section-title">設定<Link href="/settings">読む画面の設定 ›</Link></h2>
         <dl className="panel settings">
           <div className="settings__row">
-            <dt>新しい作品の向き</dt>
+            <dt>新しい本の向き</dt>
             <dd>{profile.default_direction === "vertical" ? "縦書き" : "横書き"}</dd>
           </div>
           <div className="settings__row">

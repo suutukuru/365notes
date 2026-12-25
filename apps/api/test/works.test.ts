@@ -261,3 +261,27 @@ describe("表紙", () => {
     expect(((await (await anon().req("GET", `/api/works/${id}`)).json()) as any).work.cover).toBe("band-fuji");
   });
 });
+
+describe("公開中の文に書き足す", () => {
+  it("たくさん書き足して公開すると本棚の前へ出る。小さな直しでは動かない", async () => {
+    const u = await newUser();
+    const id = await newWork(u, { dated: false });
+    const at = async () => (await env.DB.prepare(`SELECT released_new AS t FROM works WHERE id = ?`).bind(id).first<{ t: string }>())!.t;
+    const day = async () => (await u.req("GET", `/api/me/works/${id}`)).json() as any;
+    await write(u, id, 1, "雨の朝だった。");
+    await release(u, id, 1);
+    const old = "2020-01-01T00:00:00.000Z";
+    const put = async (content: string) => {
+      const { part } = (await (await u.req("GET", `/api/me/works/${id}/parts/1`)).json()) as any;
+      expect((await u.req("PUT", `/api/me/works/${id}/parts/1`, { content, base_revision: part.revision })).status).toBe(200);
+    };
+    await env.DB.batch([env.DB.prepare(`UPDATE parts SET released_at = ? WHERE work_id = ?`).bind(old, id), env.DB.prepare(`UPDATE works SET released_new = ? WHERE id = ?`).bind(old, id)]);
+    await put("雨の朝だった。窓。");
+    expect((await release(u, id, 1, 2)).status).toBe(200);
+    expect(await at()).toBe(old);
+    await put("雨の朝だった。窓。" + "あ".repeat(120));
+    expect((await day()).work.last_chars).toBe(129);
+    expect((await release(u, id, 1, 3)).status).toBe(200);
+    expect(await at()).not.toBe(old);
+  });
+});

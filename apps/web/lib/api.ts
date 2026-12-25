@@ -213,6 +213,8 @@ export interface OwnWork {
   released_last: number;
   /** いちばん前の、書いた回（前の控えにはない） */
   first?: number;
+  /** いちばん後ろの、書いた回の字数（前の控えにはない） */
+  last_chars?: number | null;
   /** 表紙の「形-色」。空なら、おまかせ */
   cover?: string;
   writing_direction: Direction;

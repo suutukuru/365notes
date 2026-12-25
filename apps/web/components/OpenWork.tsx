@@ -20,7 +20,7 @@ export function Load({ id, quick = false, children }: { id: string; /** 前の�
     if (w) return setWork(w);
     api<{ work: OwnWork }>("GET", `/api/me/works/${id}`)
       .then((r) => setWork(r.work))
-      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? "この作品は見つかりませんでした" : "ひらけませんでした。読み込み直してください"));
+      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? "この本は見つかりませんでした" : "ひらけませんでした。読み込み直してください"));
   }, [id, quick]);
   if (error) return <p className="empty-note">{error}</p>;
   if (!work) return <Loading />;

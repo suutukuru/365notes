@@ -50,7 +50,7 @@ export function FinishWork({ userId, work, parts, onChange }: { userId: string; 
   return (
     <>
       <button type="button" className="row-btn" onClick={() => setAsking(true)}>
-        この作品を書き終える
+        この本を書き終える
       </button>
       {/* 下の帯より手前に出すため、画面のいちばん外に置く */}
       {asking && createPortal(
@@ -82,7 +82,7 @@ export function FinishWork({ userId, work, parts, onChange }: { userId: string; 
                 <h2 id="finish-title" className="sheet__title">
                   『{workTitle(work)}』を書き終えますか
                 </h2>
-                <p className="muted small">作品に「完結」と付きます。文はあとからでも直せて、いつでもまた書きはじめられます。</p>
+                <p className="muted small">本に「完結」と付きます。文はあとからでも直せて、いつでもまた書きはじめられます。</p>
                 {error}
                 <div className="sheet__actions">
                   <button type="button" className="btn btn--primary" disabled={busy} onClick={() => set(true)}>

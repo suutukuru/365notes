@@ -14,15 +14,14 @@ export type OwnTocPart = TocPart & { state: "written" | "released" | "changed"; 
 /** まだ公開していないところを、まとめて公開する */
 export function BulkRelease({ userId, work, parts, onDone, className = "text-btn" }: { userId: string; work: OwnWork; parts: OwnTocPart[]; onDone: () => void; className?: string }) {
   const [open, setOpen] = useState(false);
-  const [withChanged, setWithChanged] = useState(false);
+  // 日付と結びつけない作品では、公開したあとに書き足した続きのことが多いので、はじめから入れておく
+  const [withChanged, setWithChanged] = useState(!work.dated);
   const [busy, setBusy] = useState(false);
   const registered = useNeedsRegistration();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ released: number; left: number } | null>(null);
   const fresh = parts.filter((p) => p.state === "written" && p.char_count > 0);
   const changed = parts.filter((p) => p.state === "changed" && p.char_count > 0);
-  /** 一日が一頁の作品は「直した3日ぶん」、そうでなければ数えずに「直したところ」 */
-  const some = (what: string, n: number) => (work.dated ? `${what}${n}日ぶん` : `${what}ところ`);
   if (work.suspended || (!open && !fresh.length && !changed.length)) return null;
 
   const all = !fresh.length;
@@ -57,7 +56,7 @@ export function BulkRelease({ userId, work, parts, onDone, className = "text-btn
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        {all ? `${some("直した", changed.length)}を入れかえる` : `まとめて公開する${work.dated ? `（${fresh.length}日ぶん）` : ""}`}
+        {all ? (work.dated ? `直した${changed.length}日ぶんを入れかえる` : "書き足した分を公開する") : `まとめて公開する${work.dated ? `（${fresh.length}日ぶん）` : ""}`}
       </button>
       {/* 下の帯より手前に出すため、画面のいちばん外に置く */}
       {open && createPortal(
@@ -88,11 +87,13 @@ export function BulkRelease({ userId, work, parts, onDone, className = "text-btn
             ) : (
               <>
                 <h2 id="bulk-title" className="sheet__title">
-                  {work.dated ? `${picked.length}日ぶん` : all ? "直したところ" : "まだ公開していないところ"}を{all ? "入れかえ" : "公開し"}ますか
+                  {work.dated ? `${picked.length}日ぶん` : all ? "公開したあとに書いた分" : "まだ公開していないところ"}を{all && work.dated ? "入れかえ" : "公開し"}ますか
                 </h2>
                 <p className="muted small">
                   {all
-                    ? "読む人に見えている文が、直した文に入れかわります。"
+                    ? work.dated
+                      ? "読む人に見えている文が、直した文に入れかわります。"
+                      : "書き足したところや直したところが、読む人にも見えるようになります。"
                     : work.visibility === "private"
                       ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並びます。あとからやめることもできます。`
                       : `ほかの人が読めるようになります。あとから${work.dated ? "一日" : "一つ"}ずつ、やめることもできます。`}
@@ -100,7 +101,7 @@ export function BulkRelease({ userId, work, parts, onDone, className = "text-btn
                 {!all && changed.length > 0 && (
                   <label className="check">
                     <input type="checkbox" checked={withChanged} onChange={(e) => setWithChanged(e.target.checked)} />
-                    {some("公開したあとに直した", changed.length)}も、直した文に入れかえる
+                    {work.dated ? `公開したあとに直した${changed.length}日ぶんも、直した文に入れかえる` : "公開したあとに書き足した・直したところも、公開する"}
                   </label>
                 )}
                 {error && (
@@ -110,7 +111,7 @@ export function BulkRelease({ userId, work, parts, onDone, className = "text-btn
                 )}
                 <div className="sheet__actions">
                   <button type="button" className="btn btn--primary" disabled={busy} onClick={run}>
-                    {busy ? "送っています" : all ? "まとめて入れかえる" : "まとめて公開する"}
+                    {busy ? "送っています" : all ? (work.dated ? "まとめて入れかえる" : "公開する") : "まとめて公開する"}
                   </button>
                   <button type="button" className="btn btn--ghost" disabled={busy} onClick={close}>
                     やめる

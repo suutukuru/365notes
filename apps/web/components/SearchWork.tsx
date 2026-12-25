@@ -58,7 +58,7 @@ export function SearchWork({ userId, work }: { userId: string; work: OwnWork }) 
 
   return (
     <div className="search" role="search">
-      <input type="search" className="field__input" value={query} onFocus={load} onChange={(e) => (load(), setQuery(e.target.value))} placeholder="この作品の中を探す" aria-label="この作品の中を探す" enterKeyHint="search" />
+      <input type="search" className="field__input" value={query} onFocus={load} onChange={(e) => (load(), setQuery(e.target.value))} placeholder="この本の中を探す" aria-label="この本の中を探す" enterKeyHint="search" />
       {q && (
         <>
           <p className="field__hint" role="status">

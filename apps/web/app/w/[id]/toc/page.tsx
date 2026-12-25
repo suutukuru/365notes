@@ -83,7 +83,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
           {work.finished_at && <span className="badge">完結</span>}
         </h1>
         <p className="greeting__sub">
-          {work.dated ? `${work.written}日書いた・${work.released}日公開` : work.visibility === "private" ? "自分だけの作品" : !work.released ? "まだ公開していません" : work.released < work.written ? "一部を公開中" : "公開中"}
+          {work.dated ? `${work.written}日書いた・${work.released}日公開` : work.visibility === "private" ? "自分だけの本" : !work.released ? "まだ公開していません" : work.released < work.written ? "一部を公開中" : "公開中"}
           {work.cheers > 0 && `・${work.cheers}人が続きを楽しみにしています`}
         </p>
       </section>
@@ -91,7 +91,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
       <div className="pair">
         {!work.finished_at && (!work.dated || day >= 1) && (
           <Link href={`/w/${work.id}`} className="btn btn--primary">
-            {!work.dated ? `${wrote ? "続きを書く" : open === 1 ? "書きはじめる" : "次を書く"}` : day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
+            {!work.dated ? `${wrote || open > 1 ? "続きを書く" : "書きはじめる"}` : day > work.days ? "最後の日をひらく" : `今日の${wrote ? "続き" : "分"}を書く（第${day}日）`}
           </Link>
         )}
         {/* 本の形で、はじめから */}
@@ -135,7 +135,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
           parts={parts}
           dated={work.dated}
           hrefFor={(s) => `/w/${work.id}/${s}`}
-          mark={(p) => <span className={`toc__mark is-${p.state}`}>{p.state === "released" ? "公開" : p.state === "changed" ? "公開・直しあり" : ""}</span>}
+          mark={(p) => <span className={`toc__mark is-${p.state}`}>{p.state === "released" ? "公開" : p.state === "changed" ? "公開・変更あり" : ""}</span>}
         />
       ) : (
         <p className="empty-note">書いたものが、ここに並びます</p>

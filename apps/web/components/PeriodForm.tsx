@@ -12,7 +12,7 @@ export function SpanChoice({ span, onPick, compact = false }: { span: Span; onPi
   if (compact)
     return (
       <div className="span-start">
-        <div className="segmented" role="group" aria-label="作品の長さ">
+        <div className="segmented" role="group" aria-label="本の長さ">
           {SPANS.map((s) => (
             <button key={s.id} type="button" aria-pressed={span === s.id} onClick={() => onPick(s.id)}>
               {s.label}
@@ -69,7 +69,7 @@ export function DatedChoice({ dated, onPick }: { dated: boolean; onPick: (v: boo
         </button>
         <button type="button" role="radio" aria-checked={dated} className="choice" onClick={() => onPick(true)}>
           <span>結びつける</span>
-          <small>一日が一頁。日記のように書く作品に</small>
+          <small>一日が一頁。日記のように書く本に</small>
         </button>
       </div>
     </div>

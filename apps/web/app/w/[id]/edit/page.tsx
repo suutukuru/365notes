@@ -90,7 +90,7 @@ function Settings({ work }: { work: OwnWork }) {
   const open = `公開した${work.dated ? `${work.released}日ぶん` : "ところ"}`;
   const explain =
     vis === "private"
-      ? "作品があることも、ほかの人には分かりません。"
+      ? "本があることも、ほかの人には分かりません。"
       : work.released > 0
         ? `${open}が読まれています。まだ公開していないところは、ほかの人には見えません。`
         : "まだ何も公開していないので、ほかの人には見えていません。書く画面の上の「公開する」か、本の「詳細」の「まとめて公開する」で公開できます。";
@@ -142,7 +142,7 @@ function Settings({ work }: { work: OwnWork }) {
                   <p className="muted small">
                     {to === "private"
                       ? work.released === 0
-                        ? "作品があることも、ほかの人には分からなくなります。あとで公開に戻せます。"
+                        ? "本があることも、ほかの人には分からなくなります。あとで公開に戻せます。"
                         : "みんなの本棚から消え、ほかの人は読めなくなります。書いた文はそのまま残り、あとで公開に戻せます。"
                       : work.released > 0
                         ? `前に${open}が、すぐにほかの人から読めるようになり、みんなの本棚に並びます。`
@@ -168,7 +168,7 @@ function Settings({ work }: { work: OwnWork }) {
           document.body,
         )}
       <button type="button" className="text-btn" style={{ marginTop: "2.4rem", color: "var(--danger, var(--shu-ink))" }} onClick={() => setAsking(true)}>
-        この作品を消す
+        この本を消す
       </button>
       {asking && (
         <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="del-title" onClick={() => setAsking(false)}>

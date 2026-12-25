@@ -14,7 +14,7 @@ export default function NewWorkPage() {
         {({ userId, profile }) => (
           <main className="page fade-in">
             <section className="greeting">
-              <h1 className="greeting__date">作品をはじめる</h1>
+              <h1 className="greeting__date">本をはじめる</h1>
               <p className="greeting__sub">短い一冊からでも。長さは、あとからのばせます。</p>
             </section>
             <WorkForm userId={userId} profile={profile} onDone={(w) => {

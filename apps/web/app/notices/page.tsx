@@ -25,7 +25,7 @@ const SAYS: Record<Notice["kind"], (t: string) => string> = {
 };
 const NOTES: Partial<Record<Notice["kind"], string>> = {
   hidden: "ほかの人からは見えません。書いた文はそのまま残っていて、続きも書けます。",
-  deleted: "利用規約にもとづき、作品を消しました。",
+  deleted: "利用規約にもとづき、本を消しました。",
 };
 const when = (iso: string) => new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(iso));
 

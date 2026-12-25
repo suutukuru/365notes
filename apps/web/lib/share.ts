@@ -8,7 +8,7 @@ export const canShare = process.env.NEXT_PUBLIC_DEMO !== "1";
 
 /** 作品のリンクを送る：スマホでは送り先を選ぶ画面、なければ写す。返すのは画面に出す知らせ */
 export async function shareWork(work: { id: string; title: string }, author?: string): Promise<string> {
-  if (!canShare) return "お試し版の作品は、リンクを送れません";
+  if (!canShare) return "お試し版の本は、リンクを送れません";
   const url = `${location.origin}/read/${work.id}`;
   if (window.matchMedia("(pointer: coarse)").matches && navigator.share) {
     try {
