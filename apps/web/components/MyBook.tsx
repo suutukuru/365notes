@@ -14,6 +14,7 @@ import { directionOf, useView } from "@/lib/view";
 import { resumeOf, takeAhead, workTitle, type Page, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
 import { BookPages, type Peek } from "./BookPages";
+import { Chevron } from "./Chevron";
 import { Cover } from "./Cover";
 import { Editor, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
@@ -417,7 +418,7 @@ function DayLeaf({
   }, [userId, work.id, day, keep]);
   const invitation = (d: number) => (
     <button type="button" className="leaf__blank" onClick={() => startEditing(0)}>
-      {d === 1 ? "書き出しを、ここに。" : isNow(d) ? (work.dated ? "今日の続きを、ここに。" : "続きを、ここに。") : work.dated ? "この日の分を、ここに。" : "ここに、書けます。"}
+      {d === 1 ? "書きはじめを、ここに。" : isNow(d) ? (work.dated ? "今日の続きを、ここに。" : "続きを、ここに。") : work.dated ? "この日の分を、ここに。" : "ここに、書けます。"}
       <small>さわって書く</small>
     </button>
   );
@@ -474,7 +475,7 @@ function DayLeaf({
   const canMove = (d: 1 | -1) => (d > 0 ? spot.page < spot.pages - 1 : spot.page > 0) || canGo(d, leaf.neighbors);
   const arrow = (d: 1 | -1) => (
     <button type="button" className="leaf__arrow" onClick={() => turnRef.current?.(d)} disabled={!canMove(d)} aria-label={d > 0 ? "次の頁へ" : "前の頁へ"}>
-      {d > 0 === vertical ? "‹" : "›"}
+      <Chevron left={d > 0 === vertical} />
     </button>
   );
   const notice = failed ?? leaf.notice;
@@ -534,7 +535,7 @@ function DayLeaf({
                 : !released
                   ? `${label}を公開しますか`
                   : !live
-                    ? "この作品は非公開です"
+                    ? "自分だけの作品です"
                     : changed
                       ? "直す前の文が公開中です"
                       : `${label}は公開中です`}

@@ -57,7 +57,7 @@ export function BulkRelease({ userId, work, parts, onDone, className = "text-btn
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        {all ? `${some("直した", changed.length)}を、まとめて入れかえる` : `${some("まだ公開していない", fresh.length)}を、まとめて公開する`}
+        {all ? `${some("直した", changed.length)}を入れかえる` : `まとめて公開する${work.dated ? `（${fresh.length}日ぶん）` : ""}`}
       </button>
       {/* 下の帯より手前に出すため、画面のいちばん外に置く */}
       {open && createPortal(

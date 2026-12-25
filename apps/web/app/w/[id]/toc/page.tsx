@@ -74,7 +74,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
   const goal = long ? CONFIG.bookChars : work.days * CONFIG.dailyChars;
   const ratio = work.chars / goal;
   const headed = !!parts && hasHeadings(parts);
-  const views: [View, string][] = [...(headed ? [["headings", "目次"] as [View, string]] : []), ["parts", headed ? "書き出し" : "目次"]];
+  const views: [View, string][] = [...(headed ? [["headings", "見出し"] as [View, string]] : []), ["parts", "書いた順"]];
   const view = picked && views.some(([v]) => v === picked) ? picked : views[0]![0];
   const live = work.visibility === "public" && !work.suspended && work.released > 0;
 
@@ -136,7 +136,7 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
       {!!parts?.length && <SearchWork userId={userId} work={work} />}
       {views.length > 1 && (
         <div className="toc-head">
-          <div className="segmented" role="group" aria-label="表示">
+          <div className="segmented" role="group" aria-label="目次の並べ方">
             {views.map(([v, label]) => (
               <button key={v} type="button" aria-pressed={view === v} onClick={() => setPicked(v)}>
                 {label}
@@ -159,10 +159,10 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
         <p className="empty-note">書いたものが、ここに並びます</p>
       )}
       <div className="toc-foot">
-        {parts && <BulkRelease userId={userId} work={work} parts={parts} onDone={reload} />}
-        {live && <ShareLink work={work} />}
-        <Link href={`/w/${work.id}/edit`} className="text-btn">
-          表紙と設定・書き出し ›
+        {parts && <BulkRelease userId={userId} work={work} parts={parts} onDone={reload} className="btn btn--ghost btn--block toc-foot__open" />}
+        {live && <ShareLink work={work} className="row-btn" />}
+        <Link href={`/w/${work.id}/edit`} className="row-btn">
+          表紙と設定・書き出し
         </Link>
         {parts && <FinishWork userId={userId} work={work} parts={parts} onChange={reload} />}
       </div>

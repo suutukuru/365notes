@@ -94,7 +94,11 @@
 }
 .book__side {
   justify-self: start;
-  padding: 0.6rem 0.4rem 0.6rem 0;
+  padding: 0.7rem 0.5rem 0.7rem 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
 }
 .book__date {
   overflow: hidden;
@@ -109,6 +113,7 @@
 }
 .book__today {
   padding: 0.6rem 0.3rem;
+  font-weight: 700;
   color: var(--shu-ink);
 }
 .viewbtn {
@@ -525,11 +530,15 @@
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--ink-soft) 45%, transparent);
   border-radius: 50%;
-  font-size: 20px;
-  color: var(--ink-soft);
+  background: var(--paper-sheet);
+  color: var(--ink);
 }
 .leaf__arrow[disabled] {
+  border-color: transparent;
+  background: none;
   color: var(--rule-strong);
 }
 /* 高さは、いつも同じにする（ボタンの数で変わると、上の本の大きさまで変わってしまう） */
@@ -545,6 +554,9 @@
 }
 .leaf__mid .visibility {
   background-color: var(--paper-sheet);
+  border-color: color-mix(in srgb, var(--ink-soft) 45%, transparent);
+  font-weight: 600;
+  color: var(--ink);
 }
 @media (max-width: 359px) {
   .leaf__foot {
@@ -654,9 +666,17 @@
 .ed__where {
   min-height: 2.4rem;
 }
+@media (max-width: 359px) {
+  .ed__where {
+    gap: 0.2rem;
+    font-size: 11px;
+  }
+}
 .ed__where button {
   white-space: nowrap;
   padding: 0.5rem;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--shu-ink);
 }
 .ed {

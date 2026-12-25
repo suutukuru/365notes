@@ -89,14 +89,14 @@ function Settings({ work }: { work: OwnWork }) {
   };
   return (
     <>
-      <h2 className="section-title">公開</h2>
+      <h2 className="section-title">だれが読むか</h2>
       {!!work.suspended && <SuspendedNote />}
-      <div className="segmented" role="group" aria-label="作品の公開">
-        <button type="button" aria-pressed={vis === "private"} onClick={() => change("private")}>
-          非公開
-        </button>
+      <div className="segmented" role="group" aria-label="だれが読むか">
         <button type="button" aria-pressed={vis === "public"} onClick={() => change("public")}>
           公開
+        </button>
+        <button type="button" aria-pressed={vis === "private"} onClick={() => change("private")}>
+          自分だけ
         </button>
       </div>
       <p className="field__hint">

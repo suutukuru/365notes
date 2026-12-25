@@ -42,7 +42,7 @@ export default function PrivacyPage() {
           </tr>
           <tr>
             <td>作品ごとの、書いた日とその日の字数</td>
-            <td>書いた日の暦を、書いた本人に見せるため</td>
+            <td>書いた日のカレンダーを、書いた本人に見せるため</td>
           </tr>
           <tr>
             <td>「続きを楽しみにしてる」の記録</td>

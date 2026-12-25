@@ -49,7 +49,7 @@ export function FinishWork({ userId, work, parts, onChange }: { userId: string; 
   if (!work.written) return null;
   return (
     <>
-      <button type="button" className="text-btn" onClick={() => setAsking(true)}>
+      <button type="button" className="row-btn" onClick={() => setAsking(true)}>
         この作品を書き終える
       </button>
       {/* 下の帯より手前に出すため、画面のいちばん外に置く */}
@@ -68,7 +68,7 @@ export function FinishWork({ userId, work, parts, onChange }: { userId: string; 
                   {!!work.dated && `${work.written}日、`}{work.chars.toLocaleString()}字。おつかれさまでした。
                 </p>
                 <div className="sheet__actions">
-                  <Link href={`/w/${work.id}/1`} className="btn btn--primary btn--block">
+                  <Link href={`/w/${work.id}/${parts[0]?.day ?? 1}-0`} className="btn btn--primary btn--block">
                     はじめから読む
                   </Link>
                   <BulkRelease userId={userId} work={work} parts={parts} onDone={close} className="btn btn--ghost btn--block" />

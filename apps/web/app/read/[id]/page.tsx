@@ -94,7 +94,7 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
               見出し
             </button>
             <button type="button" aria-pressed={by === "parts"} onClick={() => setBy("parts")}>
-              書き出し
+              書いた順
             </button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
 import { daysInMonth, iso, WEEK_LABELS } from "@/lib/dates";
+import { Chevron } from "./Chevron";
 
 /** 升目に入る字数の書き方：1,234 / 1.2万 */
 export const amountText = (n: number) => (n >= 10_000 ? `${Math.floor(n / 1000) / 10}万` : n.toLocaleString());
@@ -85,10 +86,10 @@ export function Calendar({
         </h2>
         <div className="cal__arrows">
           <button type="button" className="cal__arrow" onClick={back ?? undefined} disabled={!back} aria-label={shownYear === null ? "前の月" : "前の年"}>
-            ‹
+            <Chevron left />
           </button>
           <button type="button" className="cal__arrow" onClick={forward ?? undefined} disabled={!forward} aria-label={shownYear === null ? "次の月" : "次の年"}>
-            ›
+            <Chevron left={false} />
           </button>
         </div>
       </div>

@@ -604,7 +604,7 @@ const Spark = memo(function Spark() {
   if (!text)
     return (
       <button type="button" onClick={draw}>
-        書きだしのヒントを見る
+        書きはじめのヒントを見る
       </button>
     );
   return (

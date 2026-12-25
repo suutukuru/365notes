@@ -5,7 +5,7 @@ import { spotPath, type Spot } from "@/lib/works";
 
 export const hasHeadings = (parts: TocPart[]) => parts.some((p) => p.headings.length > 0);
 
-/** 目次。by="headings" は書き手が文の中に置いた見出し、"parts" は書いた順の書き出し（一日が一頁の作品だけ、第何日かを添える） */
+/** 目次。by="headings" は書き手が文の中に置いた見出し、"parts" は書いた順に、その書きはじめ（一日が一頁の作品だけ、第何日かを添える） */
 export function Toc<P extends TocPart>({ parts, by, dated, hrefFor, mark }: { parts: P[]; by: "headings" | "parts"; dated: number; hrefFor: (spot: string) => string; mark?: (p: P) => React.ReactNode }) {
   const row = (spot: Spot, label: string, text: string, p?: P) => (
     <li key={`${spot.day}-${spot.at}`}>

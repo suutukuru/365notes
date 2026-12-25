@@ -50,7 +50,7 @@ export function VersionSheet({
         <div className="sheet__bar">
           {open ? (
             <button type="button" className="text-btn" onClick={() => setOpen(null)}>
-              ‹ もどる
+              ‹ 履歴
             </button>
           ) : (
             <h2 id="versions-title" className="sheet__title">

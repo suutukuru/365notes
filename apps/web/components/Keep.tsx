@@ -51,7 +51,7 @@ function ExportBook({ title, kind, type, name, hint, make }: { title: string; ki
         </button>
       )}
       <p className="field__hint" role="status">
-        {note || (ready ? `本ができました（${Math.max(0.1, ready.bytes.length / 1048576).toFixed(1)}MB）。${ready.kept ? "圏外のため、この端末に控えてある文で作りました。" : ""}` : hint)}
+        {note || (ready ? `本ができました（${Math.max(0.1, ready.bytes.length / 1048576).toFixed(1)}MB）。${ready.kept ? "圏外のため、この端末に保存してある文で作りました。" : ""}` : hint)}
       </p>
     </div>
   );
@@ -105,7 +105,7 @@ export function ExportWork({ userId, work, author }: { userId: string; work: Own
           <>
             <p className="small">
               書いた文を、一つにまとめました。
-              {text.ready.kept && "（圏外のため、この端末に控えてある文です）"}
+              {text.ready.kept && "（圏外のため、この端末に保存してある文です）"}
             </p>
             <div className="row-actions">
               <button type="button" className="btn btn--primary" onClick={async () => text.setNote(OUTCOME[await saveFile(`${name}.txt`, toText(text.ready!), "text/plain")])}>
@@ -121,7 +121,7 @@ export function ExportWork({ userId, work, author }: { userId: string; work: Own
           {text.note || "書いた順に並べます。"}
         </p>
       </div>
-      <p className="field__hint">電子書籍とPDFは、読む画面で選んでいる向きで作ります。どれにも、非公開のところや、まだ公開していない直しが入ります。</p>
+      <p className="field__hint">電子書籍とPDFは、読む画面で選んでいる向きで作ります。どれにも、自分だけの文や、まだ公開していない直しが入ります。</p>
     </>
   );
 }
@@ -172,7 +172,7 @@ export function Backup({ userId }: { userId: string }) {
         <div className="settings__row">
           <span>
             すべての作品を保存
-            <small className="field__hint">{ready ? `${ready.length}作品をまとめました${ready.some((w) => w.kept) ? "（圏外のため、控えてある文です）" : ""}` : "一つのファイルにまとめます"}</small>
+            <small className="field__hint">{ready ? `${ready.length}作品をまとめました${ready.some((w) => w.kept) ? "（圏外のため、保存してある文です）" : ""}` : "一つのファイルにまとめます"}</small>
           </span>
           {ready ? (
             <button type="button" className="btn btn--primary btn--small" onClick={async () => setNote(OUTCOME[await saveFile(`365日_バックアップ_${stamp()}.json`, toBackup(ready), "application/json")])}>
@@ -223,7 +223,7 @@ export function Backup({ userId }: { userId: string }) {
                 </li>
               ))}
             </ul>
-            <p className="muted small">新しい作品として足すので、同じ作品があれば二つになります。どれも非公開で戻ります。</p>
+            <p className="muted small">新しい作品として足すので、同じ作品があれば二つになります。どれも「自分だけ」で戻ります。</p>
             <div className="sheet__actions">
               <button type="button" className="btn btn--primary" disabled={restoring} onClick={restore}>
                 {restoring ? "戻しています" : "復元する"}

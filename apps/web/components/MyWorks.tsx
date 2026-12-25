@@ -43,7 +43,7 @@ export function MyWorks({ userId, profile }: { userId: string; profile: Profile 
                       <i style={{ width: `${Math.min(100, (w.chars / CONFIG.bookChars) * 100)}%` }} />
                     </span>
                     <span className="work__meta">
-                      {w.chars.toLocaleString()}字・{w.suspended ? "公開は停止中" : w.visibility === "private" ? "非公開" : w.released ? (w.dated ? `${w.released}日ぶん公開中` : w.released < w.written ? "一部を公開中" : "公開中") : "まだ公開していない"}
+                      {w.chars.toLocaleString()}字・{w.suspended ? "公開は停止中" : w.visibility === "private" ? "自分だけ" : w.released ? (w.dated ? `${w.released}日ぶん公開中` : w.released < w.written ? "一部を公開中" : "公開中") : "まだ公開していない"}
                       {w.cheers > 0 && `・${w.cheers}人が楽しみに`}
                     </span>
                   </span>
