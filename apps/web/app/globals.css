@@ -369,6 +369,17 @@ button {
 .text-btn:hover {
   color: var(--shu-ink);
 }
+/* いまの公開のしかたと、変えるボタン */
+.vis-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+.vis-now strong {
+  margin-left: 0.5em;
+  font-size: 1.1rem;
+}
 /* 行ごと押せるボタン。右の矢印で、押せることが分かるように */
 .row-btn {
   display: flex;
@@ -1310,12 +1321,6 @@ a.cal__cell:active {
   color: var(--ink-soft);
 }
 
-.toc-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 1.4rem 0 0.8rem;
-}
 .toc__row {
   display: flex;
   align-items: baseline;
@@ -1349,7 +1354,8 @@ a.cal__cell:active {
 }
 
 /* 書き手が付けた見出しの目次 */
-.toc--headings .toc__opening {
+.is-headed .toc__opening {
+  font-weight: 600;
   white-space: normal;
 }
 .toc-foot {

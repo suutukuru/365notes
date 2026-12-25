@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Gate } from "@/components/Gate";
 import { CoverPicker } from "@/components/CoverPicker";
 import { ExportWork } from "@/components/Keep";
@@ -67,16 +68,32 @@ function Settings({ work }: { work: OwnWork }) {
   const registered = useNeedsRegistration();
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const change = async (visibility: "public" | "private") => {
-    if (visibility === vis) return;
-    if (visibility === "public" && !registered({ to: `/w/${work.id}/edit`, why: "公開するには、登録と、書き手の名前が要ります。終わると、この本に戻ります。" })) return;
+  /** 切り替えの確かめ。done は、切り替え終わったあと */
+  const [turning, setTurning] = useState<null | "ask" | "busy" | "done">(null);
+  const to = vis === "public" ? "private" : "public";
+  const ask = () => {
+    if (to === "public" && !registered({ to: `/w/${work.id}/edit`, why: "公開するには、登録と、書き手の名前が要ります。終わると、この本に戻ります。" })) return;
+    setError(null);
+    setTurning("ask");
+  };
+  const change = async () => {
+    setTurning("busy");
     setError(null);
     try {
-      setVis((await api<{ work: OwnWork }>("PATCH", `/api/me/works/${work.id}`, { visibility })).work.visibility);
+      setVis((await api<{ work: OwnWork }>("PATCH", `/api/me/works/${work.id}`, { visibility: to })).work.visibility);
+      setTurning("done");
     } catch {
-      setError("公開の設定を変えられませんでした");
+      setError("変えられませんでした。通信を確かめて、もう一度お試しください");
+      setTurning("ask");
     }
   };
+  const open = `公開した${work.dated ? `${work.released}日ぶん` : "ところ"}`;
+  const explain =
+    vis === "private"
+      ? "作品があることも、ほかの人には分かりません。"
+      : work.released > 0
+        ? `${open}が読まれています。まだ公開していないところは、ほかの人には見えません。`
+        : "まだ何も公開していないので、ほかの人には見えていません。書く画面の上の「公開する」か、本の「詳細」の「まとめて公開する」で公開できます。";
   const remove = async () => {
     try {
       await api("DELETE", `/api/me/works/${work.id}`);
@@ -91,22 +108,65 @@ function Settings({ work }: { work: OwnWork }) {
     <>
       <h2 className="section-title">だれが読むか</h2>
       {!!work.suspended && <SuspendedNote />}
-      <div className="segmented" role="group" aria-label="だれが読むか">
-        <button type="button" aria-pressed={vis === "public"} onClick={() => change("public")}>
-          公開
-        </button>
-        <button type="button" aria-pressed={vis === "private"} onClick={() => change("private")}>
-          自分だけ
+      <div className="vis-now">
+        <span>
+          いまは<strong>{vis === "public" ? "公開" : "自分だけ"}</strong>
+        </span>
+        <button type="button" className="btn btn--ghost" onClick={ask}>
+          {to === "public" ? "公開に変える" : "自分だけに変える"}
         </button>
       </div>
-      <p className="field__hint">
-        {vis === "public"
-          ? work.released > 0
-            ? `公開した${work.dated ? `${work.released}日ぶん` : "ところ"}が読まれています。まだ公開していないところは、ほかの人には見えません。`
-            : "まだ何も公開していないので、ほかの人には見えていません。書く画面の上の「公開する」か、本の「詳細」の「まとめて公開する」で公開できます。"
-          : "作品があることも、ほかの人には分かりません。"}
-      </p>
-      {error && <p className="error">{error}</p>}
+      <p className="field__hint">{explain}</p>
+      {error && !turning && <p className="error">{error}</p>}
+      {turning &&
+        createPortal(
+          <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="vis-title" onClick={() => turning !== "busy" && setTurning(null)}>
+            <div className="sheet fade-in" onClick={(e) => e.stopPropagation()}>
+              {turning === "done" ? (
+                <>
+                  <h2 id="vis-title" className="sheet__title" role="status">
+                    {vis === "public" ? "公開に変えました" : "自分だけに変えました"}
+                  </h2>
+                  <p className="muted small">{explain}</p>
+                  <div className="sheet__actions">
+                    <button type="button" className="btn btn--primary btn--block" autoFocus onClick={() => setTurning(null)}>
+                      閉じる
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 id="vis-title" className="sheet__title">
+                    『{workTitle(work)}』を{to === "public" ? "公開に" : "自分だけに"}変えますか
+                  </h2>
+                  <p className="muted small">
+                    {to === "private"
+                      ? work.released === 0
+                        ? "作品があることも、ほかの人には分からなくなります。あとで公開に戻せます。"
+                        : "みんなの本棚から消え、ほかの人は読めなくなります。書いた文はそのまま残り、あとで公開に戻せます。"
+                      : work.released > 0
+                        ? `前に${open}が、すぐにほかの人から読めるようになり、みんなの本棚に並びます。`
+                        : "変えただけでは、まだ何も読まれません。このあと「公開する」を押したところだけが、ほかの人に読まれます。"}
+                  </p>
+                  {error && (
+                    <p className="error" role="alert">
+                      {error}
+                    </p>
+                  )}
+                  <div className="sheet__actions">
+                    <button type="button" className="btn btn--primary" disabled={turning === "busy"} onClick={change}>
+                      {turning === "busy" ? "変えています" : to === "public" ? "公開に変える" : "自分だけに変える"}
+                    </button>
+                    <button type="button" className="btn btn--ghost" disabled={turning === "busy"} onClick={() => setTurning(null)}>
+                      やめる
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
       <button type="button" className="text-btn" style={{ marginTop: "2.4rem", color: "var(--danger, var(--shu-ink))" }} onClick={() => setAsking(true)}>
         この作品を消す
       </button>

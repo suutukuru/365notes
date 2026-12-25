@@ -43,6 +43,7 @@ export function CoverPicker({ work, onChange }: { work: OwnWork; onChange: (w: O
   return (
     <section className="coverpick">
       <h2 className="section-title">表紙</h2>
+      <p className="set__lead">選ぶと、すぐ保存されます。</p>
       <div className="coverpick__show hero">
         <figure>
           <Cover {...work} mine />

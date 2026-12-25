@@ -12,7 +12,7 @@ import { Load } from "@/components/OpenWork";
 import { SearchWork } from "@/components/SearchWork";
 import { ShareLink } from "@/components/ShareLink";
 import { SuspendedNote } from "@/components/SuspendedNote";
-import { hasHeadings, Toc } from "@/components/Toc";
+import { Toc } from "@/components/Toc";
 import { api, type OwnWork, type WritingDay } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayNumber, todayIn } from "@/lib/dates";
@@ -30,13 +30,10 @@ export default function TocPage() {
   );
 }
 
-type View = "headings" | "parts";
-
 function WorkToc({ userId, work: initial, timezone }: { userId: string; work: OwnWork; timezone: string }) {
   const [work, setWork] = useState(initial);
   const today = todayIn(timezone);
   const end = addDays(work.start_date, work.days - 1);
-  const [picked, setPicked] = useState<View | null>(null);
   const [parts, setParts] = useState<OwnTocPart[] | null>(null);
   const [days, setDays] = useState<WritingDay[]>([]);
   // 暦は今日の月から（一日が一頁の作品では、始まる前・終わったあとは、作品の範囲の端）
@@ -73,9 +70,6 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
   const long = work.days > 31;
   const goal = long ? CONFIG.bookChars : work.days * CONFIG.dailyChars;
   const ratio = work.chars / goal;
-  const headed = !!parts && hasHeadings(parts);
-  const views: [View, string][] = [...(headed ? [["headings", "見出し"] as [View, string]] : []), ["parts", "書いた順"]];
-  const view = picked && views.some(([v]) => v === picked) ? picked : views[0]![0];
   const live = work.visibility === "public" && !work.suspended && work.released > 0;
 
   return (
@@ -134,23 +128,11 @@ function WorkToc({ userId, work: initial, timezone }: { userId: string; work: Ow
       )}
       <h2 className="section-title">目次</h2>
       {!!parts?.length && <SearchWork userId={userId} work={work} />}
-      {views.length > 1 && (
-        <div className="toc-head">
-          <div className="segmented" role="group" aria-label="目次の並べ方">
-            {views.map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setPicked(v)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {!parts ? (
         <Loading />
       ) : parts.length ? (
         <Toc
           parts={parts}
-          by={view}
           dated={work.dated}
           hrefFor={(s) => `/w/${work.id}/${s}`}
           mark={(p) => <span className={`toc__mark is-${p.state}`}>{p.state === "released" ? "公開" : p.state === "changed" ? "公開・直しあり" : ""}</span>}

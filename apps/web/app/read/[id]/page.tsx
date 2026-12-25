@@ -9,7 +9,7 @@ import { Cover } from "@/components/Cover";
 import { Shell } from "@/components/Masthead";
 import { ReportButton } from "@/components/ReportButton";
 import { ShareLink } from "@/components/ShareLink";
-import { hasHeadings, Toc } from "@/components/Toc";
+import { Toc } from "@/components/Toc";
 import { api, type PublicWork, type TocPart } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { bookmarkOf, setBookmark, spotPath, workTitle, type Spot } from "@/lib/works";
@@ -46,13 +46,11 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
   const { admin } = useSession();
   const router = useRouter();
   const [mark, setMark] = useState<Spot | null>(null);
-  const [by, setBy] = useState<"headings" | "parts">("headings");
   useEffect(() => setMark(bookmarkOf(work.id)), [work.id]);
   const first = parts[0]!.day;
   // 栞の日がひっこめられていたら、その次にある日から
   const there = mark && (parts.find((p) => p.day >= mark.day)?.day ?? null);
   const resume: Spot | null = mark && there && (there > first || mark.at > 0) ? { day: there, at: there === mark.day ? mark.at : 0 } : null;
-  const headed = hasHeadings(parts);
   return (
     <>
       <div className="door">
@@ -87,19 +85,7 @@ function Door({ data, setData }: { data: Data; setData: (d: Data) => void }) {
         <ShareLink work={work} author={work.author.display_name} />
       </div>
       <h2 className="section-title">目次</h2>
-      {headed && (
-        <div className="toc-head">
-          <div className="segmented" role="group" aria-label="目次の並べ方">
-            <button type="button" aria-pressed={by === "headings"} onClick={() => setBy("headings")}>
-              見出し
-            </button>
-            <button type="button" aria-pressed={by === "parts"} onClick={() => setBy("parts")}>
-              書いた順
-            </button>
-          </div>
-        </div>
-      )}
-      <Toc parts={parts} by={headed ? by : "parts"} dated={work.dated} hrefFor={(s) => `/read/${work.id}/${s}`} />
+      <Toc parts={parts} dated={work.dated} hrefFor={(s) => `/read/${work.id}/${s}`} />
       <ReportButton workId={work.id} authorHandle={work.author.handle} parts={parts} dated={work.dated} />
       {admin && (
         <>

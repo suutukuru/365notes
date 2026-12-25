@@ -3,24 +3,27 @@ import type { TocPart } from "@/lib/api";
 import { excerptText } from "@/lib/typeset";
 import { spotPath, type Spot } from "@/lib/works";
 
-export const hasHeadings = (parts: TocPart[]) => parts.some((p) => p.headings.length > 0);
-
-/** 目次。by="headings" は書き手が文の中に置いた見出し、"parts" は書いた順に、その書きはじめ（一日が一頁の作品だけ、第何日かを添える） */
-export function Toc<P extends TocPart>({ parts, by, dated, hrefFor, mark }: { parts: P[]; by: "headings" | "parts"; dated: number; hrefFor: (spot: string) => string; mark?: (p: P) => React.ReactNode }) {
-  const row = (spot: Spot, label: string, text: string, p?: P) => (
+/**
+ * 目次。書いた順に一つに並べ、書き手が見出しを置いたところは見出しで、置いていないところは書きはじめで出す。
+ * 一日が一頁の作品だけ、第何日かを添える
+ */
+export function Toc<P extends TocPart>({ parts, dated, hrefFor, mark }: { parts: P[]; dated: number; hrefFor: (spot: string) => string; mark?: (p: P) => React.ReactNode }) {
+  const row = (p: P, spot: Spot, text: string, first: boolean, headed: boolean) => (
     <li key={`${spot.day}-${spot.at}`}>
-      <Link href={hrefFor(spotPath(spot))} className="toc__row">
-        {label && <span className="toc__day">{label}</span>}
+      <Link href={hrefFor(spotPath(spot))} className={`toc__row ${headed ? "is-headed" : ""}`}>
+        {!!dated && <span className="toc__day">{first ? `第${p.day}日` : ""}</span>}
         <span className="toc__opening">{text}</span>
-        {p && mark?.(p)}
+        {first && mark?.(p)}
       </Link>
     </li>
   );
   return (
-    <ol className={`toc toc--${by}`}>
-      {by === "headings"
-        ? parts.flatMap((p) => p.headings.map((h) => row({ day: p.day, at: h.at }, "", excerptText(h.text))))
-        : parts.map((p) => row({ day: p.day, at: 0 }, dated ? `第${p.day}日` : "", excerptText(p.opening).trim().split("\n")[0] || "（空の頁）", p))}
+    <ol className="toc">
+      {parts.flatMap((p) =>
+        p.headings.length
+          ? p.headings.map((h, i) => row(p, { day: p.day, at: h.at }, excerptText(h.text), i === 0, true))
+          : [row(p, { day: p.day, at: 0 }, excerptText(p.opening).trim().split("\n")[0] || "（空の頁）", true, false)],
+      )}
     </ol>
   );
 }
