@@ -65,6 +65,8 @@ export interface Peek {
   blank?: ReactNode;
 }
 
+export type Enter = "first" | "last" | number | { rate: number };
+
 export interface BookPagesProps {
   text: string;
   direction: Direction;
@@ -76,8 +78,8 @@ export interface BookPagesProps {
   /** 柱（頁の上に小さく刷る題） */
   title: string;
   folio: string;
-  /** はじめに開く頁。数なら、その文字のある頁 */
-  enter?: "first" | "last" | number;
+  /** はじめに開く頁。数なら、その文字のある頁。rate なら、全体のそのあたり（0〜1） */
+  enter?: Enter;
   /** 文がまだないときに、紙の上に出すもの */
   blank?: ReactNode;
   /** めくった先の頁。まだ分からなければ null（白い紙を見せる） */
@@ -91,13 +93,17 @@ export interface BookPagesProps {
   onTap?: () => void;
   /** at：開いている頁の、はじめの文字の位置 */
   onPage?: (page: number, pages: number, at: number) => void;
+  /** 頁を一枚めくったとき（バーで飛んだときは呼ばない） */
+  onTurn?: () => void;
+  /** バーから、めくらずに頁を替える。at なら、その文字のある頁 */
+  seekRef?: React.MutableRefObject<((to: number | { at: number }) => void) | null>;
   /** 外の矢印ボタンから、めくる操作を呼ぶため */
   turnRef?: React.MutableRefObject<((dir: 1 | -1) => void) | null>;
   /** いま開いている頁の終わりの、文字の位置を尋ねる */
   endRef?: React.MutableRefObject<(() => { end: number; turned: boolean }) | null>;
 }
 
-export function BookPages({ text, direction, rules, heading, tail = null, title, folio, blank, peek, fixed, enter = "first", canEdge, onEdge, onTap, onPage, turnRef, endRef }: BookPagesProps) {
+export function BookPages({ text, direction, rules, heading, tail = null, title, folio, blank, peek, fixed, enter = "first", canEdge, onEdge, onTap, onPage, onTurn, seekRef, turnRef, endRef }: BookPagesProps) {
   const view = useView();
   const vertical = direction === "vertical";
   const stageRef = useRef<HTMLDivElement>(null);
@@ -207,8 +213,9 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     if (!entered.current) {
       entered.current = true;
       if (typeof enter === "number") anchor.current = enter;
-      if (enter === "last") anchor.current = offsetAtLine(out[last]![0]);
-      setPage(enter === "last" ? last : typeof enter === "number" ? pageOf(enter) : 0);
+      const near = typeof enter === "object" ? Math.round(enter.rate * last) : enter === "last" ? last : null;
+      if (near !== null) anchor.current = offsetAtLine(out[near]![0]);
+      setPage(near !== null ? near : typeof enter === "number" ? pageOf(enter) : 0);
     } else if (onTail.current) setPage(out.length);
     else if (anchor.current !== null) setPage(pageOf(anchor.current));
     else setPage((p) => (p === 0 ? 0 : Math.min(p, last)));
@@ -227,7 +234,8 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
   const textPages = pages?.length ?? 1;
   const count = textPages + (tail ? 1 : 0);
   const at = Math.min(page, count - 1);
-  useEffect(() => {
+  // 頁とバーの位置がずれて見えないよう、画面に出る前に知らせる
+  useLayoutEffect(() => {
     if (pages) onPage?.(Math.min(at, textPages - 1), textPages, onTail.current ? text.length : (anchor.current ?? 0));
   }, [onPage, at, textPages, pages, text]);
 
@@ -239,6 +247,7 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
 
   const settle = (t: Turn) => {
     busy.current = false;
+    onTurn?.();
     if (t.to === "edge") {
       // 次の日へ。画面はめくり終わった白い頁のまま、中身が入れかわるのを待つ
       busy.current = true;
@@ -258,6 +267,26 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
       setTurn(null);
     });
   };
+
+  /** バーで動かしているあいだは、同じ紙のまま中身だけずらす（頁ごとに作り直すと、長い文で指に遅れる） */
+  const slid = useRef(0);
+  useEffect(() => {
+    if (!seekRef) return;
+    seekRef.current = (target) => {
+      if (busy.current || !pages) return;
+      const line = typeof target === "number" ? 0 : lineOfOffset(target.at);
+      const to = typeof target === "number" ? Math.min(target, textPages - 1) : Math.max(0, pages.findIndex(([a, b]) => line >= a && line < b));
+      if (to === at) return;
+      slid.current += to - at;
+      turned.current = true;
+      onTail.current = false;
+      anchor.current = offsetAtLine(pages[to]![0]);
+      setPage(to);
+    };
+    return () => {
+      seekRef.current = null;
+    };
+  });
 
   const run = (from: number, to: number, ms: number, done: () => void) => {
     busy.current = true;
@@ -455,12 +484,12 @@ export function BookPages({ text, direction, rules, heading, tail = null, title,
     >
       {g && (
         <div className="stage__book" style={{ width: g.paperW, height: g.paperH }}>
-          <div key={at} className={`layer ${turn ? "is-from" : ""}`}>
+          <div key={at - slid.current} className={`layer ${turn ? "is-from" : ""}`}>
             {sheet(at)}
             {!text.trim() && blank}
           </div>
           {other !== null && (
-            <div key={other} className="layer is-to" aria-hidden>
+            <div key={other - slid.current} className="layer is-to" aria-hidden>
               {sheet(other)}
             </div>
           )}

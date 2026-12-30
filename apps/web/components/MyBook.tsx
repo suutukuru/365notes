@@ -4,22 +4,23 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNeedsRegistration } from "@/lib/register";
 import { flushSync } from "react-dom";
-import { api, rulesOf, type Heading, type OwnWork, type Profile } from "@/lib/api";
+import { api, rulesOf, type Heading, type OwnWork, type Profile, type TocPart } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { addDays, dayLabel, dayNumber, kanjiMonthDay, monthDay, todayIn, weekday } from "@/lib/dates";
 import { offlineEnabled } from "@/lib/offline";
 import { loadLocal } from "@/lib/draftStore";
-import { savesDone, STATUS_LABEL, usePart, type Seed } from "@/lib/usePart";
+import { pendingSaves, savesDone, STATUS_LABEL, usePart, type Seed } from "@/lib/usePart";
 import { directionOf, useView } from "@/lib/view";
 import { resumeOf, takeAhead, workTitle, type Page, type Spot } from "@/lib/works";
 import { BookOpening, shouldPlayOpening } from "./BookOpening";
-import { BookPages, type Peek } from "./BookPages";
+import { BookPages, type Enter, type Peek } from "./BookPages";
 import { Chevron } from "./Chevron";
 import { Cover } from "./Cover";
 import { Editor, type EditorHandle } from "./Editor";
 import { Shell, TabBar } from "./Masthead";
 import { ModeSwitch } from "./ModeSwitch";
 import { pageHeading } from "./PageHeading";
+import { SeekBar } from "./SeekBar";
 import { ShareLink } from "./ShareLink";
 import { SuspendedNote } from "./SuspendedNote";
 import { canHideBars, ShowBars } from "./ShowBars";
@@ -52,7 +53,6 @@ export function setBookShowsBlank(show: boolean) {
 
 const dateLine = (d: string) => `${monthDay(d)}（${weekday(d)}）`;
 
-type Enter = "first" | "last" | number;
 type N = { prev: number | null; next: number | null };
 
 export function MyBook({
@@ -191,6 +191,34 @@ export function MyBook({
     [target, seedOf, prepare],
   );
 
+  // ------------------------------------------------------------ バーで飛ぶ
+  const [parts, setParts] = useState<TocPart[]>([]);
+  useEffect(() => {
+    if (editing) return;
+    let here = true;
+    void (pendingSaves() ?? Promise.resolve())
+      .then(() => api<{ parts: TocPart[] }>("GET", `/api/me/works/${work.id}`))
+      .then((r) => here && setParts(r.parts))
+      .catch(() => {});
+    return () => void (here = false);
+  }, [editing, last, work.id]);
+  /** 飛ぶ前の頁。一枚めくったら、そこで読みはじめたとみなして忘れる */
+  const [origin, setOrigin] = useState<{ day: number; at: number } | null>(null);
+  useEffect(() => {
+    if (editing) setOrigin(null);
+  }, [editing]);
+  const jumps = useRef(0);
+  const jump = useCallback(
+    async (to: number, where: Enter) => {
+      const mine = ++jumps.current;
+      if (!seedOf(to)) await Promise.race([prepare(to), new Promise((r) => setTimeout(r, 4000))]);
+      if (mine !== jumps.current) return;
+      setEnter(where);
+      setDay(to);
+    },
+    [seedOf, prepare],
+  );
+
   /** 作品の決まり・公開の設定を変える */
   const change = useCallback(
     async (body: Record<string, unknown>) => {
@@ -293,7 +321,11 @@ export function MyBook({
         prepare={prepare}
         keep={keep}
         target={target}
-        onEdge={leave}
+        onEdge={(d, n) => (jumps.current++, leave(d, n))}
+        parts={parts}
+        origin={origin}
+        setOrigin={setOrigin}
+        jump={jump}
         canGo={(d, n) => target(d, n) !== null}
         change={change}
         settings={settings}
@@ -330,6 +362,10 @@ function DayLeaf({
   back,
   writeRef,
   onEdge,
+  parts,
+  origin,
+  setOrigin,
+  jump,
   canGo,
   change,
   settings,
@@ -359,6 +395,11 @@ function DayLeaf({
   /** 上の帯の「書く」から呼ぶ */
   writeRef: React.MutableRefObject<(() => void) | null>;
   onEdge: (delta: 1 | -1, n: N) => Promise<boolean>;
+  parts: TocPart[];
+  /** バーで飛ぶ前にいた頁 */
+  origin: { day: number; at: number } | null;
+  setOrigin: (o: { day: number; at: number } | null) => void;
+  jump: (day: number, where: Enter) => Promise<void>;
   canGo: (delta: 1 | -1, n: N) => boolean;
   change: (body: Record<string, unknown>) => Promise<void>;
   settings: boolean;
@@ -382,8 +423,11 @@ function DayLeaf({
   };
   /** 「読む」を押したときに書いていた位置。頁をめくらずに「書く」へ戻ったら、ここから続ける */
   const [wrote, setWrote] = useState<{ at: number; placed: boolean } | null>(null);
-  const [spot, setSpot] = useState({ page: 0, pages: 1 });
-  const onPage = useCallback((page: number, pages: number) => setSpot({ page, pages }), []);
+  const [spot, setSpot] = useState({ page: 0, pages: 1, at: 0 });
+  const onPage = useCallback((page: number, pages: number, at: number) => setSpot({ page, pages, at }), []);
+  const seekRef = useRef<((to: number | { at: number }) => void) | null>(null);
+  /** バーを動かしはじめたときの頁 */
+  const before = useRef({ day, at: 0 });
 
   const startEditing = (offset: number) => {
     if (toEnd) return toEnd();
@@ -683,9 +727,31 @@ function DayLeaf({
             endRef={endRef}
             onPage={onPage}
             turnRef={turnRef}
+            seekRef={seekRef}
+            onTurn={() => setOrigin(null)}
           />
         )}
       </main>
+      <SeekBar
+        parts={parts}
+        dated={work.dated}
+        day={day}
+        page={spot.page}
+        pages={spot.pages}
+        vertical={vertical}
+        onStart={() => (before.current = { day, at: spot.at })}
+        onSeek={(p) => seekRef.current?.(p)}
+        onEnd={(far) => far && !origin && setOrigin(before.current)}
+        onJump={(d, rate) => (leaf.flush(), jump(d, { rate }))}
+        onReturn={
+          origin &&
+          (() => {
+            setOrigin(null);
+            if (origin.day === day) seekRef.current?.({ at: origin.at });
+            else void jump(origin.day, origin.at);
+          })
+        }
+      />
 
       <footer className="leaf__foot">
         {arrow(vertical ? 1 : -1)}

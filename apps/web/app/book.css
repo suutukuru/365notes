@@ -38,8 +38,8 @@
   background: var(--desk);
 }
 .reader {
-  grid-template-rows: auto minmax(0, 1fr);
-  padding-bottom: calc(0.7rem + env(safe-area-inset-bottom));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding-bottom: calc(0.4rem + env(safe-area-inset-bottom));
 }
 /* 書いているあいだは、キーボードに隠れないよう見えている範囲に固定する */
 .book.is-editing {
@@ -88,6 +88,7 @@
 }
 .is-quiet .book__bar,
 .is-quiet .leaf__foot,
+.is-quiet .seek,
 .is-quiet .tabbar {
   opacity: 0;
   pointer-events: none;
@@ -513,6 +514,111 @@
   font-size: 12px;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
+}
+/* 本の中を移るバー。高さはいつも同じ。さわれるところは、紙の下の余白まで広げる */
+.seek {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 40rem;
+  height: 1.9rem;
+  margin: 0 auto;
+  padding: 0 0.6rem;
+  transition: opacity 0.2s var(--ease);
+}
+.seek__hit {
+  flex: 1;
+  min-width: 0;
+  height: 2.6rem;
+  margin-top: -0.7rem;
+  padding: 0 0.9rem;
+  display: flex;
+  align-items: center;
+  padding-top: 0.7rem;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.seek__hit[aria-disabled="true"] {
+  cursor: default;
+}
+.seek__line {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink-soft) 32%, transparent);
+}
+.seek__hit[aria-disabled="true"] .seek__line {
+  opacity: 0.5;
+}
+.seek__done {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 2px;
+  background: var(--shu-ink);
+}
+.seek__knob {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--paper-sheet);
+  border-radius: 50%;
+  background: var(--shu-ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%);
+}
+.seek__knob.is-held {
+  width: 24px;
+  height: 24px;
+}
+.seek__return {
+  flex: none;
+  height: 1.9rem;
+  padding: 0 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--ink-soft) 45%, transparent);
+  border-radius: 999px;
+  background: var(--paper-sheet);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
+}
+/* 指に隠れないよう、バーより上に出す */
+.seek__tip {
+  position: absolute;
+  bottom: calc(100% + 1.2rem);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  width: max-content;
+  max-width: min(20rem, 86vw);
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.6rem;
+  background: var(--paper-sheet);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  pointer-events: none;
+}
+.seek__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 700;
 }
 .leaf__foot {
   transition: opacity 0.2s var(--ease);

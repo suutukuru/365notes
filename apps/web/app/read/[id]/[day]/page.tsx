@@ -4,18 +4,18 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheerButton } from "@/components/CheerButton";
-import { BookPages, type Peek } from "@/components/BookPages";
+import { BookPages, type Enter, type Peek } from "@/components/BookPages";
 import { canHideBars, ShowBars } from "@/components/ShowBars";
+import { SeekBar } from "@/components/SeekBar";
 import { pageHeading } from "@/components/PageHeading";
 import { SettingsSheet, ViewButton, ViewPanel } from "@/components/ViewPanel";
-import { api, rulesOf, type Heading, type PublicWork } from "@/lib/api";
+import { api, rulesOf, type Heading, type PublicWork, type TocPart } from "@/lib/api";
 import { directionOf, useView } from "@/lib/view";
 import { bookmarkOf, parseSpot, replacePath, setBookmark, spotPath, workTitle } from "@/lib/works";
 import { Loading } from "@/components/Loading";
 
 type Part = { part: { day: number; content: string; char_count: number; heading: Heading; date: string | null }; prev: number | null; next: number | null };
-type Enter = "first" | "last" | number;
-type Info = { work: PublicWork; cheered: boolean };
+type Info = { work: PublicWork; parts: TocPart[]; cheered: boolean };
 
 /** 作品を続けて読む。その日を読み終えてめくると次の日へ。いちばん新しい日のあとに「続きを楽しみにしてる」 */
 export default function ReadDayPage() {
@@ -105,19 +105,35 @@ export default function ReadDayPage() {
    * 栞：読み進めたところまでを覚える。前の頁を見返しても戻らない。
    * 目次から先へ飛んだだけでは動かさず、そこで一度めくったら、読みはじめたとみなす
    */
+  const [spot, setSpot] = useState({ page: 0, pages: 1, at: 0 });
+  /** バーで動かしているあいだは、栞も URL も書きかえない（続けて書きかえすぎると、ブラウザに止められる） */
+  const sliding = useRef(false);
+  const seekRef = useRef<((to: number | { at: number }) => void) | null>(null);
+  /** バーで飛ぶ前にいた頁。一枚めくったら忘れる */
+  const [origin, setOrigin] = useState<{ day: number; at: number } | null>(null);
+  const before = useRef({ day: 0, at: 0 });
+  const spotNow = useRef(0);
   const onPage = useCallback(
-    (_page: number, _pages: number, at: number) => {
+    (page: number, pages: number, at: number) => {
+      spotNow.current = at;
+      setSpot((s) => (s.page === page && s.pages === pages && s.at === at ? s : { page, pages, at }));
+      if (sliding.current) return;
       const day = shown.current;
-      const spot = spotPath({ day, at });
-      if (!day || spot === place.current) return;
+      const here = spotPath({ day, at });
+      if (!day || here === place.current) return;
       if (place.current) turned.current = true;
-      place.current = spot;
-      replacePath(`/read/${id}/${spot}`);
+      place.current = here;
+      replacePath(`/read/${id}/${here}`);
       const mark = bookmarkOf(id);
       if (!mark || (turned.current && (day > mark.day || (day === mark.day && at > mark.at)))) setBookmark(id, { day, at });
     },
     [id],
   );
+  /** 飛んだ先は、目次から飛んだときと同じ扱い：一枚めくるまで、栞は動かさない */
+  const landed = () => {
+    turned.current = false;
+    place.current = "";
+  };
 
   if (error && (!cur || !info))
     return (
@@ -165,6 +181,8 @@ export default function ReadDayPage() {
           canEdge={(d) => !!(d > 0 ? next : prev)}
           onEdge={(d) => open((d > 0 ? next : prev)!, d > 0 ? "first" : "last")}
           onPage={onPage}
+          onTurn={() => setOrigin(null)}
+          seekRef={seekRef}
           onTap={() => setQuiet((q) => !q && canHideBars())}
           tail={
             next ? null : (
@@ -176,7 +194,7 @@ export default function ReadDayPage() {
                     workId={id}
                     authorHandle={work.author.handle}
                     value={{ cheers: work.cheers, cheered: info.cheered }}
-                    onChange={(c) => setInfo({ work: { ...work, cheers: c.cheers }, cheered: c.cheered })}
+                    onChange={(c) => setInfo({ ...info, work: { ...work, cheers: c.cheers }, cheered: c.cheered })}
                   />
                 )}
                 {work.author.handle && (
@@ -189,6 +207,39 @@ export default function ReadDayPage() {
           }
         />
       </main>
+      <SeekBar
+        parts={info.parts}
+        dated={work.dated}
+        day={part.day}
+        page={spot.page}
+        pages={spot.pages}
+        vertical={direction === "vertical"}
+        onStart={() => {
+          sliding.current = true;
+          before.current = { day: part.day, at: spot.at };
+        }}
+        onSeek={(p) => seekRef.current?.(p)}
+        onEnd={(far) => {
+          sliding.current = false;
+          if (far && !origin) setOrigin(before.current);
+          landed();
+          // 頁はもう替わっているので、ここで URL を合わせる
+          onPage(spot.page, spot.pages, spotNow.current);
+        }}
+        onJump={(d, rate) => {
+          landed();
+          return open(d, { rate });
+        }}
+        onReturn={
+          origin &&
+          (() => {
+            setOrigin(null);
+            landed();
+            if (origin.day === part.day) seekRef.current?.({ at: origin.at });
+            else void open(origin.day, origin.at);
+          })
+        }
+      />
       {settings && <SettingsSheet title="表示設定" onClose={() => setSettings(false)}><ViewPanel /></SettingsSheet>}
     </div>
   );
