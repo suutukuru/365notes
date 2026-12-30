@@ -178,12 +178,16 @@ export function MyBook({
     [knownOf, keep, userId, work.id],
   );
 
+  /** 最後に頼まれた行き先だけへ移る */
+  const jumps = useRef(0);
   const leave = useCallback(
     async (delta: 1 | -1, n: N) => {
       const t = target(delta, n);
       if (!t) return false;
+      const mine = ++jumps.current;
       // まだ用意できていなければ、少しだけ待つ
       if (!seedOf(t)) await Promise.race([prepare(t), new Promise((r) => setTimeout(r, 4000))]);
+      if (mine !== jumps.current) return false;
       setEnter(delta > 0 ? "first" : "last");
       setDay(t);
       return true;
@@ -192,22 +196,23 @@ export function MyBook({
   );
 
   // ------------------------------------------------------------ バーで飛ぶ
-  const [parts, setParts] = useState<TocPart[]>([]);
+  const [parts, setParts] = useState<TocPart[] | null>(null);
   useEffect(() => {
     if (editing) return;
     let here = true;
     void (pendingSaves() ?? Promise.resolve())
       .then(() => api<{ parts: TocPart[] }>("GET", `/api/me/works/${work.id}`))
       .then((r) => here && setParts(r.parts))
-      .catch(() => {});
+      .catch(() => here && setParts((p) => p ?? []));
     return () => void (here = false);
   }, [editing, last, work.id]);
   /** 飛ぶ前の頁。一枚めくったら、そこで読みはじめたとみなして忘れる */
   const [origin, setOrigin] = useState<{ day: number; at: number } | null>(null);
   useEffect(() => {
-    if (editing) setOrigin(null);
+    if (!editing) return;
+    setOrigin(null);
+    jumps.current++; // 書きはじめたら、読み込み中だった行き先へは移らない
   }, [editing]);
-  const jumps = useRef(0);
   const jump = useCallback(
     async (to: number, where: Enter) => {
       const mine = ++jumps.current;
@@ -321,7 +326,7 @@ export function MyBook({
         prepare={prepare}
         keep={keep}
         target={target}
-        onEdge={(d, n) => (jumps.current++, leave(d, n))}
+        onEdge={leave}
         parts={parts}
         origin={origin}
         setOrigin={setOrigin}
@@ -395,7 +400,7 @@ function DayLeaf({
   /** 上の帯の「書く」から呼ぶ */
   writeRef: React.MutableRefObject<(() => void) | null>;
   onEdge: (delta: 1 | -1, n: N) => Promise<boolean>;
-  parts: TocPart[];
+  parts: TocPart[] | null;
   /** バーで飛ぶ前にいた頁 */
   origin: { day: number; at: number } | null;
   setOrigin: (o: { day: number; at: number } | null) => void;

@@ -6,9 +6,12 @@ import { excerptText } from "@/lib/typeset";
 
 /** 一頁のおよその字数。まだ開いていない日の頁数を見積もるのに使い、長い文を開くたびに実際の値へ寄せる */
 let perPage = 450;
+/** 指を離した時刻。離したところに「元の頁へ」が出るので、同じ指の動きで続けて届く click は受けない */
+let endedAt = 0;
 
 interface Props {
-  parts: TocPart[];
+  /** 目次。まだ届いていなければ null（行き先が決まらないので、動かせない） */
+  parts: TocPart[] | null;
   dated: number;
   /** いま開いているところ */
   day: number;
@@ -32,13 +35,18 @@ interface Props {
  * 縦書きの本は、めくる向きに合わせて右がはじめ。開いている文の中はその場で頁が変わり、ほかの日は指を離したときに開く。
  * 高さはいつも同じ（変わると、上の本の大きさまで変わってしまう）
  */
-export function SeekBar({ parts, dated, day, page, pages, vertical, onStart, onSeek, onEnd, onJump, onReturn }: Props) {
+export function SeekBar({ parts: given, dated, day, page, pages, vertical, onStart, onSeek, onEnd, onJump, onReturn }: Props) {
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const hold = useRef<{ id: number; from: number; to: number } | null>(null);
   const turn = useRef(0);
 
+  /** 動かしているあいだに目次が新しくなっても、指の下の行き先は変えない */
+  const kept = useRef(given);
+  if (!hold.current) kept.current = given;
+  const known = kept.current;
   const { list, total } = useMemo(() => {
+    const parts = known ?? [];
     const here = parts.find((p) => p.day === day);
     if (here && pages > 2) perPage = here.char_count / pages;
     // 書いたばかり・白い頁は、目次にまだない
@@ -51,7 +59,8 @@ export function SeekBar({ parts, dated, day, page, pages, vertical, onStart, onS
       return item;
     });
     return { list, total: at };
-  }, [parts, day, pages]);
+  }, [known, day, pages]);
+  const can = !!known && total > 1;
   const find = (i: number) => list.filter((p) => p.from <= i).pop()!;
   const now = list.find((p) => p.day === day)!.from + page;
   const shown = Math.min(drag ?? now, total - 1);
@@ -69,6 +78,7 @@ export function SeekBar({ parts, dated, day, page, pages, vertical, onStart, onS
     const h = hold.current;
     hold.current = null;
     if (!h) return;
+    endedAt = performance.now();
     const p = find(h.to);
     const mine = ++turn.current;
     onEnd(p.day !== day || Math.abs(h.to - h.from) > 1);
@@ -96,15 +106,15 @@ export function SeekBar({ parts, dated, day, page, pages, vertical, onStart, onS
       <div
         className="seek__hit"
         role="slider"
-        tabIndex={total > 1 ? 0 : -1}
+        tabIndex={can ? 0 : -1}
         aria-label="本の中の位置"
         aria-valuemin={1}
         aria-valuemax={total}
         aria-valuenow={shown + 1}
         aria-valuetext={[name, place].filter(Boolean).join("、")}
-        aria-disabled={total < 2}
+        aria-disabled={!can}
         onPointerDown={(e) => {
-          if (total < 2 || !e.isPrimary || hold.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+          if (!can || !e.isPrimary || hold.current || (e.pointerType === "mouse" && e.button !== 0)) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           start(e.pointerId);
           setDrag(now);
@@ -115,7 +125,7 @@ export function SeekBar({ parts, dated, day, page, pages, vertical, onStart, onS
         onPointerCancel={(e) => hold.current?.id === e.pointerId && void end()}
         // 左右の矢印は、画面のほうで一頁ずつめくる
         onKeyDown={(e) => {
-          if ((e.key !== "Home" && e.key !== "End") || total < 2 || hold.current) return;
+          if ((e.key !== "Home" && e.key !== "End") || !can || hold.current) return;
           e.preventDefault();
           start(-1);
           move(e.key === "Home" ? 0 : total - 1);
@@ -123,7 +133,7 @@ export function SeekBar({ parts, dated, day, page, pages, vertical, onStart, onS
         }}
       >
         <div ref={line} className="seek__line">
-          {total > 1 && (
+          {can && (
             <>
               <span className="seek__done" style={{ width: `${rate * 100}%`, [vertical ? "right" : "left"]: 0 }} />
               <span className={`seek__knob ${drag !== null ? "is-held" : ""}`} style={{ left: `${(vertical ? 1 - rate : rate) * 100}%` }} />
@@ -132,7 +142,7 @@ export function SeekBar({ parts, dated, day, page, pages, vertical, onStart, onS
         </div>
       </div>
       {onReturn && drag === null && (
-        <button type="button" className="seek__return" onClick={onReturn}>
+        <button type="button" className="seek__return" onClick={() => performance.now() - endedAt > 400 && onReturn()}>
           元の頁へ
         </button>
       )}
