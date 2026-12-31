@@ -260,7 +260,7 @@ export function MyBook({
             <p className="hero__title" style={{ marginTop: "1.6rem" }}>
               {kanjiMonthDay(work.start_date)}に、はじまります
             </p>
-            <p className="hero__lead">あと{1 - rawToday}日。その日になったら、第一日の頁が開きます。</p>
+            <p className="hero__lead">あと{1 - rawToday}日。その日になったら、第一日のページが開きます。</p>
             <Link href="/works" className="btn btn--ghost">
               ほかの本をひらく
             </Link>
@@ -543,7 +543,7 @@ function DayLeaf({
 
   const canMove = (d: 1 | -1) => (d > 0 ? spot.page < spot.pages - 1 : spot.page > 0) || canGo(d, leaf.neighbors);
   const arrow = (d: 1 | -1) => (
-    <button type="button" className="leaf__arrow" onClick={() => turnRef.current?.(d)} disabled={!canMove(d)} aria-label={d > 0 ? "次の頁へ" : "前の頁へ"}>
+    <button type="button" className="leaf__arrow" onClick={() => turnRef.current?.(d)} disabled={!canMove(d)} aria-label={d > 0 ? "次のページへ" : "前のページへ"}>
       <Chevron left={d > 0 === vertical} />
     </button>
   );
@@ -613,7 +613,7 @@ function DayLeaf({
             </h2>
             <p className="muted small">
               {released && empty
-                ? "手元の頁は空ですが、前に公開した文が残っています。読めないようにするには、公開をやめてください。"
+                ? "手元のページは空ですが、前に公開した文が残っています。読めないようにするには、公開をやめてください。"
                 : work.visibility === "private"
                   ? `『${workTitle(work)}』はまだ公開していません。公開すると、みんなの本棚に並び、公開した${work.dated ? "日" : "ところ"}だけが読まれます。`
                   : !released
@@ -711,7 +711,7 @@ function DayLeaf({
 
   return (
     <>
-      <main className="book__stage" aria-label={work.dated ? `${label}の頁` : "本文"}>
+      <main className="book__stage" aria-label={work.dated ? `${label}のページ` : "本文"}>
         {!leaf.loaded ? null : (
           <BookPages
             text={leaf.text}
@@ -798,9 +798,9 @@ function ConflictSheet({ leaf }: { leaf: ReturnType<typeof usePart> }) {
     <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
       <div className="sheet fade-in">
         <h2 id="conflict-title" className="sheet__title">
-          この頁が二つあります
+          このページが二つあります
         </h2>
-        <p className="muted small">別の端末でも、この頁が書かれています。どちらを残しますか。</p>
+        <p className="muted small">別の端末でも、このページが書かれています。どちらを残しますか。</p>
         <div className="sheet__compare">
           {(["mine", "theirs"] as const).map((k) => {
             const side = leaf.conflict![k];

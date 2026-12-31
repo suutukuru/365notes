@@ -138,7 +138,7 @@ export default function ReadDayPage() {
   if (error && (!cur || !info))
     return (
       <div className="empty-note">
-        <p>{error === "none" ? "この頁は見つかりませんでした" : "ひらけませんでした。通信を確かめてください"}</p>
+        <p>{error === "none" ? "このページは見つかりませんでした" : "ひらけませんでした。通信を確かめてください"}</p>
         <Link href={error === "none" ? "/discover" : `/read/${id}`} className="btn btn--ghost">
           本棚へ戻る
         </Link>

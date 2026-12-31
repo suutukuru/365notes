@@ -41,7 +41,7 @@ export default function LoginPage() {
     try {
       // いま書いている本もいっしょに移る。この端末にだけある文を、先に送っておく
       const left = userId && guest ? await sendLeftovers(userId) : 0;
-      const why = left ? "まだ保存できていない頁があります。つながっているところでその頁を開き、保存されたのを確かめてから、もう一度お試しください。" : await how();
+      const why = left ? "まだ保存できていないページがあります。つながっているところでそのページを開き、保存されたのを確かめてから、もう一度お試しください。" : await how();
       if (why) {
         setError(why);
         return setBusy(false);

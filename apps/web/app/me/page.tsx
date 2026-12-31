@@ -153,7 +153,7 @@ export default function MePage() {
               )}
               {unsent > 0 && (
                 <p className="error" role="alert">
-                  まだ保存できていない頁が{unsent}枚、この端末に残っています。このまま進むと、その文は消えます。通信できるところで開き直すと保存されます。
+                  まだ保存できていないページが{unsent}件、この端末に残っています。このまま進むと、その文は消えます。通信できるところで開き直すと保存されます。
                 </p>
               )}
               <div className="sheet__actions">

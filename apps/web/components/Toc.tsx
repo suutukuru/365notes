@@ -22,7 +22,7 @@ export function Toc<P extends TocPart>({ parts, dated, hrefFor, mark }: { parts:
       {parts.flatMap((p) =>
         p.headings.length
           ? p.headings.map((h, i) => row(p, { day: p.day, at: h.at }, excerptText(h.text), i === 0, true))
-          : [row(p, { day: p.day, at: 0 }, excerptText(p.opening).trim().split("\n")[0] || "（空の頁）", true, false)],
+          : [row(p, { day: p.day, at: 0 }, excerptText(p.opening).trim().split("\n")[0] || "（空のページ）", true, false)],
       )}
     </ol>
   );

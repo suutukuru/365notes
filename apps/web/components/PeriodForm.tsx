@@ -69,7 +69,7 @@ export function DatedChoice({ dated, onPick }: { dated: boolean; onPick: (v: boo
         </button>
         <button type="button" role="radio" aria-checked={dated} className="choice" onClick={() => onPick(true)}>
           <span>結びつける</span>
-          <small>一日が一頁。日記のように書く本に</small>
+          <small>一日が一ページ。日記のように書く本に</small>
         </button>
       </div>
     </div>
@@ -124,7 +124,7 @@ export function PeriodForm({ userId, profile, work: initial }: { userId: string;
     <>
       <h2 className="section-title">期間と日付</h2>
       <p className="small">
-        {fullDate(work.start_date)}から{fullDate(addDays(work.start_date, work.days - 1))}まで・{work.dated ? "一日が一頁" : "日付とは結びつけない"}
+        {fullDate(work.start_date)}から{fullDate(addDays(work.start_date, work.days - 1))}まで・{work.dated ? "一日が一ページ" : "日付とは結びつけない"}
       </p>
       {!open ? (
         <button type="button" className="btn btn--ghost" onClick={() => (setOpen(true), setNote(null))}>

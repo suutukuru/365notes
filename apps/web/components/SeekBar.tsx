@@ -99,7 +99,7 @@ export function SeekBar({ parts: given, dated, day, page, pages, vertical, onSta
   const chars = p.char_count * ((shown - p.from + 0.5) / p.n);
   const head = p.headings.filter((h) => h.at <= Math.max(chars, 1)).pop()?.text;
   const name = [dated ? `第${p.day}日` : "", excerptText(head ?? (list.length > 1 ? p.opening : "")).trim().split("\n")[0]].filter(Boolean).join("　");
-  const place = list.length === 1 ? `${shown + 1}／${total}頁` : `全体の${Math.round(rate * 100)}%`;
+  const place = list.length === 1 ? `${shown + 1}／${total}ページ` : `全体の${Math.round(rate * 100)}%`;
 
   return (
     <div className="seek">
@@ -143,7 +143,7 @@ export function SeekBar({ parts: given, dated, day, page, pages, vertical, onSta
       </div>
       {onReturn && drag === null && (
         <button type="button" className="seek__return" onClick={() => performance.now() - endedAt > 400 && onReturn()}>
-          元の頁へ
+          元のページへ
         </button>
       )}
       {drag !== null && (

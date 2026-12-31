@@ -51,7 +51,7 @@ export function ViewPanel() {
     <>
       <p className="set__lead">本を読むときの、あなたの画面での見た目です。どの本を読むときも同じです。書く画面や、ほかの人の見え方は変わりません。</p>
       <Choice
-        label="一頁の字数"
+        label="一ページの字数"
         value={v.layout}
         options={[
           ["bunko", "文庫本くらい"],
@@ -95,7 +95,7 @@ export function ViewPanel() {
         </div>
       </div>
       <button type="button" className="set__more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-        {more ? "くわしい設定を閉じる" : "くわしく（めくり方・頁の番号など）"}
+        {more ? "くわしい設定を閉じる" : "くわしく（めくり方・ページの番号など）"}
       </button>
       {more && (
         <>
@@ -124,7 +124,7 @@ export function ViewPanel() {
             </>
           )}
           <Choice
-            label="頁のめくり方"
+            label="ページのめくり方"
             value={v.turn}
             options={[
               ["curl", "紙をめくる"],
@@ -134,8 +134,8 @@ export function ViewPanel() {
             ]}
             onPick={pick("turn")}
           />
-          <Toggle label="頁の番号" value={v.folio} onPick={pick("folio")} words={SHOW} />
-          <Toggle label="頁の上の題" value={v.runningTitle} onPick={pick("runningTitle")} words={SHOW} />
+          <Toggle label="ページの番号" value={v.folio} onPick={pick("folio")} words={SHOW} />
+          <Toggle label="ページの上の題" value={v.runningTitle} onPick={pick("runningTitle")} words={SHOW} />
         </>
       )}
     </>

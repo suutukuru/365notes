@@ -46,7 +46,7 @@ export default function AdminPage() {
     return (
       <Shell>
         <main className="page">
-          <p className="empty-note">この頁は見つかりませんでした</p>
+          <p className="empty-note">このページは見つかりませんでした</p>
         </main>
       </Shell>
     );
@@ -106,7 +106,7 @@ function LeftBehind() {
   const load = useCallback(() => api<{ works: Left[] }>("GET", "/api/admin/departed").then((r) => setWorks(r.works)), []);
   useEffect(() => void load().catch(() => {}), [load]);
   if (!works.length) return null;
-  const about = (w: Left) => `${w.departed_at ? `${new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(w.departed_at))}に退会` : "登録しないまま離れた人"}・${w.written}頁・${w.chars.toLocaleString()}字`;
+  const about = (w: Left) => `${w.departed_at ? `${new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" }).format(new Date(w.departed_at))}に退会` : "登録しないまま離れた人"}・${w.written}ページ・${w.chars.toLocaleString()}字`;
   const close = () => {
     if (busy) return;
     setTarget(null);
@@ -201,7 +201,7 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
             <li key={r.id}>
               <strong>{reasonLabel(r.reason)}</strong>
               <small>
-                {when(r.created_at)}・{r.day ? `${r.day}番目の頁` : "作品ぜんたい"}
+                {when(r.created_at)}・{r.day ? `${r.day}番目のページ` : "作品ぜんたい"}
                 {r.day && (
                   <button type="button" className="inline-link" disabled={busy} onClick={() => read(r.day!)}>
                     読む
@@ -232,7 +232,7 @@ function Case({ work, reload }: { work: Work; reload: () => Promise<void> }) {
       )}
       {text && (
         <div className="case__text">
-          <p className="faint small">{text.day}番目の頁</p>
+          <p className="faint small">{text.day}番目のページ</p>
           {text.content}
         </div>
       )}

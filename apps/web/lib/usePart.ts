@@ -512,7 +512,7 @@ export function usePart({ userId, workId, day, seed }: { userId: string; workId:
           const p = s.current.part;
           if (p) setPartBoth({ ...p, heading: r.part.heading });
         } catch {
-          setNotice("頁の頭を変えられませんでした");
+          setNotice("ページの頭を変えられませんでした");
         }
       }),
     [enqueue, url],
